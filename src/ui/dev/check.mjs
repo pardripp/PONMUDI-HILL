@@ -9,7 +9,7 @@ const out = arg('out', '/tmp/ui'), port = 5180; fs.mkdirSync(out, { recursive: t
 const up = () => new Promise((r) => http.get(`http://localhost:${port}/index.html`, (x) => { x.resume(); r(true); }).on('error', () => r(false)));
 if (!(await up())) { execSync(`PORT=${port} nohup node ${new URL('../../../server.mjs', import.meta.url).pathname} >/tmp/ponmudi-srv.log 2>&1 &`, { shell: '/bin/bash' }); await new Promise((r) => setTimeout(r, 800)); }
 
-const SIZES = [[1366, 768], [1920, 1080], [844, 390, 1], [390, 844, 1], [667, 375, 1], [360, 640, 1], [1024, 600]].filter(([w, h]) => !arg('only') || arg('only').split(',').includes(`${w}x${h}`));
+const SIZES = [[1366, 768], [1920, 1080], [844, 390, 1], [390, 844, 1], [667, 375, 1], [360, 640, 1], [1024, 600], [1024, 768], [1200, 800]].filter(([w, h]) => !arg('only') || arg('only').split(',').includes(`${w}x${h}`));
 const LONGEST = 11, WIDEST = 16; // Ponmudi Tea Factory; Horseshoe Incline has the longest Malayalam
 const ride = 'b.emit("cmd:start"); g.ctx.state.countdown=0; g.setMode("ride");';
 const STATES = {

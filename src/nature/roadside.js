@@ -1,0 +1,28 @@
+// Boards and stones that belong to the road itself: hairpin numbers, chevrons, warnings, kilometre stones.
+// India drives on the left, so boards for drivers going up stand on the left edge and face back down the road.
+import { route } from '../core/route.js';
+
+const YEL = '#f2c21c', INK = '#17150f';
+export function buildRoadside(S, G) {
+  const post = (K, h, down, x = 0) => K.bar([[x, -down, -0.03], [x, h, -0.03]], 0.035, { col: '#8f979a', seg: 6, rough: 0.45 });
+  /** stand a board so its middle is `up` metres above the road edge. dir = +1 for climbing traffic, -1 for descending */
+  const sign = (s, side, dir, w, h, up, design, { toe = 0.14, both = false, legs = 1, d } = {}) => {
+    for (const ds of [0, -3, 3, -6, 6, -9]) { const hill = route.uphillSide(s + ds) === side, dd = d ?? (hill ? 2.1 : 2.7), p = S.beside(s + ds, side, dd); if (G.blocked(p.x, p.z, 0.2) || G.edge(p.x, p.z) < 1.8 + (w / 2) * 0.1) continue; const e = route.pointAt(s + ds, side * (route.halfWidthAt(s + ds) + 0.8)), y = Math.max(e.y, p.y), face = p.h + (dir > 0 ? Math.PI : 0) + toe * (side < 0 ? -1 : 1) * dir * -1;
+      G.block(p.x, p.z, 0.55); S.draw(p.x, p.z, face, (K) => { for (const x of legs > 1 ? [-w * 0.34, w * 0.34] : [0]) post(K, up + h / 2 - 0.04, y - p.y + 0.7, x); K.box(w, h, 0.035, 0, up - h / 2, 0, { col: '#7b8285', skip: '', rough: 0.5 }); S.board(K, 0, up, 0.021, w - 0.015, h - 0.015, design); if (both) K.at(0, 0, 0, Math.PI, () => S.board(K, 0, up, 0.021, w - 0.015, h - 0.015, { ...design, flip: true })); }, y); return true; } return false; };
+
+  for (const p of route.pins) { const n = p.pin, a = route.pinStart[n], b = route.pinEnd[n], m = route.pinMid[n], left = route.curvatureAt(m) > 0, outer = left ? 1 : -1;
+    // number board before the bend, for both directions
+    const design = { bg: '#1d5c49', edge: '#ffffff', hairpin: left ? 1 : -1, num: `${n}/22`, lines: [[p.mal, 0.2, '#fff0b8'], [p.name.toUpperCase(), 0.125, '#ffffff']] };
+    sign(a - 24, -1, 1, 1.5, 1.7, 2.05, design, { legs: 2 }); sign(b + 24, 1, -1, 1.5, 1.7, 2.05, { ...design, hairpin: left ? 1 : -1 }, { legs: 2 });
+    // chevrons round the outside; each one looks back at the traffic it warns
+    for (let i = 0; i < 7; i++) { const s = a + 2 + (b - a - 4) * i / 6, q = S.beside(s, outer, route.uphillSide(s) === outer ? 2.05 : 2.6); if (G.blocked(q.x, q.z, 0.15) || G.edge(q.x, q.z) < 1.7) continue; const from = route.pointAt(Math.max(0, s - 17), 0), e = route.pointAt(s, outer * (route.halfWidthAt(s) + 0.8)), y = Math.max(q.y, e.y), yaw = Math.atan2(from.x - q.x, from.z - q.z); G.block(q.x, q.z, 0.4); const d = { chevron: left ? -1 : 1, bg: YEL, ink: INK };
+      S.draw(q.x, q.z, yaw, (K) => { post(K, 1.72, y - q.y + 0.7); K.box(0.62, 0.78, 0.03, 0, 0.98, 0, { col: '#7b8285', skip: '' }); S.board(K, 0, 1.37, 0.018, 0.6, 0.76, d); K.at(0, 0, 0, Math.PI, () => S.board(K, 0, 1.37, 0.018, 0.6, 0.76, { ...d, chevron: -d.chevron })); }, y); }
+  }
+  const tri = (sym, ml, en) => ({ warn: sym, bg: '#f6f4ec', lines: [[ml, 0.13, '#1b1b1b'], [en, 0.09, '#1b1b1b']] });
+  for (const [s, side, dir, d] of [[470, -1, 1, tri('school', 'പതുക്കെ', 'GO SLOW')], [585, -1, 1, tri('village', 'ഗ്രാമം', 'VILLAGE AHEAD')], [1000, 1, -1, tri('village', 'ഗ്രാമം', 'VILLAGE AHEAD')], [1062, -1, 1, tri('bridge', 'പാലം', 'NARROW BRIDGE')], [1208, 1, -1, tri('bridge', 'പാലം', 'NARROW BRIDGE')], [1590, -1, 1, tri('bends', '22 ഹെയർപിൻ', '22 HAIRPINS')], [1920, -1, 1, tri('rock', 'പാറ വീഴാം', 'FALLING ROCKS')], [2370, -1, 1, tri('elephant', 'ആന', 'ELEPHANTS')], [2850, -1, 1, tri('bends', 'വളവ്', 'BENDS')], [3560, -1, 1, tri('fog', 'മഞ്ഞ്', 'MIST')], [4150, -1, 1, tri('rock', 'പാറ വീഴാം', 'FALLING ROCKS')], [4720, -1, 1, tri('bends', 'വളവ്', 'BENDS')], [5230, -1, 1, tri('cow', 'കന്നുകാലി', 'CATTLE')], [5650, -1, 1, tri('fog', 'മഞ്ഞ്', 'MIST')]]) sign(s, side, dir, 0.95, 1.25, 1.85, d);
+  sign(36, -1, 1, 3.2, 1.7, 2.6, { bg: '#1d5c49', edge: '#ffffff', lines: [['പൊന്മുടി  7', 0.3, '#ffffff'], ['PONMUDI  7 km', 0.24, '#ffffff'], ['കല്ലാർ · KALLAR  1', 0.17, '#ffe58a']] }, { legs: 2, d: 2.9 });
+  sign(1330, -1, 1, 2.6, 1.6, 2.4, { bg: '#e6dfcb', edge: '#2f5a35', lines: [['22 ഹെയർപിൻ വളവുകൾ', 0.24, '#7a1f14'], ['22 HAIRPIN BENDS', 0.22, '#1f3f2a'], ['Keep left · Uphill first', 0.15, '#1f3f2a']] }, { legs: 2, d: 2.9 });
+  // kilometre stones on the left, 200 m stones between them
+  for (let s = 200; s < route.finishS - 60; s += 200) { const km = s % 1000 === 0, p = S.beside(s, -1, 2.62); if (G.blocked(p.x, p.z, 0.3) || G.edge(p.x, p.z) < 2.2) continue; G.block(p.x, p.z, 0.4); const e = route.pointAt(s, -(route.halfWidthAt(s) + 0.9)), y = Math.max(p.y, e.y - 0.35), w = km ? 0.5 : 0.26, h = km ? 0.62 : 0.36, left = Math.round((route.length - s) / 1000);
+    S.draw(p.x, p.z, p.h + Math.PI * 0.94, (K) => { const f = 0.7 + y - p.y, o = { tex: 'plaster', col: '#f1eee4' }, cap = { tex: 'plaster', col: km ? '#2f7a4c' : '#e0b52c' }, D = km ? 0.24 : 0.16; K.box(w, h + f, D, 0, -f, 0, { ...o, skip: 'tb' }); const n = 10; let prev = null; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n, x = Math.cos(a) * w / 2, yy = h + Math.sin(a) * w / 2; if (prev) { K.tri([0, h, D / 2], [prev[0], prev[1], D / 2], [x, yy, D / 2], cap); K.tri([0, h, -D / 2], [x, yy, -D / 2], [prev[0], prev[1], -D / 2], cap); K.face([prev[0], prev[1], D / 2], [prev[0], prev[1], -D / 2], [x, yy, -D / 2], [x, yy, D / 2], cap); } prev = [x, yy]; } if (km) for (const t of [0, Math.PI]) K.at(0, 0, 0, t, () => S.board(K, 0, 0.33, D / 2 + 0.006, 0.44, 0.52, { bg: '#f1eee4', lines: [[t ? 'കല്ലാർ' : 'പൊന്മുടി', 0.24, '#17150f'], [String(t ? Math.round(s / 1000) : left), 0.36, '#17150f']] })); }, y); }
+}

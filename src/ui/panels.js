@@ -1,0 +1,105 @@
+// Pause, settings, controls, wildlife log and the finish board. All share one form: a cream kasavu board under a tiled gable.
+import { VEHICLES } from '../core/config.js';
+import { ICONS, GABLE } from './icons.js';
+import { wildGrid, WILD } from './wildlog.js';
+import { pic } from './menu.js';
+import { h, clock, kmh } from './dom.js';
+
+const btn = (cls, icon, label, onclick) => h(`button.btn${cls}`, { type: 'button', onclick }, icon, label);
+
+function board(id, title, body, foot) {
+  const head = h('h2', { id: `${id}-title` }, title);
+  return h(`section.board.${id}`, { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': `${id}-title`, tabindex: '-1' },
+    GABLE, h('header', null, head), h('i.kasavu'), h('div.body', null, body), foot && h('footer', null, foot));
+}
+
+// ---------------------------------------------------------------- Pause
+export function createPause({ bus }, open) {
+  const go = (cmd) => () => { bus.emit('ui:click'); bus.emit(cmd); };
+  return { el: board('pause', 'Paused', h('div.stack', null,
+    btn('.go', ICONS.play, 'Resume', go('cmd:resume')), btn('.line', ICONS.retry, 'Start again', go('cmd:restart')),
+    btn('.line', ICONS.settings, 'Settings', () => open('settings')), btn('.line', ICONS.home, 'Main menu', go('cmd:home')))) };
+}
+
+// ---------------------------------------------------------------- Settings
+export function createSettingsPanel({ bus, settings }, open, close) {
+  const range = (id, min, max, step, get, show, save) => {
+    const out = h('output', { for: id }), input = h('input', { id, type: 'range', min, max, step });
+    const paint = () => { const v = +input.value; out.textContent = show(v); input.style.setProperty('--fill', `${((v - min) / (max - min)) * 100}%`); input.setAttribute('aria-valuetext', show(v)); };
+    input.addEventListener('input', () => { save(+input.value); paint(); });
+    return { input, out, sync() { input.value = get(); paint(); } };
+  };
+  const vol = range('set-vol', 0, 1, 0.05, () => settings.volume, (v) => `${Math.round(v * 100)}%`, (v) => settings.set('volume', v));
+  vol.input.addEventListener('change', () => bus.emit('ui:click')); // hear the new level
+  const steer = range('set-steer', 0.5, 2, 0.05, () => settings.steer, (v) => `${v.toFixed(2)}×`, (v) => settings.set('steer', v));
+  const pick = (key, short, values) => { const radios = values.map((g) => h('input', { type: 'radio', name: `set-${short}`, id: `${short}-${g}`, value: g, onchange: () => { settings.set(key, g); bus.emit('ui:click'); } })); return { radios, sync() { radios.forEach((r) => { r.checked = r.value === settings[key]; }); }, el: h('div.seg', { style: `--n:${values.length}` }, radios.map((r) => [r, h('label', { for: r.id }, r.value[0].toUpperCase() + r.value.slice(1))])) }; };
+  const gfx = pick('graphics', 'gfx', ['auto', 'low', 'medium', 'high']), cars = pick('traffic', 'cars', ['light', 'medium', 'full']);
+  // Only in the Windows program: full screen or a window
+  const screens = window.desktop && ['full', 'window'].map((v) => h('input', { type: 'radio', name: 'set-scr', id: `scr-${v}`, value: v, onchange: () => { window.desktop.setFullscreen(v === 'full'); bus.emit('ui:click'); } })), paintScreen = (on) => screens.forEach((r) => { r.checked = (r.value === 'full') === on; });
+  window.desktop?.onFullscreen(paintScreen);
+  const sync = () => { window.desktop?.isFullscreen().then(paintScreen); vol.sync(); steer.sync(); gfx.sync(); cars.sync(); };
+  const name = (icon, text, note, id) => h(id ? 'label.label' : 'span.label', id && { for: id }, icon, h('span', null, text, h('small', null, note)));
+  const el = board('settings', 'Settings', [
+    h('div.row', null, name(ICONS.sound, 'Volume', 'Engine, horn and hills', 'set-vol'), vol.input, vol.out),
+    h('div.row', null, name(ICONS.wheel, 'Steering', 'Higher turns quicker', 'set-steer'), steer.input, steer.out),
+    h('div.row', { role: 'radiogroup', 'aria-label': 'Traffic' }, name(ICONS.road, 'Traffic', 'How busy the road is'), cars.el),
+    h('div.row', { role: 'radiogroup', 'aria-label': 'Graphics quality' }, name(ICONS.picture, 'Graphics', 'Auto keeps it smooth'), gfx.el),
+    screens && h('div.row', { role: 'radiogroup', 'aria-label': 'Screen' }, name(ICONS.screen, 'Screen', 'F11 switches any time'), h('div.seg', { style: '--n:2' }, screens.map((r) => [r, h('label', { for: r.id }, r.value === 'full' ? 'Full screen' : 'Window')]))),
+  ], [btn('.text', null, 'Reset to defaults', () => { bus.emit('ui:click'); settings.reset(); sync(); }), btn('.line', ICONS.help, 'Show controls', () => open('help')), btn('.go', null, 'Done', close)]);
+  bus.on('settings', () => { if (el.parentNode) sync(); });
+  return { el, sync };
+}
+
+// ---------------------------------------------------------------- Controls: the keys drawn where the fingers find them
+export function createHelp(_, open, close) {
+  const cap = (k, label, cls = '') => h(`span.cap${cls}`, null, h('kbd', null, k), h('em', null, label));
+  const pad = (top, left, down, right, title) => h('div.pad', null, h('div', null, cap(top, 'Go')), h('div', null, cap(left, 'Left'), cap(down, 'Brake'), cap(right, 'Right')), h('p', null, title));
+  const rows = [['Horn', 'H'], ['Camera', 'C'], ['Back on road', 'T'], ['Reverse gear', 'R'], ['Pause', 'Esc'], ['Sound', 'M']];
+  const touch = [['Steer', 'Slide your left thumb sideways'], ['Go and stop', 'Pedals under your right thumb'], ['Boost', 'Hold the bolt button'], ['Reverse', 'Hold the brake after you stop']];
+  return { el: board('help', 'How to drive', [
+    h('div.keyboard.pc', null, pad('W', 'A', 'S', 'D', 'Drive'), pad('↑', '←', '↓', '→', 'or the arrows'),
+      h('div.big2', null, h('div.boostkey', null, h('kbd', null, 'Shift'), h('span', null, h('b', null, 'Boost'), 'Hold it to pull past slow traffic')), h('div.boostkey.plain', null, h('kbd', null, 'Space'), h('span', null, h('b', null, 'Handbrake'), 'Swing the tail in a hairpin')))),
+    h('div.small2.pc', null, rows.map(([t, k]) => h('span', null, h('kbd', null, k), t))),
+    h('dl.keylist.phone', null, touch.map(([t, d]) => h('div', null, h('dt', null, t), h('dd', null, d)))),
+    h('ul.tips', null, h('li', null, ICONS.road, 'Keep left, and brake before the bend, not in it.'), h('li', null, ICONS.boost, 'Overtakes and near misses refill your boost.'), h('li', null, ICONS.paw, 'Animals cross. Stop, wait, and never honk at elephants.')),
+  ], [h('p.note.pc', null, 'Gamepad works too: stick, triggers, right bumper to boost.'), btn('.go', null, 'Done', close)]) };
+}
+
+// ---------------------------------------------------------------- Wildlife log
+export function createWild(_, open, close) {
+  const grid = wildGrid(pic);
+  return { sync: grid.sync, el: board('wild', 'Wildlife log', [h('p.lead', null, 'Animals you have met on the road up. Each keeps to its own part of the hill.'), grid.el], [btn('.go', null, 'Done', close)]) };
+}
+
+// ---------------------------------------------------------------- Finish: the milestone at 0 km
+export function createFinish(ctx) {
+  const { bus, state } = ctx;
+  const go = (cmd) => () => { bus.emit('ui:click'); bus.emit(cmd); };
+  const time = h('b.big'), flag = h('p.flagline'), best = h('dd'), hits = h('dd'), top = h('dd'), over = h('dd'), beasts = h('p.beasts');
+  const stars = h('div.stars', { role: 'img' }, ICONS.star, ICONS.star, ICONS.star);
+  const shareBtn = btn('.line', ICONS.share, 'Share', share), shareText = shareBtn.lastChild;
+  const el = h('section.board.finish', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'finish-title', tabindex: '-1' },
+    GABLE, h('header', null, h('h2', { id: 'finish-title' }, 'Ponmudi', h('span.ml', { lang: 'ml' }, 'പൊന്മുടി')), h('p.zero', null, h('b', null, '0'), ' km')), h('i.kasavu'),
+    h('div.body', null, h('div.score', null, time, flag, stars),
+      h('dl.facts', null, h('div', null, h('dt', null, 'Best'), best), h('div', null, h('dt', null, 'Overtakes'), over), h('div', null, h('dt', null, 'Hits'), hits), h('div', null, h('dt', null, 'Top speed'), top)), beasts),
+    h('footer', null, btn('.go', ICONS.retry, 'Ride again', go('cmd:restart')), btn('.line', ICONS.home, 'Main menu', go('cmd:home')), shareBtn));
+
+  async function share() {
+    bus.emit('ui:click'); const r = state.result; if (!r) return;
+    const local = !!window.desktop || /^(localhost|127\.|\[::1)/.test(location.hostname), url = local ? undefined : location.origin + location.pathname;
+    const text = `I took the ${VEHICLES[state.vehicle].label} up Ponmudi's 22 hairpins in ${clock(r.time, true)}. ${r.stars} of 3 stars, ${r.hits === 1 ? '1 hit' : `${r.hits} hits`}.`;
+    const say = (t) => { shareText.textContent = t; setTimeout(() => { shareText.textContent = 'Share'; }, 2200); };
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Ponmudi: 22 Hairpins', text, url }); return; }
+      await navigator.clipboard.writeText(url ? `${text} ${url}` : text); say('Copied');
+    } catch (e) { if (e?.name !== 'AbortError') say('Could not share'); }
+  }
+
+  return { el, fill() {
+    const r = state.result; if (!r) return;
+    time.textContent = clock(r.time, true); flag.textContent = r.isBest ? `Best ${VEHICLES[state.vehicle].label} time so far` : `${clock(r.time - r.best, true)} behind your best`;
+    el.classList.toggle('record', !!r.isBest);
+    best.textContent = clock(r.best, true); hits.textContent = r.hits; over.textContent = r.overtakes || 0; { const m = Object.entries(r.wild || {}); beasts.textContent = m.length ? `Met on the way: ${m.map(([k]) => WILD[k]?.name.toLowerCase()).filter(Boolean).join(', ')}` : ''; } top.textContent = `${kmh(r.topSpeed)} km/h`;
+    stars.setAttribute('aria-label', `${r.stars} of 3 stars`); [...stars.children].forEach((s, i) => { s.classList.toggle('won', i < r.stars); s.style.setProperty('--i', i); });
+  } };
+}

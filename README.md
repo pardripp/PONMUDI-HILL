@@ -1,0 +1,87 @@
+<div align="center">
+
+# Ponmudi: 22 Hairpins
+### പൊന്മുടി
+
+Drive a bus, a bike or a 4x4 up a hill road in Kerala, from the palm groves to the clouds.
+
+**[Download for Windows](https://github.com/pardripp/PONDMUDI-HILL/releases/latest/download/Ponmudi-Setup.exe)** · 128 MB · Windows 10 or 11 · free · works offline
+
+<img src="docs/media/drive.gif" width="720" alt="The Kaadan 4x4 driving into a hairpin near the top of the hill">
+
+</div>
+
+## The game
+Ponmudi is a real hill station near Thiruvananthapuram, known for the 22 hairpin bends on the way up. This game is a 6.9 km version of that climb. You start in a village on the highway and pass through rainforest, tea estates, mist and open grassland before you reach the top.
+
+- **Four vehicles that handle differently:** a heavy bus, a 350 cc single, a light commuter bike and an open-top 4x4
+- **Kerala traffic:** autos, lorries, jeeps, buses and tractors that queue, overtake and use their horns
+- **Wildlife that owns the road:** elephants, tiger, gaur, spotted deer, boar, Nilgiri tahr, peacocks and cows walk out, stop the traffic and get saved in your wildlife log
+- **People with some life in them:** they chat, look at you as you pass and wave when you sound the horn
+- **Boost and handbrake:** boost past slow lorries, and swing the tail round in a hairpin
+
+| | |
+|---|---|
+| ![Main menu with the four vehicles](docs/media/menu.jpg) | ![Driving the bus through the village](docs/media/village.jpg) |
+| ![Elephants crossing the forest road](docs/media/elephants.jpg) | ![Inside the bus cab](docs/media/cab.jpg) |
+| ![Two men talking beside the road as the bus passes](docs/media/people.jpg) | ![The 4x4 above the clouds near hairpin 21](docs/media/kaadan.jpg) |
+
+## Install
+1. Download [Ponmudi-Setup.exe](https://github.com/pardripp/PONDMUDI-HILL/releases/latest/download/Ponmudi-Setup.exe) and run it.
+2. Windows may say "Windows protected your PC", because the installer isn't signed. Click **More info**, then **Run anyway**.
+3. Open **Ponmudi** from the desktop.
+
+A graphics card helps. On a weaker laptop, choose **Low** or **Medium** graphics in Settings. The game is made for a PC, not for phones.
+
+## Controls
+| Key | What it does |
+|---|---|
+| **W A S D** or arrows | Go, brake and steer. Hold brake after stopping to reverse |
+| **Shift** or **E** | Boost. It refills by itself, faster after an overtake or a near miss |
+| **Space** | Handbrake |
+| **H** | Horn. Never at elephants |
+| **C** | Camera: chase, far or driver's seat |
+| **T** / **R** | Back on the road / reverse gear |
+| **Esc** / **M** / **F11** | Pause / sound / full screen |
+
+A gamepad works too: stick, triggers, and the right bumper to boost.
+
+## Run from the code
+You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install.
+
+```bash
+git clone https://github.com/pardripp/PONDMUDI-HILL.git
+cd PONDMUDI-HILL
+node server.mjs
+```
+
+Then open http://localhost:5200. On Windows you can double-click `play.bat` instead.
+
+Run the tests with `npm test`. To build the Windows installer, see the notes at the top of `desktop/build.mjs`.
+
+## How it's made
+Three.js and plain JavaScript modules, with no game engine and no build step.
+
+| Folder | What's in it |
+|---|---|
+| `src/core` | Road maths, terrain, settings |
+| `src/world` | Road, barriers, sky, light, mist, water |
+| `src/nature` | Forest, tea estates, villages, signs, roadside people |
+| `src/vehicles` | Vehicles, riders and animals, and how they move |
+| `src/sim` | Physics, traffic, wildlife, collisions, cameras |
+| `src/ui` `src/audio` `src/fx` | Menus and display, sound, particles |
+| `desktop` | The Windows program and its installer |
+
+- **Physics** runs at a fixed 120 steps a second, so the game handles the same at any frame rate.
+- **The mountain** is grown around the road from the road's own curve and slope.
+- **Animals** plant each foot on the ground as they walk, and their fur is drawn strand by strand.
+- **Engines, horns and animal calls** are computed in code. There are no recordings.
+
+[How the game works](docs/ARCHITECTURE.md) has the details.
+
+## Credits
+Made by **Parthip Binu** ([@pardripp](https://github.com/pardripp)).
+
+Built with [Three.js](https://threejs.org) (MIT) and [Electron](https://www.electronjs.org) (MIT). The characters are based on [MakeHuman](http://www.makehumancommunity.org) data (CC0), and the tree skeletons were grown with [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT). Fonts are Shrikhand and Anek Malayalam (OFL). Full lists are in the `CREDITS` files in [`assets`](assets).
+
+This is a fan-made game. It isn't connected to KSRTC, Kerala Tourism or any vehicle maker.

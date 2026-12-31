@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0}</style><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { loadAnimals, createAnimal } from '../src/vehicles/animals.js';
+const W=innerWidth,H=innerHeight,R=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});R.setSize(W,H,false);R.toneMapping=THREE.ACESFilmicToneMapping;R.shadowMap.enabled=true;
+const S=new THREE.Scene();S.background=new THREE.Color('#9fb0ae');const pm=new THREE.PMREMGenerator(R),es=new THREE.Scene();es.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.ShaderMaterial({side:1,vertexShader:'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 v;void main(){vec3 s=mix(vec3(.85,.86,.82),vec3(.42,.6,.85),smoothstep(0.,.7,v.y));vec3 c=mix(vec3(.2,.19,.15),s,smoothstep(-.06,.08,v.y));gl_FragColor=vec4(c,1.);}'})));S.environment=pm.fromScene(es,.02).texture;S.environmentIntensity=.8;
+const sun=new THREE.DirectionalLight('#fff0d6',3.2);sun.position.set(6,8,4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9});sun.shadow.normalBias=.02;S.add(sun);const fl=new THREE.Mesh(new THREE.PlaneGeometry(60,60).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:'#8a8478',roughness:1}));fl.receiveShadow=true;S.add(fl);
+const A=[];window.show=async(list)=>{await loadAnimals('high');for(const o of list){const a=createAnimal(o.k,o.i||0);a.object.position.set(o.x||0,0,o.z||0);a.object.rotation.y=o.r??1.57;S.add(a.object);const v=Object.assign({speed:0,gait:o.g||0,look:0,act:'walk',call:0},o.v);for(let q=0;q<90;q++)a.update(.033,v);A.push(a);window.A=A}};
+window.shot=(p,t,fov)=>{const c=new THREE.PerspectiveCamera(fov,W/H,.05,80);c.position.set(...p);c.lookAt(...t);R.render(S,c);};window.ready=1;
+</script>

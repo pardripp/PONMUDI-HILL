@@ -1,0 +1,40 @@
+# How the game works
+
+Plain ES modules, no bundler and no build step. `src/main.js` loads each system, owns the state machine and runs the frame loop. Systems share one `ctx` object and talk through an event bus.
+
+## Frame loop
+Physics runs at a fixed 120 Hz. Every drawn frame interpolates between the last two physics steps, so the game handles the same at 30 fps and at 144 fps. After that each system gets `update(dt)`, and the world renders.
+
+## Where things are
+- `s` is metres along the road and `off` is sideways, positive to the right. India drives on the left, so your lane is at `off = -1.85` and oncoming traffic at `+1.85`.
+- Forward is `(sin h, 0, cos h)` and y is up. Models face +z.
+- `src/core/route.js` answers every question about the road: position, height, heading, curvature, banking, width and the hairpins.
+- Placement always uses a seeded random generator, so the hill is identical on every load.
+
+## The hill
+The road is a spline built from curvature, with its own grade profile. `tools/build-terrain.mjs` grows the mountain around it and bakes `data/terrain.bin`. Trees, tea, homes and signs are placed by plain functions that also run in Node, so a test can check that nothing stands on the road.
+
+## Driving
+| File | Job |
+|---|---|
+| `sim/player.js` | Bus, bike and 4x4 handling: grip, weight, steering feel, boost, handbrake |
+| `sim/traffic.js` | Eleven kinds of traffic that keep distance, overtake and queue |
+| `sim/collisions.js` | Boxes against boxes and barriers |
+| `sim/wildlife.js` | Animals that walk out, hold up the traffic and leave |
+| `sim/camera.js` | Chase, far and cab views |
+
+## People and animals
+Each model is a compact binary file with three levels of detail and one texture set.
+- `vehicles/rider.js` solves arms and legs with inverse kinematics from targets such as "hand here, foot there".
+- `vehicles/animals.js` plants every hoof on the ground and lets the body pass over it. Fur is drawn as thin shells of strands.
+- `nature/crowd.js` brings the people nearest to you to life. Bus passengers are baked into one mesh, so a full bus costs one or two draw calls.
+
+## Events
+Commands: `cmd:start` `cmd:restart` `cmd:demo` `cmd:pause` `cmd:resume` `cmd:home` `cmd:vehicle` `cmd:camera` `cmd:respawn` `cmd:reverse`
+Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake` `wild` `animal` `footfall`
+
+## Speed
+On High, a frame stays around 1 million triangles and 400 draw calls. Medium and Low cut distances, shadows, fur and the number of people. Auto picks a level and changes it if the frame rate drops.
+
+## Tests
+`npm test` drives every vehicle up the whole road, rams every barrier, watches the cameras for jolts, runs traffic for minutes and checks that no plant or building touches the road.

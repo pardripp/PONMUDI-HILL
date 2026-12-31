@@ -1,0 +1,29 @@
+{
+ "bus_idle": {
+  "start": 0.12,
+  "length": 2.823529,
+  "hz": 34
+ },
+ "bus_pull": {
+  "start": 0.12,
+  "length": 2.795455,
+  "hz": 88
+ },
+ "bike_run": {
+  "start": 0.12,
+  "length": 2.404255,
+  "hz": 47
+ },
+ "horn_air": {
+  "start": 0.12,
+  "length": 1.2,
+  "hz": 180
+ },
+ "horn_bike": {
+  "start": 0.12,
+  "length": 0.510646,
+  "hz": 470
+ },
+ "air_brake": {},
+ "squeal": {}
+}

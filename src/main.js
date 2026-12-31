@@ -1,0 +1,116 @@
+// Boot, state machine and frame loop. Each system lives in its own folder and only talks through `ctx`.
+import * as THREE from 'three';
+import { route } from './core/route.js';
+import { loadTerrain } from './core/terrain.js';
+import { createBus } from './core/bus.js';
+import { createSettings } from './core/settings.js';
+import { QUALITY, FIXED_DT, VEHICLES } from './core/config.js';
+
+const qs = new URLSearchParams(location.search);
+const TEST = qs.has('test');
+const USE = qs.get('use') ? new Set(qs.get('use').split(',')) : null; // dev: load only these real modules, stubs for the rest
+
+const progress = (p, text) => { const b = document.getElementById('bootBar'), t = document.getElementById('bootText'); if (b) b.style.transform = `scaleX(${p})`; if (t && text) t.textContent = text; };
+const nextFrame = () => new Promise((r) => (TEST ? setTimeout(r, 0) : requestAnimationFrame(() => setTimeout(r, 0))));
+
+async function load(name) {
+  if (USE && !USE.has(name)) return import(`./stubs/${name}.js`);
+  try { return await import(`./${name}/index.js`); } catch (e) { console.error(`[boot] ${name} failed, using stand-in`, e); return import(`./stubs/${name}.js`); }
+}
+
+function guessTier() {
+  const mobile = matchMedia('(pointer: coarse)').matches; if (mobile) return 'low';
+  try { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); const n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon\(TM\) Graphics/i.test(n)) return 'medium'; } catch { /* fall through */ }
+  return 'high';
+}
+
+async function boot() {
+  const bus = createBus(), settings = createSettings(bus);
+  const canvas = document.getElementById('game');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
+  const pick = () => { const g = qs.get('q') || settings.graphics; return { ...QUALITY[g === 'auto' ? autoTier : g] }; };
+  let autoTier = guessTier();
+  const ctx = {
+    THREE, scene, camera, renderer, route, bus, settings, terrain: null, quality: pick(), test: TEST,
+    input: { steer: 0, throttle: 0, brake: 0, handbrake: 0, boost: false, horn: false, reverseGear: false, touch: { active: false, steer: 0, throttle: 0, brake: 0, boost: false, horn: false } },
+    state: {
+      mode: 'loading', prevMode: 'menu', vehicle: qs.get('veh') || 'ksrtc', cameraMode: 'chase', countdown: 0,
+      rideTime: 0, hits: 0, topSpeed: 0, pinsDone: 0, result: null, time: 0,
+      player: null, traffic: [],
+      env: { mist: 0, rain: 0, wet: 0, sunDir: new THREE.Vector3(0.45, 0.55, 0.35).normalize() },
+    },
+  };
+  const st = ctx.state;
+  progress(0.08, 'Reading the mountain'); ctx.terrain = await loadTerrain(); await nextFrame();
+  const sys = {};
+  const mods = [['vehicles', 0.2, 'Starting engines'], ['world', 0.45, 'Laying the road'], ['nature', 0.7, 'Planting the forest'], ['fx', 0.76, 'Gathering mist'], ['sim', 0.84, 'Waking up traffic'], ['audio', 0.9, 'Tuning the horn'], ['ui', 0.96, 'Almost there']];
+  for (const [name, p, text] of mods) {
+    progress(p, text); await nextFrame(); const t0 = performance.now(); let m = await load(name);
+    if (name === 'vehicles') { ctx.vehicles = m; if (m.preload) await m.preload(ctx); } else {
+      try { sys[name] = await m.create(ctx); } catch (e) { console.error(`[boot] ${name}.create failed, using stand-in`, e); m = await import(`./stubs/${name}.js`); sys[name] = await m.create(ctx); }
+      ctx[name] = sys[name];
+    }
+    if (TEST) console.log(`[boot] ${name} ${(performance.now() - t0).toFixed(0)}ms`);
+  }
+
+  const setMode = (m) => { if (st.mode === m) return; st.prevMode = st.mode; st.mode = m; bus.emit('mode', { mode: m, prev: st.prevMode }); };
+  const reset = (o) => { st.rideTime = 0; st.hits = 0; st.topSpeed = 0; st.pinsDone = 0; st.result = null; sys.sim.reset(o); };
+  bus.on('cmd:start', () => { reset({ s: route.startS, vehicle: st.vehicle }); st.countdown = 3; setMode('countdown'); });
+  bus.on('cmd:restart', () => bus.emit('cmd:start'));
+  bus.on('cmd:demo', () => { reset({ s: route.startS, vehicle: st.vehicle, auto: true }); setMode('demo'); });
+  bus.on('cmd:pause', () => { if (['ride', 'demo', 'countdown'].includes(st.mode)) { st.resumeTo = st.mode; setMode('paused'); } });
+  bus.on('cmd:resume', () => { if (st.mode === 'paused') setMode(st.resumeTo || 'ride'); });
+  bus.on('cmd:home', () => { reset({ s: 700, vehicle: st.vehicle, auto: true }); setMode('menu'); });
+  bus.on('cmd:vehicle', (id) => { if (VEHICLES[id] && st.vehicle !== id) { st.vehicle = id; if (st.mode === 'menu') sys.sim.setVehicle(id); bus.emit('vehicle', id); } });
+  bus.on('finish', () => {
+    if (st.mode === 'demo') return bus.emit('cmd:home'); if (st.mode !== 'ride') return;
+    const best = `ponmudi_v2_best_${st.vehicle}`; let b = null; try { b = +localStorage.getItem(best) || null; } catch { /* storage blocked */ }
+    const isBest = !b || st.rideTime < b; if (isBest) try { localStorage.setItem(best, st.rideTime); } catch { /* storage blocked */ }
+    const par = { ksrtc: 700, bullet: 520, splendor: 560, kaadan: 540 }[st.vehicle]; // three stars; measured with traffic, reachable by a steady driver
+    st.result = { time: st.rideTime, best: isBest ? st.rideTime : b, isBest, hits: st.hits, overtakes: st.overtakes || 0, wild: { ...(sys.sim.core?.wild?.met || {}) }, topSpeed: st.topSpeed, stars: Math.max(1, 1 + (st.rideTime < par * 1.2) + (st.rideTime < par && st.hits <= 3)) }; setMode('finished');
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) bus.emit('cmd:pause'); });
+
+  const applyQuality = () => { ctx.quality = pick(); resize(); for (const k in sys) sys[k].setQuality?.(ctx.quality); bus.emit('quality', ctx.quality); };
+  let scale = 1;
+  function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, ctx.quality.pixelRatio) * scale); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sys.world?.resize?.(w, h, renderer.getPixelRatio()); bus.emit('resize', { w, h }); }
+  addEventListener('resize', resize); bus.on('settings', (e) => { if (e.key === 'graphics' || e.key === 'traffic') applyQuality(); }); resize();
+
+  const running = () => ['ride', 'demo', 'menu', 'finished', 'countdown'].includes(st.mode);
+  let acc = 0;
+  function tick(dt) { // advance the game by dt seconds
+    st.time += dt;
+    if (st.mode === 'countdown') { const a = Math.ceil(st.countdown); st.countdown -= dt; const b = Math.ceil(st.countdown); if (a !== b) bus.emit('countdown', b); if (st.countdown <= 0) setMode('ride'); }
+    if (st.mode === 'ride') st.rideTime += dt;
+    if (running()) { acc = Math.min(acc + dt, 0.1); while (acc >= FIXED_DT) { sys.sim.step(FIXED_DT); acc -= FIXED_DT; } }
+    sys.sim.update(running() ? dt : 0, acc / FIXED_DT);
+  }
+  function draw(dt) { const d = st.mode === 'paused' ? 0 : dt; sys.world.update(d); sys.nature.update(d); sys.fx.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); }
+
+  bus.emit('cmd:home');
+  const api = window.__game = { ctx, sys, ready: false,
+    /** run the simulation for `sec` seconds without drawing */ advance(sec) { for (let t = 0; t < sec; t += 1 / 60) tick(1 / 60); },
+    /** draw one frame (dt advances wind, water, particles) */ draw(dt = 1 / 60) { draw(dt); },
+    /** put the player at distance s */ goto(s, off = -route.laneOff) { sys.sim.reset({ s, off, vehicle: st.vehicle, auto: st.mode !== 'ride' }); },
+    /** free camera: position + look-at in world space, or relative to the road with {s, off, up} */
+    look(a, b, fov = 55) { const P = (p) => (p.s !== undefined ? (() => { const q = route.pointAt(p.s, p.off || 0); return new THREE.Vector3(q.x, (Math.abs(p.off || 0) > 6 ? Math.max(q.y, ctx.terrain.height(q.x, q.z)) : q.y) + (p.up || 0), q.z); })() : new THREE.Vector3(p.x, p.y, p.z)); camera.position.copy(P(a)); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(P(b)); camera.updateMatrixWorld(); st.freeCam = true; },
+    follow() { st.freeCam = false; }, setMode, errors: [],
+  };
+  // Warm up shaders so the first ride doesn't stutter
+  draw(0); try { await renderer.compileAsync?.(scene, camera); } catch { /* optional */ }
+  progress(1, 'Ready'); api.ready = true; document.getElementById('boot')?.classList.add('done');
+  if (TEST) return;
+
+  // Adaptive resolution: trade pixels for smoothness, never the other way round quickly
+  let last = performance.now(), slow = 0, fast = 0, avg = 16;
+  renderer.setAnimationLoop((now) => {
+    const raw = now - last; last = now; const dt = Math.min(raw / 1000, 0.1);
+    if (raw < 1500 && !document.hidden) { /* longer gaps are tab switches, not slow frames */
+      avg += (raw - avg) * 0.05; if (avg > 21) { slow += raw; fast = 0; } else if (avg < 17.6) { fast += raw; slow = 0; } else slow = fast = 0;
+      if (slow > 1500 && scale > 0.6) { scale = Math.max(0.6, scale - 0.12); slow = 0; resize(); } else if (slow > 4000 && settings.graphics === 'auto' && ctx.quality.name !== 'low') { autoTier = ctx.quality.name === 'high' ? 'medium' : 'low'; scale = 1; slow = 0; applyQuality(); } else if (fast > 6000 && scale < 1) { scale = Math.min(1, scale + 0.08); fast = 0; resize(); } }
+    ctx.fps = 1000 / avg; tick(dt); draw(dt);
+  });
+}
+boot().catch((e) => { console.error(e); const t = document.getElementById('bootText'); if (t) t.textContent = 'Could not start the game: ' + e.message; });

@@ -1,0 +1,24 @@
+// Close-ups of every effect.   node src/fx/dev/shots.mjs [--use ui,fx] [--only dust,rain] [--veh ksrtc] [--out /tmp/fx]
+import { spawnSync, execSync } from 'child_process'; import http from 'http'; import fs from 'fs'; import { createRequire } from 'module';
+if (!process.env.SHOT_LOCKED) { const r = spawnSync('flock', ['/tmp/ponmudi-shot.lock', 'timeout', '400', process.execPath, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, SHOT_LOCKED: '1' } }); process.exit(r.status ?? 1); }
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright'), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; }, out = arg('out', '/tmp/fx'), port = 5180; fs.mkdirSync(out, { recursive: true });
+const up = () => new Promise((r) => http.get(`http://localhost:${port}/index.html`, (x) => { x.resume(); r(true); }).on('error', () => r(false)));
+if (!(await up())) { execSync(`PORT=${port} nohup node ${new URL('../../../server.mjs', import.meta.url).pathname} >/tmp/ponmudi-srv.log 2>&1 &`, { shell: '/bin/bash' }); await new Promise((r) => setTimeout(r, 800)); }
+// name: [s, seconds, js run every step (t, p = player, e = env), camera offset [right, up, back] from the vehicle, look offset, fov]
+const S = {
+  idle: [300, 2.5, 'p.speed=0;p.throttle=0', [2, 1, 8], [0, .6, 4], 35], throttle: [300, 1.2, 'p.throttle=t>.3?1:0', [2.4, 1.4, 10], [0, .7, 4], 45], cruise: [300, 4, 'p.throttle=.4;p.speed=12', [2.5, 2.4, 11], [0, 1, 0], 50],
+  dust: [1700, 2.2, 'p.surface="dirt";p.speed=11;e.wet=.3', [4, 2.2, 11], [0, .8, 0], 50], spray: [4060, 3, 'e.wet=1;p.speed=14', [3.5, 1.8, 11], [0, .8, 0], 50], skid: [1500, 1.6, 'p.slip=.95;p.speed=10;p.steer=0', [3, 3, 12], [0, .4, -3], 50],
+  sparks: [2300, .5, 'p.speed=12;if(t>.38&&!window.hitDone){window.hitDone=1;g.ctx.bus.emit("hit",{x:p.x+Math.cos(p.heading)*1.35,y:p.y+.6,z:p.z-Math.sin(p.heading)*1.35,force:9,with:"barrier"})}', [-4.5, 1.4, 5], [-1.3, .6, 0], 45],
+  mist: [4180, 14, 'p.speed=4', [1, 3, 9], [0, 1.4, -10], 60], rain: [4500, 2.5, 'p.speed=14', [0, 3, 9], [0, 1.4, -10], 60], leaves: [2000, 4, 'p.speed=5', [0, 2.4, 9], [0, 2.2, -10], 60], birds: [6000, 6, 'p.speed=3', [0, 2, 9], [-14, 14, -60], 50],
+};
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } }); const err = new Set();
+p.on('pageerror', (e) => err.add('PAGEERROR ' + e.message)); p.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|ReadPixels|KHR_parallel/.test(m.text()))) err.add(m.text().slice(0, 900)); });
+await p.goto(`http://localhost:${port}/?test=1&q=${arg('q', 'high')}&use=${arg('use', 'ui,fx')}&veh=${arg('veh', 'ksrtc')}`); await p.waitForFunction(() => window.__game?.ready, null, { timeout: 240000 }); await p.evaluate(() => { document.getElementById('boot').remove(); document.getElementById('ui').style.display = 'none'; });
+const files = [];
+for (const n in S) { if (arg('only') && !arg('only').split(',').includes(n)) continue; const f = `${out}/${n}.png`;
+  const info = await p.evaluate(([n, s, sec, js, cam, at, fov]) => { const g = window.__game, c = g.ctx, st = c.state; c.bus.emit('cmd:start'); st.countdown = 0; g.setMode('ride'); g.follow(); g.goto(s); window.hitDone = 0; if (!g.sys.world.resize) Object.assign(st.env, n === 'rain' ? { mist: 0.9, rain: 1, wet: 1 } : { mist: n === 'mist' ? 0.9 : 0, rain: 0, wet: 0.2 }); const P = st.player; Object.assign(P, { surface: 'road', slip: 0, throttle: 0 }); const run = new Function('t', 'p', 'e', 'g', js), V = c.THREE.Vector3;
+    const place = () => { const h = P.heading, F = [Math.sin(h), Math.cos(h)], R = [-F[1], F[0]], w = (o) => new V(P.x + R[0] * o[0] - F[0] * o[2], P.y + o[1], P.z + R[1] * o[0] - F[1] * o[2]); c.camera.position.copy(w(cam)); c.camera.fov = fov; c.camera.updateProjectionMatrix(); c.camera.lookAt(w(at)); c.camera.updateMatrixWorld(); }; st.freeCam = true;
+    let ms = 0, k = 0; for (let t = 0; t < sec; t += 1 / 60) { run(t, P, st.env, g); g.advance(1 / 60); g.sys.world.update(1 / 60); run(t, P, st.env, g); place(); const a = performance.now(); g.sys.fx.update(1 / 60); ms += performance.now() - a; k++; }
+    const r = c.renderer; r.info.autoReset = false; r.info.reset(); g.sys.world.render(0); const o = { ms: +(ms / k).toFixed(3), calls: r.info.render.calls, tris: r.info.render.triangles, ...g.sys.fx.stats() }; r.info.autoReset = true; return o; }, [n, ...S[n]]);
+  await p.screenshot({ path: f }); files.push(f); console.log(n, JSON.stringify(info)); }
+await b.close(); console.log(err.size ? 'ERRORS\n' + [...err].join('\n') : 'no errors'); if (files.length > 1) execSync(`montage ${files.join(' ')} -tile 3x -geometry 660x+4+4 ${out}/sheet.jpg`);

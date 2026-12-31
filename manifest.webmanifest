@@ -1,0 +1,19 @@
+{
+  "name": "Ponmudi: 22 Hairpins",
+  "short_name": "Ponmudi",
+  "description": "Drive a bus or bike up 22 hairpins to the top of Ponmudi.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0d1a14",
+  "theme_color": "#0f4633",
+  "categories": ["games"],
+  "icons": [
+    { "src": "assets/ui/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "assets/ui/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/ui/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/ui/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

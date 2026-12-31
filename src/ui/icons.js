@@ -1,0 +1,42 @@
+// Every icon in the game, drawn for this project. One 24 px grid, 2 px strokes, round joins.
+// They take the colour of the text around them.
+const svg = (box, body, cls = 'ico') => `<svg class="${cls}" viewBox="${box}" aria-hidden="true" focusable="false">${body}</svg>`;
+const line = (d) => svg('0 0 24 24', `<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</g>`);
+const solid = (d) => svg('0 0 24 24', `<g fill="currentColor">${d}</g>`);
+
+export const ICONS = {
+  pause: solid('<rect x="6" y="5" width="4.2" height="14" rx="1"/><rect x="13.8" y="5" width="4.2" height="14" rx="1"/>'),
+  play: solid('<path d="M7 4.6v14.8c0 .8.9 1.3 1.6.8l11-7.4c.6-.4.6-1.2 0-1.6l-11-7.4C7.900 3.300 7 3.800 7 4.600z"/>'),
+  camera: line('<path d="M3.500 8.500h3.700l1.700-2.700h6.200l1.700 2.700h3.700v10H3.500z"/><circle cx="12" cy="13.200" r="3.200"/>'),
+  sound: line('<path d="M4 9.500v5h3.300l4.700 4v-13l-4.700 4z"/><path d="M15.500 9.200a4 4 0 0 1 0 5.600M18 6.800a7.400 7.400 0 0 1 0 10.400"/>'),
+  muted: line('<path d="M4 9.500v5h3.300l4.700 4v-13l-4.700 4z"/><path d="M16 9.700l4.600 4.600M20.600 9.700L16 14.300"/>'),
+  settings: line('<path d="M4 7h9M17.500 7H20M4 17h2.500M11 17h9"/><circle cx="15.200" cy="7" r="2.300"/><circle cx="8.800" cy="17" r="2.300"/>'),
+  help: line('<path d="M12 6.300C10 4.900 7 4.600 3.500 5.200v13c3.500-.6 6.500-.3 8.500 1.100 2-1.400 5-1.700 8.500-1.100v-13C17 4.600 14 4.900 12 6.300zM12 6.300v13"/>'),
+  power: line('<path d="M12 3.800v8.200M7.300 6.900a7.300 7.300 0 1 0 9.400 0"/>'),
+  screen: line('<path d="M4 9V4.500h5M15 4.500h5V9M20 15v4.500h-5M9 19.500H4V15"/>'),
+  home: line('<path d="M3.800 11.500L12 4.500l8.200 7M6.300 9.800v9.700h11.400V9.800M10 19.500v-5h4v5"/>'),
+  retry: line('<path d="M18.900 14.500a7.300 7.300 0 1 1-.6-6.200M18.800 3.900v4.700h-4.700"/>'),
+  share: line('<path d="M12 14.500V3.800M8 7.300l4-3.600 4 3.600M7.500 11H5v9h14v-9h-2.500"/>'),
+  back: line('<path d="M10.500 5.500L4 12l6.500 6.500M4.500 12H20"/>'),
+  close: line('<path d="M6 6l12 12M18 6L6 18"/>'),
+  horn: line('<path d="M3.500 10v4l4 .8L19 19V5L7.500 9.200zM8.200 15.200l1.300 4.300h2.600l-1.300-3.400"/>'),
+  rotate: line('<rect x="8" y="2.500" width="8" height="14" rx="1.600"/><path d="M3.500 13.500c0 4 3.300 7 7.700 7M8.800 18.200l2.600 2.300-2.600 2"/>'),
+  paw: solid('<ellipse cx="12" cy="16" rx="5" ry="4.2"/><ellipse cx="5.300" cy="11.200" rx="1.900" ry="2.500"/><ellipse cx="9.500" cy="7.200" rx="2" ry="2.700"/><ellipse cx="14.500" cy="7.200" rx="2" ry="2.700"/><ellipse cx="18.700" cy="11.200" rx="1.900" ry="2.500"/>'),
+  boost: solid('<path d="M13.500 2.500L5 13.500h5.500L9.500 21.500 19 10h-6z"/>'),
+  wheel: line('<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2.200"/><path d="M3.800 11h6M14.200 11h6M12 14.200v6"/>'),
+  picture: line('<rect x="3.500" y="5" width="17" height="14" rx="1.500"/><path d="M4 16.500l5-5 4 4 2.500-2.500 4.500 4.500"/><circle cx="15.800" cy="8.800" r="1.300"/>'),
+  road: line('<path d="M8.500 4L4 20M15.500 4L20 20M12 5v2.500M12 11v2.500M12 17v2.500"/>'),
+  // The hairpin on the painted board: a road that comes back on itself. Drawn for a left turn, mirrored for right.
+  hairpin: svg('0 0 40 48', '<path d="M31 45V19a11 11 0 0 0-22 0v13" fill="none" stroke="currentColor" stroke-width="6.500"/><path d="M1 29.500h16L9 42z" fill="currentColor"/>', 'ico hairpin'),
+  star: svg('0 0 48 48', '<path d="M24 3.500l6.200 13.300 14.500 1.900-10.600 10.100 2.700 14.400L24 36.200 11.200 43.200l2.700-14.400L3.300 18.700l14.500-1.900z"/>', 'star'),
+};
+
+
+// A tharavadu gable: tiled roof with curved eaves and brass finials. Sits on top of every board.
+export const GABLE = (() => {
+  const W = 480, top = (x) => 12 + 44 * Math.pow(Math.min(1, Math.abs(x - W / 2) / (W / 2)) , 1.0) * 0.86, eave = (x) => 58 - 8 * Math.pow(Math.abs(x - W / 2) / (W / 2), 3);
+  const pts = Array.from({ length: 41 }, (_, i) => i * W / 40), roof = `M${pts.map((x) => `${x.toFixed(1)} ${(x < W * 0.3 || x > W * 0.7 ? top(x) + 0 : 12 + 44 * 0.4 * 0.86).toFixed(1)}`).join('L')}L${[...pts].reverse().map((x) => `${x.toFixed(1)} ${eave(x).toFixed(1)}`).join('L')}z`;
+  const ribs = Array.from({ length: 39 }, (_, i) => { const x = (i + 1) * W / 40, k = (x - W / 2) * 0.12, y0 = (x < W * 0.3 || x > W * 0.7 ? top(x) : 27.2); return `M${(x - k * 0.6).toFixed(1)} ${y0.toFixed(1)}L${(x + k * 0.1).toFixed(1)} ${eave(x).toFixed(1)}`; }).join('');
+  const fin = (x) => `<path d="M${x - 5} 28h10l-2-5a4 4 0 1 0-6 0zM${x} 17l-2.200-6L${x} 3l2.200 8z" fill="#d9a63a"/>`;
+  return svg(`0 0 ${W} 62`, `<path d="${roof}" fill="#a5442a"/><path d="${ribs}" stroke="#7d2f1b" stroke-width="2" fill="none"/><path d="M${W * 0.3} 27.200H${W * 0.7}" stroke="#7d2f1b" stroke-width="5"/>${fin(W * 0.3)}${fin(W / 2)}${fin(W * 0.7)}`, 'gable');
+})();

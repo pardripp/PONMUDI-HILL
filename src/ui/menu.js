@@ -1,0 +1,59 @@
+// Opening page: the name over the moving hills, and the four vehicles laid out on a kasavu cloth.
+import { VEHICLES } from '../core/config.js';
+import { ICONS } from './icons.js';
+import { h, clock } from './dom.js';
+import { WILD, seenKinds } from './wildlog.js';
+
+// Three honest comparisons, all worked out from the same numbers the physics uses.
+const STATS = {
+  Speed: (v) => v.vmax / 44,
+  Pull: (v) => v.acc / 8.6,
+  Agility: (v) => Math.sqrt(1.24 / v.wheelbase) * v.grip / 1.05,
+};
+const bestOf = (id) => { try { return +localStorage.getItem(`ponmudi_v2_best_${id}`) || 0; } catch { return 0; } };
+export const pic = (id) => new URL(`../../assets/ui/pics/${id}.webp`, import.meta.url).href;
+
+export function createMenu({ bus, state }, open) {
+  const click = () => bus.emit('ui:click');
+  const ids = Object.keys(VEHICLES), cards = {};
+  const choose = (id, focus) => { if (state.vehicle !== id) { bus.emit('cmd:vehicle', id); bus.emit('ui:move'); } sync(); if (focus) cards[id].focus(); };
+  const step = (d) => choose(ids[(ids.indexOf(state.vehicle) + d + ids.length) % ids.length], row.contains(document.activeElement));
+
+  for (const id of ids) {
+    const v = VEHICLES[id], best = h('span.best');
+    cards[id] = h('button.card', { type: 'button', role: 'radio', 'data-id': id, 'aria-label': `${v.label}. ${v.tag}`, onclick: () => choose(id) },
+      h('span.shot', null, h('img', { src: pic(id), alt: '', decoding: 'async', draggable: 'false' })), h('span.name', null, v.label), h('span.trait', null, v.tag), best);
+    cards[id].best = best;
+  }
+  const row = h('div.cards', { role: 'radiogroup', 'aria-label': 'Choose a vehicle', onkeydown: (e) => {
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); step(d); }
+  } }, ids.map((id) => cards[id]));
+
+  const bars = Object.keys(STATS).map((k) => { const i = h('i'); return { k, i, el: h('span.stat', null, h('b', null, k), i) }; });
+  const start = h('button.btn.go', { type: 'button', onclick: () => { click(); bus.emit('cmd:start'); } }, 'Start ride');
+  const demo = h('button.btn.line', { type: 'button', onclick: () => { click(); bus.emit('cmd:demo'); } }, 'Watch demo');
+  const seen = h('span.tally');
+
+  const el = h('section.menu', { 'aria-label': 'Main menu' },
+    h('header.title', null, h('p.ml', { lang: 'ml' }, 'പൊന്മുടി'), h('h1', null, 'Ponmudi'), h('i.kasavu'), h('p.sub', null, '22 hairpins, from the palm groves to the clouds')),
+    h('nav.corner', { 'aria-label': 'Options' },
+      h('button.btn.small', { type: 'button', onclick: () => open('wild') }, ICONS.paw, 'Wildlife', seen),
+      h('button.btn.small', { type: 'button', onclick: () => open('help') }, ICONS.help, 'How to drive'),
+      h('button.btn.small', { type: 'button', onclick: () => open('settings') }, ICONS.settings, 'Settings'),
+      window.desktop && h('button.btn.small', { type: 'button', onclick: () => { click(); window.desktop.quit(); } }, ICONS.power, 'Quit')),
+    h('div.cloth', null, h('i.kasavu'), row,
+      h('div.actions', null, h('span.stats', { 'aria-hidden': 'true' }, bars.map((b) => b.el)), start, demo),
+      h('p.turnphone', null, ICONS.rotate, 'Turn your phone sideways for a wider road')));
+
+  function sync() {
+    for (const id of ids) {
+      const on = id === state.vehicle, c = cards[id], b = bestOf(id);
+      c.setAttribute('aria-checked', on); c.tabIndex = on ? 0 : -1;
+      c.best.textContent = b ? `Best ${clock(b)}` : '';
+    }
+    for (const b of bars) b.i.style.setProperty('--v', Math.min(1, STATS[b.k](VEHICLES[state.vehicle])).toFixed(3));
+    seen.textContent = `${seenKinds()}/${Object.keys(WILD).length}`;
+  }
+  bus.on('vehicle', sync);
+  return { el, sync, step, start };
+}

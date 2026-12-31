@@ -1,0 +1,16 @@
+{
+  "name": "ponmudi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Drive a bus, a bike or a 4x4 up 22 hairpins to Ponmudi, Kerala",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs src/sim/tests/*.test.mjs src/world/*.test.mjs && node --import ./src/nature/test/three-hook.mjs src/nature/test/clearance.test.mjs",
+    "desktop": "node desktop/build.mjs"
+  },
+  "author": "Parthip Binu",
+  "engines": {
+    "node": ">=20"
+  }
+}

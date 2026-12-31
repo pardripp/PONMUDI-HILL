@@ -1,0 +1,7 @@
+node_modules/
+__pycache__/
+*.log
+.DS_Store
+*.meta.json
+*.pkl
+*-build/

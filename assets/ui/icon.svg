@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Original artwork for this game: a hairpin road climbing a painted green board under a low sun -->
+  <rect width="512" height="512" rx="96" fill="#0f4633"/>
+  <circle cx="352" cy="150" r="58" fill="#f6bb2d"/>
+  <path d="M0 330 150 170l92 96 60-52 210 176v122H0z" fill="#0a3024"/>
+  <path d="M96 512V420c0-26 18-42 44-42h196c34 0 56-20 56-48s-22-48-56-48H236c-26 0-42-14-42-36s16-36 42-36h26" fill="none" stroke="#f4f5ec" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M96 500V420c0-26 18-42 44-42h196c34 0 56-20 56-48s-22-48-56-48H236c-26 0-42-14-42-36s16-36 42-36h26" fill="none" stroke="#a5301f" stroke-width="7" stroke-dasharray="26 22"/>
+</svg>

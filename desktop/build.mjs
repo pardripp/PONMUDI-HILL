@@ -1,7 +1,7 @@
 // Builds the Windows program and its installer: node desktop/build.mjs [win32|linux]
 // Needs: npm i @electron/packager @electron/fuses (anywhere above this folder, or set DEPS), NSIS (makensis) and ImageMagick (convert).
 import fs from 'fs'; import path from 'path'; import { createRequire } from 'module'; import { execFileSync } from 'child_process'; import { pathToFileURL } from 'url';
-const root = path.resolve(import.meta.dirname, '..'), platform = process.argv[2] || 'win32', out = path.resolve(process.env.OUT || path.join(root, '..', 'ponmudi-build')), VERSION = '1.0.0', ELECTRON = '45.8.3';
+const root = path.resolve(import.meta.dirname, '..'), platform = process.argv[2] || 'win32', out = path.resolve(process.env.OUT || path.join(root, '..', 'ponmudi-build')), VERSION = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, ELECTRON = '45.8.3';
 const req = createRequire(path.join(process.env.DEPS || root, 'x.js')), use = (n) => import(pathToFileURL(req.resolve(n)).href);
 const { packager } = await use('@electron/packager'), { flipFuses, FuseVersion, FuseV1Options: F } = await use('@electron/fuses');
 fs.rmSync(path.join(out, 'app'), { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });

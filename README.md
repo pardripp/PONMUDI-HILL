@@ -33,7 +33,7 @@ Ponmudi is a real hill station near Thiruvananthapuram, known for the 22 hairpin
 2. Windows may say "Windows protected your PC", because the installer isn't signed. Click **More info**, then **Run anyway**.
 3. Open **Ponmudi** from the desktop.
 
-A graphics card helps. On a weaker laptop, choose **Low** or **Medium** graphics in Settings.
+The game picks graphics to suit your PC. If it still feels slow, choose **Low** or **Medium** in Settings.
 
 ## Controls
 | Key | What it does |
@@ -51,11 +51,15 @@ A gamepad works too: stick, triggers, and the right bumper to boost.
 ## On a phone
 The [browser version](https://pardripp.github.io/PONMUDI-HILL/) runs on phones, with its own graphics settings, thumb controls and full-screen landscape view.
 
+| | |
+|---|---|
+| ![The 4x4 in the tea estates with the thumb wheel on the left](docs/media/phone.jpg) | ![The Bullet near the summit with arrows and the sides swapped](docs/media/phone-swapped.jpg) |
+
 - **Steer** by sliding your left thumb, with two arrows, or by tilting the phone. Choose in Settings.
 - **Go, Brake, Boost, Horn and Handbrake** sit under your right thumb. **Swap sides** in Settings puts them under the left. Slide up from Go to boost, or across to brake.
 - **Keep it like an app:** tap Install in the menu on Android. On an iPhone, use Share, then Add to Home Screen. After the first visit it also works offline.
 
-To try it from your own PC, run `play-on-phone.bat` and open the address it shows on a phone that uses the same Wi-Fi. Tilt, Install and offline play need a secure `https` address, so they only work once the game is hosted online.
+To try your own changes on a phone, run `play-on-phone.bat` and open the address it shows on the same Wi-Fi. Tilt, Install and offline play only work on the online version, because they need a secure `https` address.
 
 ## Run from the code
 You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install.

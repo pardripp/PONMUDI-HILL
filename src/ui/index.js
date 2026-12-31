@@ -3,12 +3,14 @@ import { h, REDUCED } from './dom.js';
 import { createMenu } from './menu.js';
 import { createHud } from './hud.js';
 import { createTouch } from './touch.js';
+import { createPhone } from './phone.js';
+import { PHONE } from '../core/device.js';
 import { createPause, createSettingsPanel, createHelp, createWild, createFinish } from './panels.js';
 
 const DRIVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 export async function create(ctx) {
-  const { bus, state } = ctx, root = document.getElementById('ui');
+  const { bus, state, settings } = ctx, root = document.getElementById('ui');
   linkManifest();
 
   // Fetch the display fonts now so the first countdown and hairpin board do not flash in a fallback face
@@ -16,8 +18,8 @@ export async function create(ctx) {
 
   const stack = []; // open dialogs, last one is on top
   const veil = h('div.veil');
-  const menu = createMenu(ctx, open), hud = createHud(ctx), touch = createTouch(ctx);
-  const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close), help: createHelp(ctx, open, close), wild: createWild(ctx, open, close), finish: createFinish(ctx) };
+  const phone = createPhone(ctx), menu = createMenu(ctx, open, phone), hud = createHud(ctx), touch = createTouch(ctx, phone);
+  const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close, phone), help: createHelp(ctx, open, close), wild: createWild(ctx, open, close), finish: createFinish(ctx) };
   root.append(menu.el, hud.el, touch.el, hud.count, veil);
 
   // ------------------------------------------------------------ dialogs
@@ -59,7 +61,7 @@ export async function create(ctx) {
   bus.on('mode', onMode); bus.on('cmd:start', () => hud.clearPins()); bus.on('cmd:demo', () => hud.clearPins());
 
   // ------------------------------------------------------------ touch or keys
-  let touchOn = matchMedia('(pointer: coarse)').matches, muted = false;
+  let touchOn = PHONE || matchMedia('(pointer: coarse)').matches, muted = false;
   function layout() {
     const w = innerWidth, ht = innerHeight;
     root.classList.toggle('compact', touchOn || w < 900 || ht < 560); root.classList.toggle('touching', touchOn); root.classList.toggle('portrait', ht > w);
@@ -115,10 +117,14 @@ export async function create(ctx) {
   }
   bus.on('respawn', () => { stuck = 0; hud.message(null); });
 
+  // The phone took the graphics chip away (this happens after a long time in the background)
+  bus.on('gpu:lost', () => root.append(h('div.lost', null, h('p', null, 'The phone put the game to sleep.'), h('button.btn.go', { type: 'button', onclick: () => location.reload() }, 'Wake it up'))));
+  // Pedals on the left and steering on the right, for anyone who prefers it
+  const sides = () => { touch.release(); root.classList.toggle('swap', settings.swap); }; bus.on('settings', (e) => { if (e.key === 'swap') sides(); }); sides();
   layout(); drive(); root.dataset.mode = state.mode;
   return {
     setQuality() {},
-    update(dt) { if (root.dataset.mode !== 'menu') hud.update(dt, showFps); if (touchOn && state.player) touch.fuel(state.player.fuel ?? 1); watchStuck(dt); },
+    update(dt) { if (root.dataset.mode !== 'menu') hud.update(dt, showFps); if (touchOn && state.player) { touch.fuel(state.player.fuel ?? 1); touch.update(); } watchStuck(dt); },
   };
 }
 

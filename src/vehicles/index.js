@@ -8,7 +8,8 @@ import { createCar, createAuto } from './cars.js';
 import { createLorry, createTanker } from './lorry.js';
 import { createKaadan } from './kaadan.js';
 import { createMore } from './more.js';
-import { loadAnimals } from './animals.js';
+import { loadAnimals, animalsReady } from './animals.js';
+import { PHONE } from '../core/device.js';
 import { loadPeople } from './people.js';
 export { createAnimal } from './animals.js';
 import { createVehicle as standIn } from '../stubs/vehicles.js';
@@ -19,7 +20,9 @@ const BUILD = { bullet: createBike, splendor: createBike, kaadan: createKaadan, 
   van: createMore, ambulance: createMore, pickup: createMore, tractor: createMore, tanker: createTanker };
 
 export async function preload(c) {
-  ctx = c; await Promise.all([loadFonts(), loadPeople(), loadAnimals(c.quality?.name)]); materials(); setMaterialQuality(c.quality); c.bus?.on('quality', (q) => { setMaterialQuality(q); loadAnimals(q.name); });
+  ctx = c; await Promise.all([loadFonts(), loadPeople(), PHONE ? null : loadAnimals(c.quality?.name)]); materials(); setMaterialQuality(c.quality); c.bus?.on('quality', (q) => { setMaterialQuality(q); if (animalsReady()) loadAnimals(q.name); });
+  // Phones reach the menu first and fetch the animals behind it; nothing walks out until they are here
+  if (PHONE) { const get = () => loadAnimals(c.quality?.name).then(() => { c.state.wildReady = animalsReady(); if (!c.state.wildReady) setTimeout(get, 20000); }); c.state.wildReady = false; c.bus?.on('ready', () => setTimeout(get, 1200)); }
   if (!c.test) c.bus?.on('mode', warmUp);
 }
 /** Build the other player vehicles while the menu film is running, so choosing one never stalls. */

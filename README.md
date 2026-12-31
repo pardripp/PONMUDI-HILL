@@ -5,6 +5,8 @@
 
 Drive a bus, a bike or a 4x4 up a hill road in Kerala, from the palm groves to the clouds.
 
+**[Play in your browser](https://pardripp.github.io/PONDMUDI-HILL/)** · laptop or phone, nothing to install
+
 **[Download for Windows](https://github.com/pardripp/PONDMUDI-HILL/releases/latest/download/Ponmudi-Setup.exe)** · 128 MB · Windows 10 or 11 · free · works offline
 
 <img src="docs/media/drive.gif" width="720" alt="The Kaadan 4x4 driving into a hairpin near the top of the hill">
@@ -31,7 +33,7 @@ Ponmudi is a real hill station near Thiruvananthapuram, known for the 22 hairpin
 2. Windows may say "Windows protected your PC", because the installer isn't signed. Click **More info**, then **Run anyway**.
 3. Open **Ponmudi** from the desktop.
 
-A graphics card helps. On a weaker laptop, choose **Low** or **Medium** graphics in Settings. The game is made for a PC, not for phones.
+A graphics card helps. On a weaker laptop, choose **Low** or **Medium** graphics in Settings.
 
 ## Controls
 | Key | What it does |
@@ -45,6 +47,15 @@ A graphics card helps. On a weaker laptop, choose **Low** or **Medium** graphics
 | **Esc** / **M** / **F11** | Pause / sound / full screen |
 
 A gamepad works too: stick, triggers, and the right bumper to boost.
+
+## On a phone
+The [browser version](https://pardripp.github.io/PONDMUDI-HILL/) runs on phones, with its own graphics settings, thumb controls and full-screen landscape view.
+
+- **Steer** by sliding your left thumb, with two arrows, or by tilting the phone. Choose in Settings.
+- **Go, Brake, Boost, Horn and Handbrake** sit under your right thumb. **Swap sides** in Settings puts them under the left. Slide up from Go to boost, or across to brake.
+- **Keep it like an app:** tap Install in the menu on Android. On an iPhone, use Share, then Add to Home Screen. After the first visit it also works offline.
+
+To try it from your own PC, run `play-on-phone.bat` and open the address it shows on a phone that uses the same Wi-Fi. Tilt, Install and offline play need a secure `https` address, so they only work once the game is hosted online.
 
 ## Run from the code
 You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install.

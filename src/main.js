@@ -4,7 +4,8 @@ import { route } from './core/route.js';
 import { loadTerrain } from './core/terrain.js';
 import { createBus } from './core/bus.js';
 import { createSettings } from './core/settings.js';
-import { QUALITY, FIXED_DT, VEHICLES } from './core/config.js';
+import { QUALITY, PHONE_QUALITY, FIXED_DT, VEHICLES } from './core/config.js';
+import { PHONE, strongPhone } from './core/device.js';
 
 const qs = new URLSearchParams(location.search);
 const TEST = qs.has('test');
@@ -19,9 +20,8 @@ async function load(name) {
 }
 
 function guessTier() {
-  const mobile = matchMedia('(pointer: coarse)').matches; if (mobile) return 'low';
-  try { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); const n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon\(TM\) Graphics/i.test(n)) return 'medium'; } catch { /* fall through */ }
-  return 'high';
+  try { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); const n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); if (PHONE) return strongPhone(n) ? 'medium' : 'low'; if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon\(TM\) Graphics/i.test(n)) return 'medium'; } catch { /* fall through */ }
+  return PHONE ? 'low' : 'high';
 }
 
 async function boot() {
@@ -30,11 +30,11 @@ async function boot() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
-  const pick = () => { const g = qs.get('q') || settings.graphics; return { ...QUALITY[g === 'auto' ? autoTier : g] }; };
+  const pick = () => { const g = qs.get('q') || settings.graphics; return { ...(PHONE ? PHONE_QUALITY : QUALITY)[g === 'auto' ? autoTier : g] }; };
   let autoTier = guessTier();
   const ctx = {
     THREE, scene, camera, renderer, route, bus, settings, terrain: null, quality: pick(), test: TEST,
-    input: { steer: 0, throttle: 0, brake: 0, handbrake: 0, boost: false, horn: false, reverseGear: false, touch: { active: false, steer: 0, throttle: 0, brake: 0, boost: false, horn: false } },
+    input: { steer: 0, throttle: 0, brake: 0, handbrake: 0, boost: false, horn: false, reverseGear: false, touch: { active: false, steer: 0, throttle: 0, brake: 0, hand: 0, boost: false, horn: false } },
     state: {
       mode: 'loading', prevMode: 'menu', vehicle: qs.get('veh') || 'ksrtc', cameraMode: 'chase', countdown: 0,
       rideTime: 0, hits: 0, topSpeed: 0, pinsDone: 0, result: null, time: 0,
@@ -76,7 +76,9 @@ async function boot() {
   const applyQuality = () => { ctx.quality = pick(); resize(); for (const k in sys) sys[k].setQuality?.(ctx.quality); bus.emit('quality', ctx.quality); };
   let scale = 1;
   function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, ctx.quality.pixelRatio) * scale); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sys.world?.resize?.(w, h, renderer.getPixelRatio()); bus.emit('resize', { w, h }); }
-  addEventListener('resize', resize); bus.on('settings', (e) => { if (e.key === 'graphics' || e.key === 'traffic') applyQuality(); }); resize();
+  addEventListener('resize', resize); addEventListener('orientationchange', () => { setTimeout(resize, 150); setTimeout(resize, 600); }); // iPhones report the old size at first
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); bus.emit('cmd:pause'); bus.emit('gpu:lost'); });
+  bus.on('settings', (e) => { if (e.key === 'graphics' || e.key === 'traffic') applyQuality(); }); resize();
 
   const running = () => ['ride', 'demo', 'menu', 'finished', 'countdown'].includes(st.mode);
   let acc = 0;
@@ -100,13 +102,15 @@ async function boot() {
   };
   // Warm up shaders so the first ride doesn't stutter
   draw(0); try { await renderer.compileAsync?.(scene, camera); } catch { /* optional */ }
-  progress(1, 'Ready'); api.ready = true; document.getElementById('boot')?.classList.add('done');
+  progress(1, 'Ready'); api.ready = true; bus.emit('ready'); document.getElementById('boot')?.classList.add('done');
   if (TEST) return;
+  if (!window.desktop && window.isSecureContext && location.hostname !== 'localhost') navigator.serviceWorker?.register(new URL('../sw.js', import.meta.url)).catch(() => {});
 
   // Adaptive resolution: trade pixels for smoothness, never the other way round quickly
   let last = performance.now(), slow = 0, fast = 0, avg = 16;
   renderer.setAnimationLoop((now) => {
-    const raw = now - last; last = now; const dt = Math.min(raw / 1000, 0.1);
+    const raw = now - last; if (PHONE && raw < 10) return; // 120 Hz screens: 60 is smooth and keeps the phone cool
+    last = now; const dt = Math.min(raw / 1000, 0.1);
     if (raw < 1500 && !document.hidden) { /* longer gaps are tab switches, not slow frames */
       avg += (raw - avg) * 0.05; if (avg > 21) { slow += raw; fast = 0; } else if (avg < 17.6) { fast += raw; slow = 0; } else slow = fast = 0;
       if (slow > 1500 && scale > 0.6) { scale = Math.max(0.6, scale - 0.12); slow = 0; resize(); } else if (slow > 4000 && settings.graphics === 'auto' && ctx.quality.name !== 'low') { autoTier = ctx.quality.name === 'high' ? 'medium' : 'low'; scale = 1; slow = 0; applyQuality(); } else if (fast > 6000 && scale < 1) { scale = Math.min(1, scale + 0.08); fast = 0; resize(); } }

@@ -36,5 +36,8 @@ Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake
 ## Speed
 On High, a frame stays around 1 million triangles and 400 draw calls. Medium and Low cut distances, shadows, fur and the number of people. Auto picks a level and changes it if the frame rate drops.
 
+## Phones
+`src/core/device.js` decides whether this is a phone. Phones use `PHONE_QUALITY`, half-size character and animal textures, and a 60 fps cap, and they fetch the animals after the menu appears. `src/ui/touch.js` holds the thumb controls and `src/ui/phone.js` holds full screen, tilt, the back button and installing. `sw.js` keeps files for offline play. Raise its `VERSION` whenever a picture, model or sound changes.
+
 ## Tests
 `npm test` drives every vehicle up the whole road, rams every barrier, watches the cameras for jolts, runs traffic for minutes and checks that no plant or building touches the road.

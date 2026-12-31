@@ -1,6 +1,7 @@
 // The cast: fourteen realistic people (bodies and skins from MakeHuman's CC0 data, clothes draped in Blender; see
 // assets/people). Every figure in the game is one of them: riders, drivers, passengers and everybody beside the road.
 import * as THREE from 'three';
+import { PHONE, smallBitmap } from '../core/device.js';
 import { Rider, BONE } from './rider.js';
 
 const DIR = new URL('../../assets/people/', import.meta.url), GRIP = new Set(['rider1', 'rider2', 'driver', 'kaadan']);
@@ -8,7 +9,7 @@ export const PEOPLE = { ready: false }; let loading = null;
 export const MEN = ['sir', 'student', 'chettan', 'ammavan', 'chaya'], WOMEN = ['amma', 'chechi', 'kutty', 'ammumma', 'picker'];
 
 export function loadPeople() {
-  const T = new THREE.TextureLoader(), tex = (f, srgb) => T.loadAsync(new URL(f, DIR).href).then((t) => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 6; return t; });
+  const T = new THREE.TextureLoader(), tex = (f, srgb) => (PHONE ? smallBitmap(new URL(f, DIR).href, f === 'crowd.webp' ? 1024 : 512).then((b) => { const t = new THREE.Texture(b); t.needsUpdate = true; return t; }) : T.loadAsync(new URL(f, DIR).href)).then((t) => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 6; return t; });
   return loading ||= (async () => {
     const index = await (await fetch(new URL('index.json', DIR))).json(), crowd = await tex('crowd.webp', true); PEOPLE.crowd = new THREE.MeshStandardMaterial({ name: 'crowd', map: crowd, roughness: 0.78, alphaTest: 0.4, side: THREE.DoubleSide });
     await Promise.all(Object.keys(index).map(async (n) => {

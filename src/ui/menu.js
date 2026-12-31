@@ -13,7 +13,7 @@ const STATS = {
 const bestOf = (id) => { try { return +localStorage.getItem(`ponmudi_v2_best_${id}`) || 0; } catch { return 0; } };
 export const pic = (id) => new URL(`../../assets/ui/pics/${id}.webp`, import.meta.url).href;
 
-export function createMenu({ bus, state }, open) {
+export function createMenu({ bus, state }, open, phone) {
   const click = () => bus.emit('ui:click');
   const ids = Object.keys(VEHICLES), cards = {};
   const choose = (id, focus) => { if (state.vehicle !== id) { bus.emit('cmd:vehicle', id); bus.emit('ui:move'); } sync(); if (focus) cards[id].focus(); };
@@ -33,6 +33,9 @@ export function createMenu({ bus, state }, open) {
   const start = h('button.btn.go', { type: 'button', onclick: () => { click(); bus.emit('cmd:start'); } }, 'Start ride');
   const demo = h('button.btn.line', { type: 'button', onclick: () => { click(); bus.emit('cmd:demo'); } }, 'Watch demo');
   const seen = h('span.tally');
+  // Phones can keep the game like an app. Android asks by itself; iPhones need the share menu, so say how
+  const installBtn = h('button.btn.small.install', { type: 'button', hidden: true, onclick: async () => { click(); if (!(await phone.install())) { tip.hidden = !tip.hidden; } } }, ICONS.get, 'Install'), tip = h('p.installtip', { hidden: true }, 'Tap the Share button, then "Add to Home Screen". The game then opens full screen.');
+  const offer = () => { installBtn.hidden = !phone?.canInstall?.(); }; bus.on('installable', offer); offer();
 
   const el = h('section.menu', { 'aria-label': 'Main menu' },
     h('header.title', null, h('p.ml', { lang: 'ml' }, 'പൊന്മുടി'), h('h1', null, 'Ponmudi'), h('i.kasavu'), h('p.sub', null, '22 hairpins, from the palm groves to the clouds')),
@@ -40,10 +43,11 @@ export function createMenu({ bus, state }, open) {
       h('button.btn.small', { type: 'button', onclick: () => open('wild') }, ICONS.paw, 'Wildlife', seen),
       h('button.btn.small', { type: 'button', onclick: () => open('help') }, ICONS.help, 'How to drive'),
       h('button.btn.small', { type: 'button', onclick: () => open('settings') }, ICONS.settings, 'Settings'),
+      phone?.canInstall && installBtn,
       window.desktop && h('button.btn.small', { type: 'button', onclick: () => { click(); window.desktop.quit(); } }, ICONS.power, 'Quit')),
     h('div.cloth', null, h('i.kasavu'), row,
       h('div.actions', null, h('span.stats', { 'aria-hidden': 'true' }, bars.map((b) => b.el)), start, demo),
-      h('p.turnphone', null, ICONS.rotate, 'Turn your phone sideways for a wider road')));
+      tip, h('p.turnphone', null, ICONS.rotate, 'Turn your phone sideways for a wider road')));
 
   function sync() {
     for (const id of ids) {

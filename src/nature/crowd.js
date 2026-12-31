@@ -2,11 +2,13 @@
 // shifts its weight, looks at you, talks with its hands, waves when you sound the horn, or walks along the verge.
 import * as THREE from 'three';
 import { Rider } from '../vehicles/rider.js';
-import { createAnimal } from '../vehicles/animals.js';
+import { createAnimal, animalsReady } from '../vehicles/animals.js';
 import { rng } from '../core/noise.js';
 
+import { PHONE } from '../core/device.js';
+
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const POOL = { high: 14, medium: 9, low: 5 }, REACH = { high: 120, medium: 90, low: 60 };
+const POOL = PHONE ? { high: 9, medium: 6, low: 4 } : { high: 14, medium: 9, low: 5 }, REACH = { high: 120, medium: 90, low: 60 };
 /** Who fits the part. n picks between them, so neighbours differ */
 function casting(o, n) {
   if (o.who) return o.who; if (o.pose === 'pluck') return 'picker'; if (o.wear === 'sari') return ['amma', 'chechi', 'ammumma'][n % 3]; if (o.wear === 'fold') return n % 2 ? 'chettan' : 'chaya'; if (o.wear === 'trousers') return ['sir', 'student', 'kutty', 'student'][n % 4]; return o.grey || n % 2 ? 'ammavan' : 'chettan';
@@ -54,9 +56,9 @@ export function createCrowd(ctx, placed, grazing = []) {
     dt = Math.min(dt, 0.1); time += dt; honk = Math.max(0, honk - dt); quality = ctx.quality?.name || quality; const cx = camera.position.x, cz = camera.position.z, reach = REACH[quality] || 90;
     for (const w of walkers) { if (dt > 0) { w.s += w.dir * w.pace * dt; w.gait = (w.gait + w.pace * dt / (1.24 * clamp(w.pace, 0.7, 1.4))) % 1; if (Math.abs(w.s - w.home) > 70 || !flat(w.s + w.dir * 1.5, w.side, 0.75)) w.dir = w.s > w.home ? -1 : 1; } if (Math.abs(w.x - cx) + Math.abs(w.z - cz) < 260) { const y = w.yaw; place(w); w.yaw = y + wrap(w.yaw - y) * (1 - Math.exp(-dt * 3)); } }
     // cattle, goats, the village dog and the elephants at the forest edge
-    for (const q of grazing) { const d = Math.hypot(q.x - cx, q.z - cz), on = d < reach * 1.7; if (!on) { if (q.m) q.m.object.visible = false; continue; } if (!q.m) { q.m = createAnimal(q.species, q.i); q.m.object.position.set(q.x, q.y, q.z); q.m.object.rotation.y = q.yaw; q.m.object.scale.setScalar(q.scale); scene.add(q.m.object); q.vs = { speed: 0, gait: 0, look: 0, act: q.species === 'elephant' || q.species === 'dog' ? 'walk' : 'edge', call: 0 }; } q.m.object.visible = true; const a = wrap(Math.atan2(state.player.x - q.x, state.player.z - q.z) - q.yaw); q.vs.look = d < 40 && Math.abs(a) < 1.9 ? clamp(a, -1, 1) : 0; if (d < 80 || (q.skip = !q.skip)) q.m.update(d < 80 ? dt : dt * 2, q.vs, camera.position); }
+    if (animalsReady()) for (const q of grazing) { const d = Math.hypot(q.x - cx, q.z - cz), on = d < reach * 1.7; if (!on) { if (q.m) q.m.object.visible = false; continue; } if (!q.m) { q.m = createAnimal(q.species, q.i); q.m.object.position.set(q.x, q.y, q.z); q.m.object.rotation.y = q.yaw; q.m.object.scale.setScalar(q.scale); scene.add(q.m.object); q.vs = { speed: 0, gait: 0, look: 0, act: q.species === 'elephant' || q.species === 'dog' ? 'walk' : 'edge', call: 0 }; } q.m.object.visible = true; const a = wrap(Math.atan2(state.player.x - q.x, state.player.z - q.z) - q.yaw); q.vs.look = d < 40 && Math.abs(a) < 1.9 ? clamp(a, -1, 1) : 0; if (d < 80 || (q.skip = !q.skip)) q.m.update(d < 80 ? dt : dt * 2, q.vs, camera.position); }
     if ((scan -= dt) <= 0) { scan = 0.35; order.length = 0; for (const p of all) { p.d = Math.hypot(p.x - cx, p.z - cz); if (p.d < reach) order.push(p); } order.sort((a, b) => a.d - b.d); order.length = Math.min(order.length, POOL[quality] || 9); for (const p of [...bodies.keys()]) if (!order.includes(p)) undress(p); for (const p of order) if (!p.b) dress(p); }
-    for (const [p, b] of bodies) { const d = Math.hypot(p.x - cx, p.z - cz), hi = d < 20 && quality !== 'low', R = hi ? b.near : b.far; b.near.root.visible = hi; b.far.root.visible = !hi; b.object.position.set(p.x, p.y, p.z); b.object.rotation.y = p.yaw; if (d < 60 || (p.skip = !p.skip)) act(p, R, dt, d, hi); }
+    for (const [p, b] of bodies) { const d = Math.hypot(p.x - cx, p.z - cz), hi = d < (PHONE ? 7 : 20) && quality !== 'low', R = hi ? b.near : b.far; b.near.root.visible = hi; b.far.root.visible = !hi; b.object.position.set(p.x, p.y, p.z); b.object.rotation.y = p.yaw; if (d < 60 || (p.skip = !p.skip)) act(p, R, dt, d, hi); }
   }
   return { update, all, get active() { return bodies.size; } };
 }

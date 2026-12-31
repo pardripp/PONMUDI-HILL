@@ -12,6 +12,7 @@ import { createBarriers } from './barrier-mesh.js';
 import { createBridge } from './bridge.js';
 import { createWater } from './water.js';
 import { createPost } from './post.js';
+import { PHONE } from '../core/device.js';
 
 export async function create(ctx) {
   const { renderer } = ctx, q = ctx.quality;
@@ -19,7 +20,7 @@ export async function create(ctx) {
   patchFog(); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.22;
   const N = LAYERS.map((l) => `${l}_n`), srgb = { srgb: true, aniso: q.aniso }, raw = { aniso: q.aniso };
   const [ground, groundN, noise, asphalt, asphaltN, roadmask, concrete, concreteN, masonry, masonryN, clouds] = await Promise.all([
-    loadArray(LAYERS, q.name === 'low' ? 512 : 1024, srgb), loadArray(N, 512, raw), loadTexture('noise'), loadTexture('asphalt', srgb), loadTexture('asphalt_n', raw), loadTexture('roadmask', raw),
+    loadArray(LAYERS, q.name === 'low' || PHONE ? 512 : 1024, srgb), loadArray(N, 512, raw), loadTexture('noise'), loadTexture('asphalt', srgb), loadTexture('asphalt_n', raw), loadTexture('roadmask', raw),
     loadTexture('concrete', srgb), loadTexture('concrete_n', raw), loadTexture('masonry', srgb), loadTexture('masonry_n', raw), loadTexture('clouds')]);
   const tex = { ground, groundN, noise, asphalt, asphaltN, roadmask, concrete, concreteN, masonry, masonryN };
   const atmosphere = createAtmosphere(ctx), sky = createSky(ctx, clouds), light = createLighting(ctx, atmosphere), post = createPost(ctx);

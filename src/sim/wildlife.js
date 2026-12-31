@@ -51,6 +51,7 @@ export function createWildlife(road, traffic, { state, bus, seed = 11 }) {
   function pose(a, way) { route.pointAt(a.s, a.off, q); a.x = q.x; a.z = q.z; a.y = road.groundY(q.x, q.z, a.s, a.off); a.way = way; a.h = q.h - way * Math.PI / 2; a.heading = a.h; }
 
   function tryBegin() {
+    if (state.wildReady === false) return false;
     const far = clamp(me.speed * 7 + 40, 90, 200);
     for (let i = 0; i < 10; i++) {
       const s = Math.round(me.s + me.dir * (far + rand() * 60)); if (s < 80 || s > route.finishS - 70) continue; const L = open[0][s], R = open[1][s]; if (!L && !R) continue;

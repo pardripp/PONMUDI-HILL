@@ -11,16 +11,17 @@ import { person, placed, grazing } from './figures.js';
 import { createCrowd } from './crowd.js';
 import { PEOPLE, loadPeople } from '../vehicles/people.js';
 import { loadAnimals } from '../vehicles/animals.js';
+import { PHONE } from '../core/device.js';
 
 // Level-of-detail distances in metres on High; Medium and Low multiply them. Neighbouring levels overlap and cross-fade.
-const REACH = { high: { near: 30, mid: 115, low: 1, grass: 1, foliage: 1 }, medium: { near: 24, mid: 90, low: 0.75, grass: 0.55, foliage: 0.75 }, low: { near: 0, mid: 55, low: 0.5, grass: 0, foliage: 0.42 } };
+const REACH = { high: { near: 30, mid: 115, low: 1, grass: 1, foliage: 1 }, phone: { near: 15, mid: 62, low: 0.6, grass: 0.35, foliage: 0.55 }, medium: { near: 24, mid: 90, low: 0.75, grass: 0.55, foliage: 0.75 }, low: { near: 0, mid: 55, low: 0.5, grass: 0, foliage: 0.42 } };
 
 export async function create(ctx) {
   const { scene, camera, terrain, renderer } = ctx, group = new THREE.Group(); group.name = 'nature'; group.matrixAutoUpdate = false;
   let last = performance.now(); const pause = async () => { if (performance.now() - last > 28) { await new Promise((r) => setTimeout(r)); last = performance.now(); } };
   const mark = ctx.test ? (t) => console.log(`[boot]   nature ${t} ${(performance.now() - T0).toFixed(0)}ms`) : () => {}, T0 = performance.now();
   const [tex, models, sizes] = await Promise.all([loadTextures(Math.min(ctx.quality.aniso || 4, renderer.capabilities.getMaxAnisotropy())), P.loadTrees(), fetch(new URL('../../assets/nature/impostors.json', import.meta.url)).then((r) => r.json())]); mark('assets');
-  await Promise.all([loadPeople(), loadAnimals(ctx.quality?.name)]); person.live = PEOPLE.ready; placed.length = grazing.length = 0;
+  await Promise.all([loadPeople(), PHONE ? null : loadAnimals(ctx.quality?.name)]); person.live = PEOPLE.ready; placed.length = grazing.length = 0;
   const W = await plan(terrain, models, pause); mark('plan');
 
   const V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d), R = { near: V4(0, 0, 1, 1), mid: V4(0, 0, 1, 1), far: V4(0, 0, 1e5, 1e5), low0: V4(0, 0, 1, 1), low1: V4(0, 0, 1, 1), grass: V4(0, 0, 1, 1), tea0: V4(0, 0, 1, 1), tea1: V4(0, 0, 1, 1), tea2: V4(0, 0, 1, 1), rock1: V4(0, 0, 1, 1) };
@@ -41,7 +42,7 @@ export async function create(ctx) {
   scene.add(group);
 
   function setQuality(q) {
-    const k = REACH[q.name] || REACH.high, set = (v, a, b, w) => { if (a !== null) { v.x = a - w; v.y = a + w; } v.z = b - w; v.w = b + w; };
+    const k = REACH[q.reach || q.name] || REACH.high, set = (v, a, b, w) => { if (a !== null) { v.x = a - w; v.y = a + w; } v.z = b - w; v.w = b + w; };
     if (k.near) set(R.near, null, k.near, 6); else R.near.set(-2, -1, -1, -0.5); set(R.mid, k.near || -9, k.mid, k.near ? 6 : 6); set(R.far, k.mid, 1e6, 6); R.mid.z = k.mid - 6; R.mid.w = k.mid + 6; if (!k.near) { R.mid.x = -2; R.mid.y = -1; }
     const L = k.low; set(R.low0, null, 26 * L, 4); set(R.low1, 26 * L, 120 * L, 4); R.low1.z = 95 * L; set(R.rock1, 26 * L, 320 * L, 4); set(R.tea0, null, 24 * L, 4); set(R.tea1, 24 * L, 82 * L, 4); set(R.tea2, 82 * L, 700 * L, 5);
     R.grass.z = 46 * (k.grass || 0.01); R.grass.w = 78 * (k.grass || 0.01); for (const g of grass) if (g) g.density = k.grass;

@@ -69,11 +69,11 @@ export function createInput({ bus, state, input, win = globalThis.window, doc = 
     const any = (a) => (held.has(a[0]) || held.has(a[1]) ? 1 : 0);
     let steer = l && r ? lastSteer : l ? 1 : r ? -1 : 0, analog = false;
     if (pad.on && pad.steer) { steer = pad.steer; analog = true; }
-    if (t?.active && !l && !r && !(pad.on && pad.steer)) { steer = clamp(t.steer || 0, -1, 1); analog = true; }
+    if (t?.active && !l && !r && !(pad.on && pad.steer)) { steer = clamp(t.steer || 0, -1, 1); analog = !t.digital; }
     input.steer = steer; input.analog = analog;
     input.throttle = Math.max(any(GO), pad.on ? pad.throttle : 0, t?.active ? t.throttle || 0 : 0);
     input.brake = Math.max(any(STOP), pad.on ? pad.brake : 0, t?.active ? t.brake || 0 : 0);
-    input.handbrake = Math.max(held.has('Space') ? 1 : 0, pad.on ? pad.handbrake : 0);
+    input.handbrake = Math.max(held.has('Space') ? 1 : 0, pad.on ? pad.handbrake : 0, t?.active ? t.hand || 0 : 0);
     input.boost = BOOST.some((k) => held.has(k)) || (pad.on && pad.boost) || !!(t?.active && t.boost);
     input.horn = held.has('KeyH') || (pad.on && pad.horn) || !!(t?.active && t.horn);
     return input;

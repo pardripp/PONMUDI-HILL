@@ -25,7 +25,11 @@ const STATES = {
   busy: `${ride} g.goto(1700); pose(42,.6); ui.update(1); b.emit('wild',{kind:'gaur',name:'Gaur',mal:'കാട്ടുപോത്ത്',line:'Heavier than your car'}); b.emit('close',{gap:.3}); b.emit("pin", g.ctx.route.pins[${WIDEST - 1}]); ui.update(.01); ui.update(.01)`,
   paused: `${ride} g.goto(2500); b.emit("cmd:pause")`,
   settings: `${ride} b.emit("cmd:pause"); [...document.querySelectorAll(".board .btn")].find(x=>x.textContent==="Settings").click()`,
-  help: `${ride} b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent==="How to drive").click()`,
+  arrows: `${ride} g.goto(3000); g.ctx.settings.set('thumb','arrows'); pose(64,.6); b.emit("pin", g.ctx.route.pins[${WIDEST - 1}]); ui.update(.01)`,
+  swapped: `g.ctx.settings.set('thumb','slide'); g.ctx.settings.set('swap',true); ${ride} g.goto(3000); pose(118,.93); b.emit('wild',{kind:'gaur',name:'Gaur',mal:'കാട്ടുപോത്ത്',line:'Heavier than your car'}); ui.update(.01)`,
+  swapstuck: `${ride} g.goto(4000); g.ctx.state.player.speed=0; g.ctx.state.player.surface="grass"; for(let i=0;i<60;i++) ui.update(.1)`,
+  swaparrows: `g.ctx.settings.set('thumb','arrows'); ${ride} g.goto(3000); pose(64,.6)`,
+  help: `g.ctx.settings.set('swap',false); g.ctx.settings.set('thumb','slide'); ${ride} b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent==="How to drive").click()`,
   wild: `${ride} localStorage.setItem('ponmudi_v2_wild','{"elephant":3,"deer":5,"peacock":1,"cow":2}'); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Wildlife")).click()`,
   finished: `${ride} g.ctx.state.result={time:512.4,best:498.1,isBest:false,hits:2,overtakes:14,wild:{elephant:1,deer:2},topSpeed:19.4,stars:2}; g.setMode("finished")`,
 };
@@ -49,7 +53,7 @@ for (const touch of [0, 1]) {
         await new Promise((r) => setTimeout(r, 1300)); // let the entrances finish
         const W = innerWidth, H = innerHeight, vis = (e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.visibility === 'visible' && s.opacity > 0.05 && r.width > 0 && r.height > 0; };
         const boxes = {}, issues = [];
-        for (const q of ['.stone', '.rail', '.at', '.flag', '.tray', '.time', '.topright > .btn', '.speed', '.pinboard', '.message', '.steer', '.pedal.brake', '.pedal.gas', '.pedal.horn', '.title', '.corner', '.cloth', '.boost', '.cheer', '.wildcard', '.pedal.nitro', '.board', '.count b']) {
+        for (const q of ['.stone', '.rail', '.at', '.flag', '.tray', '.time', '.topright > .btn', '.speed', '.pinboard', '.message', '.steer', '.pedal.brake', '.pedal.gas', '.pedal.horn', '.title', '.corner', '.cloth', '.boost', '.cheer', '.wildcard', '.pedal.nitro', '.pedal.hand', '.arrows', '.level', '.board', '.count b']) {
           const e = document.querySelector(q); if (e && vis(e)) { const r = e.getBoundingClientRect(); boxes[q] = [r.left, r.top, r.right, r.bottom].map((v) => +v.toFixed(1)); }
         }
         const own = new Set(['.rail|.at', '.rail|.flag']); const k = Object.keys(boxes);

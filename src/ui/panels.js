@@ -22,7 +22,7 @@ export function createPause({ bus }, open) {
 }
 
 // ---------------------------------------------------------------- Settings
-export function createSettingsPanel({ bus, settings }, open, close) {
+export function createSettingsPanel({ bus, settings }, open, close, phone) {
   const range = (id, min, max, step, get, show, save) => {
     const out = h('output', { for: id }), input = h('input', { id, type: 'range', min, max, step });
     const paint = () => { const v = +input.value; out.textContent = show(v); input.style.setProperty('--fill', `${((v - min) / (max - min)) * 100}%`); input.setAttribute('aria-valuetext', show(v)); };
@@ -34,14 +34,19 @@ export function createSettingsPanel({ bus, settings }, open, close) {
   const steer = range('set-steer', 0.5, 2, 0.05, () => settings.steer, (v) => `${v.toFixed(2)}×`, (v) => settings.set('steer', v));
   const pick = (key, short, values) => { const radios = values.map((g) => h('input', { type: 'radio', name: `set-${short}`, id: `${short}-${g}`, value: g, onchange: () => { settings.set(key, g); bus.emit('ui:click'); } })); return { radios, sync() { radios.forEach((r) => { r.checked = r.value === settings[key]; }); }, el: h('div.seg', { style: `--n:${values.length}` }, radios.map((r) => [r, h('label', { for: r.id }, r.value[0].toUpperCase() + r.value.slice(1))])) }; };
   const gfx = pick('graphics', 'gfx', ['auto', 'low', 'medium', 'high']), cars = pick('traffic', 'cars', ['light', 'medium', 'full']);
+  // Only on phones: how the left thumb steers
+  const NAMES = { slide: 'Slide', arrows: 'Arrows', tilt: 'Tilt' }, note = h('small', null, 'Slide, press or tilt'), thumbs = phone?.tilt && ['slide', 'arrows', 'tilt'].map((v) => h('input', { type: 'radio', name: 'set-thumb', id: `thumb-${v}`, value: v, onchange: async () => { bus.emit('ui:click'); if (v !== 'tilt') { phone.tilt.stop(); note.textContent = 'Slide, press or tilt'; return settings.set('thumb', v); } note.textContent = 'Checking the sensor'; const ok = await phone.tilt.start(); note.textContent = ok ? 'Turn the phone like a wheel' : 'This phone or page has no tilt sensor'; settings.set('thumb', ok ? 'tilt' : 'slide'); paintThumb(); } }));
+  const swap = thumbs && h('button.swapbtn', { type: 'button', role: 'switch', 'aria-label': 'Swap sides: pedals on the left, steering on the right', onclick: () => { bus.emit('ui:click'); settings.set('swap', !settings.swap); paintThumb(); } }, ICONS.swap, 'Swap sides');
+  const paintThumb = () => { thumbs?.forEach((r) => { r.checked = r.value === settings.thumb; }); swap?.setAttribute('aria-checked', settings.swap); };
   // Only in the Windows program: full screen or a window
   const screens = window.desktop && ['full', 'window'].map((v) => h('input', { type: 'radio', name: 'set-scr', id: `scr-${v}`, value: v, onchange: () => { window.desktop.setFullscreen(v === 'full'); bus.emit('ui:click'); } })), paintScreen = (on) => screens.forEach((r) => { r.checked = (r.value === 'full') === on; });
   window.desktop?.onFullscreen(paintScreen);
-  const sync = () => { window.desktop?.isFullscreen().then(paintScreen); vol.sync(); steer.sync(); gfx.sync(); cars.sync(); };
+  const sync = () => { window.desktop?.isFullscreen().then(paintScreen); paintThumb(); vol.sync(); steer.sync(); gfx.sync(); cars.sync(); };
   const name = (icon, text, note, id) => h(id ? 'label.label' : 'span.label', id && { for: id }, icon, h('span', null, text, h('small', null, note)));
   const el = board('settings', 'Settings', [
     h('div.row', null, name(ICONS.sound, 'Volume', 'Engine, horn and hills', 'set-vol'), vol.input, vol.out),
     h('div.row', null, name(ICONS.wheel, 'Steering', 'Higher turns quicker', 'set-steer'), steer.input, steer.out),
+    thumbs && h('div.row.thumbs', { role: 'radiogroup', 'aria-label': 'Steer with' }, h('span.label', null, ICONS.wheel, h('span', null, 'Steer with', note)), h('div.seg', { style: '--n:3' }, thumbs.map((r) => [r, h('label', { for: r.id }, NAMES[r.value])])), swap),
     h('div.row', { role: 'radiogroup', 'aria-label': 'Traffic' }, name(ICONS.road, 'Traffic', 'How busy the road is'), cars.el),
     h('div.row', { role: 'radiogroup', 'aria-label': 'Graphics quality' }, name(ICONS.picture, 'Graphics', 'Auto keeps it smooth'), gfx.el),
     screens && h('div.row', { role: 'radiogroup', 'aria-label': 'Screen' }, name(ICONS.screen, 'Screen', 'F11 switches any time'), h('div.seg', { style: '--n:2' }, screens.map((r) => [r, h('label', { for: r.id }, r.value === 'full' ? 'Full screen' : 'Window')]))),
@@ -55,7 +60,7 @@ export function createHelp(_, open, close) {
   const cap = (k, label, cls = '') => h(`span.cap${cls}`, null, h('kbd', null, k), h('em', null, label));
   const pad = (top, left, down, right, title) => h('div.pad', null, h('div', null, cap(top, 'Go')), h('div', null, cap(left, 'Left'), cap(down, 'Brake'), cap(right, 'Right')), h('p', null, title));
   const rows = [['Horn', 'H'], ['Camera', 'C'], ['Back on road', 'T'], ['Reverse gear', 'R'], ['Pause', 'Esc'], ['Sound', 'M']];
-  const touch = [['Steer', 'Slide your left thumb sideways'], ['Go and stop', 'Pedals under your right thumb'], ['Boost', 'Hold the bolt button'], ['Reverse', 'Hold the brake after you stop']];
+  const touch = [['Steer', 'Slide your thumb. Arrows, tilt and swapped sides are in Settings'], ['Go and stop', 'Pedals under your other thumb'], ['Boost', 'Hold the bolt, or slide up from Go'], ['Reverse', 'Hold the brake after you stop'], ['Handbrake', 'The round button swings the tail']];
   return { el: board('help', 'How to drive', [
     h('div.keyboard.pc', null, pad('W', 'A', 'S', 'D', 'Drive'), pad('↑', '←', '↓', '→', 'or the arrows'),
       h('div.big2', null, h('div.boostkey', null, h('kbd', null, 'Shift'), h('span', null, h('b', null, 'Boost'), 'Hold it to pull past slow traffic')), h('div.boostkey.plain', null, h('kbd', null, 'Space'), h('span', null, h('b', null, 'Handbrake'), 'Swing the tail in a hairpin')))),

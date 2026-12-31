@@ -5,9 +5,9 @@
 
 Drive a bus, a bike or a 4x4 up a hill road in Kerala, from the palm groves to the clouds.
 
-**[Play in your browser](https://pardripp.github.io/PONDMUDI-HILL/)** · laptop or phone, nothing to install
+**[Play in your browser](https://pardripp.github.io/PONMUDI-HILL/)** · laptop or phone, nothing to install
 
-**[Download for Windows](https://github.com/pardripp/PONDMUDI-HILL/releases/latest/download/Ponmudi-Setup.exe)** · 128 MB · Windows 10 or 11 · free · works offline
+**[Download for Windows](https://github.com/pardripp/PONMUDI-HILL/releases/latest/download/Ponmudi-Setup.exe)** · 128 MB · Windows 10 or 11 · free · works offline
 
 <img src="docs/media/drive.gif" width="720" alt="The Kaadan 4x4 driving into a hairpin near the top of the hill">
 
@@ -29,7 +29,7 @@ Ponmudi is a real hill station near Thiruvananthapuram, known for the 22 hairpin
 | ![Two men talking beside the road as the bus passes](docs/media/people.jpg) | ![The 4x4 above the clouds near hairpin 21](docs/media/kaadan.jpg) |
 
 ## Install
-1. Download [Ponmudi-Setup.exe](https://github.com/pardripp/PONDMUDI-HILL/releases/latest/download/Ponmudi-Setup.exe) and run it.
+1. Download [Ponmudi-Setup.exe](https://github.com/pardripp/PONMUDI-HILL/releases/latest/download/Ponmudi-Setup.exe) and run it.
 2. Windows may say "Windows protected your PC", because the installer isn't signed. Click **More info**, then **Run anyway**.
 3. Open **Ponmudi** from the desktop.
 
@@ -49,7 +49,7 @@ A graphics card helps. On a weaker laptop, choose **Low** or **Medium** graphics
 A gamepad works too: stick, triggers, and the right bumper to boost.
 
 ## On a phone
-The [browser version](https://pardripp.github.io/PONDMUDI-HILL/) runs on phones, with its own graphics settings, thumb controls and full-screen landscape view.
+The [browser version](https://pardripp.github.io/PONMUDI-HILL/) runs on phones, with its own graphics settings, thumb controls and full-screen landscape view.
 
 - **Steer** by sliding your left thumb, with two arrows, or by tilting the phone. Choose in Settings.
 - **Go, Brake, Boost, Horn and Handbrake** sit under your right thumb. **Swap sides** in Settings puts them under the left. Slide up from Go to boost, or across to brake.
@@ -61,8 +61,8 @@ To try it from your own PC, run `play-on-phone.bat` and open the address it show
 You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install.
 
 ```bash
-git clone https://github.com/pardripp/PONDMUDI-HILL.git
-cd PONDMUDI-HILL
+git clone https://github.com/pardripp/PONMUDI-HILL.git
+cd PONMUDI-HILL
 node server.mjs
 ```
 

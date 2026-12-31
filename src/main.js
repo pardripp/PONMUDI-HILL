@@ -20,7 +20,7 @@ async function load(name) {
 }
 
 function guessTier() {
-  try { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); const n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); if (PHONE) return strongPhone(n) ? 'medium' : 'low'; if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon\(TM\) Graphics/i.test(n)) return 'medium'; } catch { /* fall through */ }
+  try { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); const n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); if (PHONE) return strongPhone(n) ? 'medium' : 'low'; if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon ?(\(TM\)|TM)? ?(\d{3}M )?Graphics|Radeon \d{3}M\b/i.test(n)) return 'medium'; } catch { /* fall through */ }
   return PHONE ? 'low' : 'high';
 }
 
@@ -117,4 +117,4 @@ async function boot() {
     ctx.fps = 1000 / avg; tick(dt); draw(dt);
   });
 }
-boot().catch((e) => { console.error(e); const t = document.getElementById('bootText'); if (t) t.textContent = 'Could not start the game: ' + e.message; });
+boot().catch((e) => { console.error(e); const t = document.getElementById('bootText'); if (t) t.textContent = /WebGL/i.test(e.message) ? 'This browser cannot draw 3D graphics. Try Chrome or Edge, and check that "hardware acceleration" is on in its settings.' : 'Could not start the game: ' + e.message; });

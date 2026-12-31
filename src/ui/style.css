@@ -447,6 +447,7 @@ kbd { display: grid; place-items: center; min-width: 34px; height: 32px; padding
 .swap .pedal.horn { right: auto; left: calc(var(--l) + 92px); } .swap .pedal.hand { right: auto; left: calc(var(--l) + 184px); }
 .swap.compact.touching .message { left: calc(50% + 27px); }
 .swap.portrait.compact .pedal.horn { right: auto; left: calc(var(--l) + 86px); } .swap.portrait.compact .pedal.hand { left: auto; right: calc(var(--r) + 4px); } .swap.portrait.compact.touching .message { left: 50%; }
+@media (max-width: 1100px) { #ui:not(.compact) .title h1 { font-size: 88px; } }
 @media (max-width: 1240px) { #ui:not(.compact) .message { bottom: calc(var(--b) + 84px); } }
 @media (max-height: 380px) { .compact.touching:not(.portrait) .keylist > div { min-height: 30px; } .compact.touching:not(.portrait) .help .tips { margin-top: 8px; gap: 3px; } }
 @media (max-height: 700px) { .portrait.compact .settings .row { padding: 4px 0; } .portrait.compact .settings .row > input { height: 34px; } #ui.portrait.compact .settings .seg label { min-height: 40px; } .portrait.compact .settings .row small { display: none; } }

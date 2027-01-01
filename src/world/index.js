@@ -12,6 +12,7 @@ import { createBarriers } from './barrier-mesh.js';
 import { createBridge } from './bridge.js';
 import { createWater } from './water.js';
 import { createPost } from './post.js';
+import { createNight } from './night.js';
 import { PHONE, RICH } from '../core/device.js';
 
 export async function create(ctx) {
@@ -26,7 +27,8 @@ export async function create(ctx) {
   const atmosphere = createAtmosphere(ctx), sky = createSky(ctx, clouds), light = createLighting(ctx, atmosphere), post = createPost(ctx);
   atmosphere.update(0); sky.makeEnvironment();
   const terrain = await createTerrain(ctx, tex), road = createRoad(ctx, tex), mats = createMasonry(tex); await new Promise((r) => setTimeout(r));
-  const barriers = createBarriers(ctx, mats), bridge = createBridge(ctx, mats), water = createWater(ctx, tex);
+  const barriers = createBarriers(ctx, mats), bridge = createBridge(ctx, mats), water = createWater(ctx, tex), night = createNight(ctx);
+  ctx.bus.on('night', () => { atmosphere.update(0); sky.makeEnvironment(); });
 
   // Rails and walls shrink below a pixel long before the hill they stand on: skip the distant ones
   let reach = 700; const rails = barriers.group.children, cullFar = () => { const c = ctx.camera.position; for (const m of rails) { const b = m.geometry.boundingSphere; m.visible = c.distanceTo(b.center) - b.radius < reach; } };
@@ -37,7 +39,7 @@ export async function create(ctx) {
     groundHeight: (x, z) => drawnHeight(ctx.terrain, x, z),
     update(dt) { atmosphere.update(dt); },
     /** Camera-dependent parts are placed here, after the sim and everyone else have moved */
-    render() { light.update(); sky.update(); cullFar(); post.render(); },
+    render() { light.update(); night.update(); sky.update(); cullFar(); post.render(); },
     resize(w, h, pr) { post.resize(w, h, pr); },
     setQuality(k) {
       light.setQuality(k); post.setQuality(k); reach = k.drawDist * 0.6;

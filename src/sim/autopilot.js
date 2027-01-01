@@ -46,5 +46,11 @@ export function createAutopilot(road, traffic) {
     if (out.brake > 0 && u < 0.4) out.brake = 0;
     return out;
   }
-  return { drive, reset, get passing() { return pass; } };
+  /** A calm stop in the lane, in either direction: after a finish on the way down */
+  function rollOut(b, way, stopAt) {
+    const S = b.spec, L = 2 * S.axle, Ld = clamp(0.6 * Math.abs(b.u) + (S.bike ? 2.6 : 5.5), 3, 17), rx = b.x - Math.sin(b.h) * S.axle, rz = b.z - Math.cos(b.h) * S.axle, s = clamp(b.s + way * (Ld - S.axle), 0, road.length);
+    route.pointAt(s, road.laneOff(s, way, S.len), q); const dx = q.x - rx, dz = q.z - rz, al = angDiff(Math.atan2(dx, dz), b.h); out.delta = Math.atan(2 * L * Math.sin(clamp(al, -1.4, 1.4)) / (Math.hypot(dx, dz) || 1));
+    const d = Math.max(0.3, (stopAt - b.s) * way); out.throttle = 0; out.brake = b.u > 0.4 ? clamp(b.u * b.u / (2 * d) / S.brake + 0.05, 0.05, 1) : 0; return out;
+  }
+  return { drive, rollOut, reset, get passing() { return pass; } };
 }

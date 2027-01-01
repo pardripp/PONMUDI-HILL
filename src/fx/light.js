@@ -11,7 +11,7 @@ export function createLight(ctx) {
     shared, uniforms: (own = {}) => ({ ...fog, ...shared, ...own }),
     update(dt) {
       shared.uTime.value += dt; const f = ctx.scene.fog, sun = ctx.world?.sun; if (f) shared.uAir.value.copy(f.color);
-      if (sun) shared.uSun.value.copy(sun.color).multiplyScalar(sun.intensity * 0.2 * (1 - 0.85 * ctx.state.env.mist)); // diffuse light (1/pi), part of it lost in the shade of trees and hills, nearly all of it in mist
+      if (sun) shared.uSun.value.copy(sun.color).multiplyScalar(sun.intensity * (ctx.state.env.night ? 0.5 : 0.2) * (1 - 0.85 * ctx.state.env.mist)); // diffuse light (1/pi), part of it lost in the shade of trees and hills, nearly all of it in mist
       shared.uSunV.value.copy(v.copy(ctx.state.env.sunDir)).transformDirection(ctx.camera.matrixWorldInverse);
     },
   };

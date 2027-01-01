@@ -8,7 +8,16 @@ const SKY_GLSL = /* glsl */`
 uniform sampler2D tCloud; uniform float uEnv; varying vec3 vDir;
 // x = opacity, y = thickness. Mip bias keeps the painted noise soft: clouds have no crisp pixels
 vec2 cloud(vec2 p, float cover) { float a = texture2D(tCloud, p, 2.4).r, b = texture2D(tCloud, p * 2.3 + 0.37, 2.2).r, c = texture2D(tCloud, p * 6.1 + 0.11, 1.8).r, d = a * 0.62 + b * 0.27 + c * 0.13; return vec2(smoothstep(0.98 - cover - 0.10, 0.98 - cover + 0.34, d), d); }
+float star(vec3 v) { vec3 p = v * 150.0, c = floor(p), f = fract(p) - 0.5; float h = fract(sin(dot(c, vec3(12.99, 78.23, 37.72))) * 43758.5); vec3 o = (vec3(fract(h * 91.7), fract(h * 47.3), fract(h * 23.1)) - 0.5) * 0.6; return step(0.972, h) * smoothstep(0.16, 0.0, length(f - o)) * (0.3 + 0.7 * fract(h * 613.0)) * (0.8 + 0.2 * sin(uAtm[5].x * 2.0 + h * 400.0)); }
+vec3 nightSky(vec3 v) {
+  float up = max(v.y, 0.0), m = max(dot(v, uAtm[4].xyz), 0.0), t = uAtm[5].x; vec3 c = mix(vec3(0.030, 0.044, 0.075), vec3(0.004, 0.008, 0.022), pow(up, 0.45));
+  float face = smoothstep(0.99962, 0.99975, m), k = 0.0; vec2 q = v.xz / (v.y + 0.16); if (v.y > 0.0) k = cloud(q * 0.20 + vec2(t * 0.0011, t * 0.0004), uAtm[6].w).x * smoothstep(0.015, 0.16, v.y);
+  c += uEnv > 0.5 ? vec3(0.0) : vec3(0.85, 0.9, 1.0) * star(v) * 0.9 * smoothstep(0.02, 0.25, v.y); c = mix(c, vec3(0.030, 0.036, 0.050) + vec3(0.10, 0.11, 0.13) * pow(m, 24.0), k * 0.85);
+  c += vec3(0.62, 0.72, 0.95) * (pow(m, 900.0) * 0.16 + pow(m, 60.0) * 0.035); if (uEnv < 0.5) c = mix(c, vec3(1.5, 1.45, 1.3) * (0.80 + 0.25 * texture2D(tCloud, v.xy * 22.0, 1.0).r), face * (1.0 - k * 0.8));
+  vec4 f = atmFog(vec3(v.x, max(v.y, 0.0), v.z) * 9000.0); return mix(c, f.rgb, f.a * (1.0 - face * 0.5));
+}
 vec3 skyColor(vec3 v) {
+  if (uAtm[7].x > 0.5) return nightSky(v);
   float up = max(v.y, 0.0), sun = max(dot(v, uAtm[4].xyz), 0.0), t = uAtm[5].x, cover = uAtm[6].w;
   vec3 c = mix(vec3(0.42, 0.60, 0.80), vec3(0.085, 0.205, 0.47), pow(up, 0.50)); // horizon to zenith
   c = mix(c, vec3(1.55, 1.12, 0.66), pow(sun, 6.0) * 0.50) + uAtm[6].rgb * (pow(sun, 48.0) * 0.55 + pow(sun, 700.0) * 5.0);
@@ -33,7 +42,7 @@ export function createSky(ctx, tCloud) {
   const mat = new THREE.ShaderMaterial({ uniforms, depthWrite: false, depthFunc: THREE.LessEqualDepth, side: THREE.DoubleSide, fog: false,
     vertexShader: 'varying vec3 vDir; void main() { gl_Position = vec4(position.xy, 1.0, 1.0); vec4 v = inverse(projectionMatrix) * vec4(position.xy, 1.0, 1.0); vDir = (v.xyz / v.w) * mat3(viewMatrix); }',
     fragmentShader: `${ATM_GLSL}\n${SKY_GLSL}\nvoid main() { vec3 v = normalize(vDir); vec3 c = skyColor(v);
-      if (uEnv > 0.5) c = mix(min(c, vec3(3.0)), vec3(0.055, 0.070, 0.035), smoothstep(0.02, -0.12, v.y)); // the environment map sees dark ground below
+      if (uEnv > 0.5) c = mix(min(c, vec3(3.0)), vec3(0.055, 0.070, 0.035) * (1.0 - 0.94 * uAtm[7].x), smoothstep(0.02, -0.12, v.y)); // the environment map sees dark ground below
       gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n
       gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }` });
   const sky = new THREE.Mesh(tri, mat); sky.frustumCulled = false; sky.renderOrder = 50; sky.name = 'sky'; scene.add(sky);
@@ -50,7 +59,7 @@ export function createSky(ctx, tCloud) {
       void main() { float e = 26.0, h = den(vP.xz); vec3 n = normalize(vec3(h - den(vP.xz + vec2(e, 0.0)), e * 1.7, h - den(vP.xz + vec2(0.0, e)))); vec3 ray = vP - cameraPosition; float d = length(ray); vec3 v = ray / d;
         float l = clamp(dot(n, uAtm[4].xyz) * 0.75 + 0.32, 0.0, 1.0), hollow = smoothstep(28.0, 66.0, h), sun = max(dot(v, uAtm[4].xyz), 0.0);
         vec3 c = mix(vec3(0.58, 0.65, 0.75), vec3(1.12, 1.00, 0.87), l * (0.55 + 0.45 * hollow)) + vec3(1.0, 0.75, 0.45) * pow(sun, 8.0) * 0.35;
-        float far = smoothstep(0.10, 0.92, 1.0 - exp(-d * 0.00058)); vec4 air = atmFog(vec3(v.x, 0.0, v.z) * 9000.0); c = mix(c, air.rgb, far);
+        float far = smoothstep(0.10, 0.92, 1.0 - exp(-d * 0.00058)); vec4 air = atmFog(vec3(v.x, 0.0, v.z) * 9000.0); c = mix(c * (1.0 - 0.955 * uAtm[7].x), air.rgb, far);
         float a = uAtm[5].w * smoothstep(40.0, 150.0, d) * smoothstep(-2.0, 26.0, cameraPosition.y - vP.y);
         gl_FragColor = vec4(c, a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }` });
   const sea = new THREE.Mesh(g, seaMat); sea.frustumCulled = false; sea.renderOrder = 60; sea.visible = false; sea.name = 'cloud-sea'; scene.add(sea);

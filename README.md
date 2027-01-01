@@ -19,6 +19,7 @@ Drive a bus, a bike or a 4x4 up a hill road in Kerala, from the palm groves to t
 Ponmudi is a real hill station near Thiruvananthapuram, known for the 22 hairpin bends on the way up. This game is a 6.9 km version of that climb. You start in a village on the highway and pass through rainforest, tea estates, mist and open grassland before you reach the top.
 
 - **Four vehicles that handle differently:** a heavy bus, a 350 cc single, a light commuter bike and an open-top 4x4
+- **Seven ways to play:** the climb against your own ghost, bus driver, egg and tea delivery, downhill with hot brakes, endless traffic, a foggy night drive, and eight stories from the people of the hill
 - **Kerala traffic:** autos, lorries, jeeps, buses and tractors that queue, overtake and use their horns
 - **Wildlife that owns the road:** elephants, tiger, gaur, spotted deer, boar, Nilgiri tahr, peacocks and cows walk out, stop the traffic and get saved in your wildlife log
 - **People with some life in them:** they chat, look at you as you pass and wave when you sound the horn

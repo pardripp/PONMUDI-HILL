@@ -25,7 +25,7 @@ export function createScenery(ctx) {
     for (let s = a + 1.4; s < b - 0.8; s += 1.4) paint(s, s + 0.12, -w + 0.3, -0.34, yellow);
     const p = route.pointAt(q.s + 6.4, -(w + 0.75), {}), y = ground(p.x, p.z, p.y); const pole = mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.9, 8), std('steel', 0x9aa09c, { metalness: 0.5, roughness: 0.45 })); pole.position.set(p.x, y + 1.45, p.z);
     const face = words(512, 300, (g, W, H) => { g.fillStyle = '#0f4633'; g.fillRect(0, 0, W, H); g.strokeStyle = '#f6bb2d'; g.lineWidth = 12; g.strokeRect(12, 12, W - 24, H - 24); g.textAlign = 'center'; g.fillStyle = '#f6bb2d'; fit(g, 'ബസ് സ്റ്റോപ്പ്', W / 2, 78, W - 90, 46, '700 $px "Anek Malayalam", sans-serif'); g.fillStyle = '#fdf6e4'; fit(g, q.mal, W / 2, 166, W - 70, 78, '800 $px "Anek Malayalam", sans-serif'); fit(g, q.name, W / 2, 244, W - 70, 56, '700 $px "Anek Malayalam", sans-serif'); });
-    const board = mesh(new THREE.BoxGeometry(1.15, 0.68, 0.04), face); board.position.set(p.x, y + 2.55, p.z); board.rotation.y = p.h + Math.PI;
+    const board = mesh(new THREE.BoxGeometry(1.15, 0.68, 0.04), face); board.position.set(p.x - Math.sin(p.h) * 0.06, y + 2.55, p.z - Math.cos(p.h) * 0.06); board.rotation.y = p.h + Math.PI;
   }
   function banner(s, dir, title) {
     const w = route.halfWidthAt(s), A = route.pointAt(s, -(w + 0.7), {}), B = route.pointAt(s, w + 0.7, {}), ya = ground(A.x, A.z, A.y), yb = ground(B.x, B.z, B.y), top = Math.max(A.y, B.y) + 5.3, bamboo = std('bamboo', 0xb9975a);
@@ -45,12 +45,12 @@ export function createScenery(ctx) {
   // ---------------------------------------------------------------- the load
   const LOADS = {
     eggs: (g, n) => { for (let i = 0; i < n; i++) { const tray = part(g, new THREE.BoxGeometry(0.3, 0.045, 0.3), std('tray', 0xa9a08c), i, 6, 0.3, 0.075); for (let k = 0; k < 9; k++) { const e = new THREE.Mesh(egg, std('egg', 0xf3e6d2, { roughness: 0.5 })); e.scale.y = 1.25; e.position.set((k % 3 - 1) * 0.09, 0.035, (Math.floor(k / 3) - 1) * 0.09); tray.add(e); } } },
-    tea: (g, n) => { for (let i = 0; i < n; i++) { const c = part(g, new THREE.BoxGeometry(0.4, 0.34, 0.4), std('chest', 0xb98a54), i, 2, 0.42, 0.35); for (const y of [-0.16, 0.16]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.415, 0.03, 0.415), std('tin', 0x8d938f, { metalness: 0.6, roughness: 0.4 })); b.position.y = y; c.add(b); } } },
+    tea: (g, n) => { for (let i = 0; i < n; i++) { const c = part(g, new THREE.BoxGeometry(0.4, 0.34, 0.4), std('chest', 0xb98a54), i, 4, 0.42, 0.35); for (const y of [-0.16, 0.16]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.415, 0.03, 0.415), std('tin', 0x8d938f, { metalness: 0.6, roughness: 0.4 })); b.position.y = y; c.add(b); } } },
     milk: (g, n) => { for (let i = 0; i < n; i++) { const c = part(g, new THREE.CylinderGeometry(0.15, 0.17, 0.42, 14), std('can', 0xc4cacb, { metalness: 0.85, roughness: 0.3 }), i, 9, 0.36, 0.5), neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 0.1, 14), std('can')); neck.position.y = 0.26; const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.05, 14), std('can')); lid.position.y = 0.33; c.add(neck, lid); } },
     flowers: (g, n) => { for (let i = 0; i < n; i++) { const c = part(g, new THREE.CylinderGeometry(0.2, 0.15, 0.2, 14), std('basket', 0xa9743a), i, 6, 0.42, 0.33); for (let k = 0; k < 14; k++) { const f = new THREE.Mesh(egg, std(k % 5 ? 'jasmine' : 'marigold', k % 5 ? 0xfbf8ec : 0xf09a1e)); f.position.set(Math.cos(k * 2.4) * 0.03 * (k % 6), 0.11 + 0.02 * (k % 3), Math.sin(k * 2.4) * 0.03 * (k % 6)); f.scale.setScalar(1.2); c.add(f); } } },
   };
   const egg = new THREE.SphereGeometry(0.032, 8, 6);
-  function part(g, geometry, m, i, perLayer, gap, rise) { const o = new THREE.Mesh(geometry, m), cols = perLayer > 2 ? 3 : 2, k = i % perLayer; o.position.set((k % cols - (cols - 1) / 2) * gap, rise / 2 + Math.floor(i / perLayer) * rise, -(Math.floor(k / cols) - 0.5) * gap); o.castShadow = true; g.add(o); return o; }
+  function part(g, geometry, m, i, perLayer, gap, rise) { const o = new THREE.Mesh(geometry, m), cols = perLayer > 4 ? 3 : 2, k = i % perLayer; o.position.set((k % cols - (cols - 1) / 2) * gap, rise / 2 + Math.floor(i / perLayer) * rise, -(Math.floor(k / cols) - 0.5) * gap); o.castShadow = true; g.add(o); return o; }
   const SEAT = { kaadan: [0, 0.98, -1.35, 1, 1], ksrtc: [0, 3.06, 0, 1.5, 1], bullet: [0, 0.86, -0.92, 0.5, 0.6], splendor: [0, 0.84, -0.86, 0.5, 0.6] }; // x, y, z, size, share of the full load
   function carry(kind) {
     const model = state.player.model?.object; if (!model || !LOADS[kind]) return; const v = state.player, [x, y, z, size, share] = SEAT[v.kind] || [0, (v.hgt || 1.8) + 0.02, -0.2, 0.9, 1], g = new THREE.Group(), n = Math.round({ eggs: 18, tea: 8, milk: 6, flowers: 6 }[kind] * share) || 1;
@@ -65,7 +65,7 @@ export function createScenery(ctx) {
     clear() { wants = null; clear(); },
     set(cfg, rules) {
       clear(); r = rng(61); rules.stops.forEach((q) => { busStop(q); stops[q.i] = { list: waiting(q) }; });
-      const end = cfg.goal; if (end !== null && end !== undefined && Math.abs(end - route.finishS) > 5) banner(end, cfg.dir || 1, { delivery: 'ചായക്കട · Kallar', downhill: 'കല്ലാർ · Kallar', story: 'എത്തി! · You are here' }[cfg.id] || 'Ponmudi'); wants = cfg.cargo || null; },
+      const end = cfg.goal; if (end !== null && end !== undefined && Math.abs(end - route.finishS) > 5) banner(end, cfg.dir || 1, { delivery: 'ചായക്കട · Kallar', downhill: 'കല്ലാർ · Kallar', story: 'എത്തി! · Made it' }[cfg.id] || 'Ponmudi'); wants = cfg.cargo || null; },
     update(dt) {
       if (wants && state.player?.model) { carry(wants); wants = null; }
       for (const m of [...movers]) { m.t += dt; const k = clamp(m.t / m.time, 0, 1), d = Math.hypot(m.to.x - m.from.x, m.to.z - m.from.z); m.p.x = m.from.x + (m.to.x - m.from.x) * k; m.p.y = m.from.y + (m.to.y - m.from.y) * k; m.p.z = m.from.z + (m.to.z - m.from.z) * k; m.p.gait = (m.p.gait + d / m.time * dt / 1.5) % 1; if (k >= 1) { movers.splice(movers.indexOf(m), 1); m.end(); } }

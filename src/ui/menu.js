@@ -12,7 +12,7 @@ const STATS = {
 const bestOf = (id) => { try { return +localStorage.getItem(`ponmudi_v2_best_${id}`) || 0; } catch { return 0; } };
 export const pic = (id) => new URL(`../../assets/ui/pics/${id}.webp`, import.meta.url).href;
 
-export function createMenu({ bus, state, explore }, open, phone) {
+export function createMenu({ bus, state, explore }, open, phone, modeBtn) {
   const click = () => bus.emit('ui:click');
   const ids = Object.keys(VEHICLES), cards = {};
   const choose = (id, focus) => { if (state.vehicle !== id) { bus.emit('cmd:vehicle', id); bus.emit('ui:move'); } sync(); if (focus) cards[id].focus(); };
@@ -45,7 +45,7 @@ export function createMenu({ bus, state, explore }, open, phone) {
       phone?.canInstall && installBtn,
       window.desktop && h('button.btn.small', { type: 'button', onclick: () => { click(); window.desktop.quit(); } }, ICONS.power, 'Quit')),
     h('div.cloth', null, h('i.kasavu'), row,
-      h('div.actions', null, h('span.stats', { 'aria-hidden': 'true' }, bars.map((b) => b.el)), start, demo),
+      h('div.actions', null, h('span.stats', { 'aria-hidden': 'true' }, bars.map((b) => b.el)), modeBtn, start, demo),
       tip, h('p.turnphone', null, ICONS.rotate, 'Turn your phone sideways for a wider road')));
 
   function sync() {

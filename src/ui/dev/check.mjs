@@ -31,7 +31,14 @@ const STATES = {
   swaparrows: `g.ctx.settings.set('thumb','arrows'); ${ride} g.goto(3000); pose(64,.6)`,
   help: `g.ctx.settings.set('swap',false); g.ctx.settings.set('thumb','slide'); ${ride} b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent==="How to drive").click()`,
   wild: `${ride} localStorage.setItem('ponmudi_v2_wild','{"elephant":3,"deer":5,"peacock":1,"cow":2}'); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Wildlife")).click()`,
-  finished: `${ride} g.ctx.state.result={time:512.4,best:498.1,isBest:false,hits:2,overtakes:14,wild:{elephant:1,deer:2},topSpeed:19.4,stars:2}; g.setMode("finished")`,
+  garage: `shut(); b.emit("cmd:home"); g.ctx.progress.earn({coins:5200}); b.emit('cmd:vehicle','lorry'); g.ctx.rewards.buyUpgrade('ksrtc','engine'); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Garage")).click()`,
+  garagepaint: `shut(); b.emit("cmd:home"); b.emit('cmd:vehicle','ksrtc'); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Garage")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="Paint").click()`,
+  goals: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="Today").click()`,
+  goalsweek: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="This week").click()`,
+  achievements: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="Achievements").click()`,
+  locked: `shut(); b.emit("cmd:home"); b.emit('cmd:vehicle','tractor')`,
+  toast: `b.emit('cmd:vehicle','ksrtc'); ${ride} g.goto(3000); pose(64,.6); for(let i=0;i<400;i++) ui.update(.05); b.emit('achievement',{name:'Part of the hill',coins:2000}); b.emit('overtake',{streak:4}); ui.update(.01)`,
+  finished: `${ride} g.ctx.state.result={coins:623,earned:[['On the road',223],['Reached the top',100],['Stars',100],['Goals and levels',200]],time:512.4,best:498.1,isBest:false,hits:2,overtakes:14,wild:{elephant:1,deer:2},topSpeed:19.4,stars:2}; g.setMode("finished")`,
 };
 const only = arg('states')?.split(',');
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -49,11 +56,12 @@ for (const touch of [0, 1]) {
       const res = await p.evaluate(async (js) => {
         const g = window.__game, ui = g.sys.ui, b = g.ctx.bus, P = g.ctx.state;
         const pose = (kmh, rpm) => { P.player.speed = kmh / 3.6; P.player.rpm = rpm; P.player.gear = 4; for (let i = 0; i < 20; i++) ui.update(0.05); };
-        (new Function('g', 'ui', 'b', 'pose', js))(g, ui, b, pose); await document.fonts.ready; ui.update(0.001); g.sys.world.render(0);
+        const shut = () => { for (let i = 0; i < 3; i++) document.querySelector('.goals footer .go, .garage footer .go:not(.dear)')?.click(); };
+        (new Function('g', 'ui', 'b', 'pose', 'shut', js))(g, ui, b, pose, shut); await document.fonts.ready; ui.update(0.001); g.sys.world.render(0);
         await new Promise((r) => setTimeout(r, 1300)); // let the entrances finish
         const W = innerWidth, H = innerHeight, vis = (e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.visibility === 'visible' && s.opacity > 0.05 && r.width > 0 && r.height > 0; };
         const boxes = {}, issues = [];
-        for (const q of ['.stone', '.rail', '.at', '.flag', '.tray', '.time', '.topright > .btn', '.speed', '.pinboard', '.message', '.steer', '.pedal.brake', '.pedal.gas', '.pedal.horn', '.title', '.corner', '.cloth', '.boost', '.cheer', '.wildcard', '.pedal.nitro', '.pedal.hand', '.arrows', '.level', '.board', '.count b']) {
+        for (const q of ['.stone', '.rail', '.at', '.flag', '.tray', '.time', '.topright > .btn', '.speed', '.pinboard', '.message', '.steer', '.pedal.brake', '.pedal.gas', '.pedal.horn', '.title', '.corner', '.cloth', '.boost', '.cheer', '.wildcard', '.toast', '.pedal.nitro', '.pedal.hand', '.arrows', '.level', '.board', '.count b']) {
           const e = document.querySelector(q); if (e && vis(e)) { const r = e.getBoundingClientRect(); boxes[q] = [r.left, r.top, r.right, r.bottom].map((v) => +v.toFixed(1)); }
         }
         const own = new Set(['.rail|.at', '.rail|.flag']); const k = Object.keys(boxes);
@@ -62,10 +70,10 @@ for (const touch of [0, 1]) {
         // clipped or scrolling text and boxes, and tap targets that are too small
         for (const e of document.querySelectorAll('#ui *')) {
           if (!vis(e) || e.closest('svg')) continue; const s = getComputedStyle(e);
-          if ((e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) && s.overflow !== 'visible' && s.display !== 'inline') issues.push(`CLIPPED ${e.className || e.tagName} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`);
+          if (!e.matches('.cards, .wares, .goals .body') && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) && s.overflow !== 'visible' && s.display !== 'inline') issues.push(`CLIPPED ${e.className || e.tagName} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`);
           if (e.matches('button, .pinboard strong, .pinboard .ml, .message span') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) issues.push(`TEXT CUT ${e.textContent.slice(0, 30)}`);
           if (e.matches('button, .seg label') && (e.getBoundingClientRect().height < 39.5)) issues.push(`SMALL TARGET ${e.textContent.slice(0, 20)} ${e.getBoundingClientRect().height}`);
-          if (e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && parseFloat(s.fontSize) < 12) issues.push(`TINY TEXT ${e.textContent.slice(0, 20)} ${s.fontSize}`);
+          if (e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && parseFloat(s.fontSize) < 12 && parseFloat(s.fontSize) > 0) issues.push(`TINY TEXT ${e.textContent.slice(0, 20)} ${s.fontSize}`);
         }
         return { boxes, issues };
       }, STATES[name]);

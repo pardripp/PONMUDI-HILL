@@ -29,7 +29,7 @@ test('nobody steers but you: hands off, every vehicle goes dead straight and mis
 test('steering answers at once and in proportion', () => {
   for (const vehicle of KINDS) for (const u of [6, 14, 24]) {
     const turn = (steer, time = 0.35) => { const g = makeGame({ vehicle, traffic: null, s: 200 }); g.core.player.place(200, 0, u); g.input.throttle = 0.5; g.input.steer = steer; const h0 = g.b.h; g.run(time); return g.b.h - h0; };
-    const l = turn(1), r = turn(-1), half = turn(0.5, 0.8); assert.ok(l > (vehicle === 'ksrtc' ? 0.02 : 0.04), `${vehicle} at ${u} m/s only turned ${l} in 0.35 s`); assert.ok(Math.abs(l + r) < 0.01, 'same both ways'); assert.ok(half > turn(1, 0.8) * 0.35 && half < turn(1, 0.8) * 0.9, 'half key, less turn');
+    const l = turn(1), r = turn(-1), half = turn(0.5, 0.8); assert.ok(l > (VEHICLES[vehicle].len > 5 ? 0.02 : 0.04), `${vehicle} at ${u} m/s only turned ${l} in 0.35 s`); assert.ok(Math.abs(l + r) < 0.01, 'same both ways'); assert.ok(half > turn(1, 0.8) * 0.35 && half < turn(1, 0.8) * 0.9, 'half key, less turn');
   }
 });
 

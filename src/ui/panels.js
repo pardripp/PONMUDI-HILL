@@ -82,13 +82,13 @@ export function createWild(_, open, close) {
 export function createFinish(ctx) {
   const { bus, state } = ctx;
   const go = (cmd) => () => { bus.emit('ui:click'); bus.emit(cmd); };
-  const time = h('b.big'), flag = h('p.flagline'), best = h('dd'), hits = h('dd'), top = h('dd'), over = h('dd'), beasts = h('p.beasts');
+  const time = h('b.big'), flag = h('p.flagline'), best = h('dd'), hits = h('dd'), top = h('dd'), over = h('dd'), beasts = h('p.beasts'), won = h('p.won');
   const stars = h('div.stars', { role: 'img' }, ICONS.star, ICONS.star, ICONS.star);
   const shareBtn = btn('.line', ICONS.share, 'Share', share), shareText = shareBtn.lastChild;
   const el = h('section.board.finish', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'finish-title', tabindex: '-1' },
     GABLE, h('header', null, h('h2', { id: 'finish-title' }, 'Ponmudi', h('span.ml', { lang: 'ml' }, 'പൊന്മുടി')), h('p.zero', null, h('b', null, '0'), ' km')), h('i.kasavu'),
     h('div.body', null, h('div.score', null, time, flag, stars),
-      h('dl.facts', null, h('div', null, h('dt', null, 'Best'), best), h('div', null, h('dt', null, 'Overtakes'), over), h('div', null, h('dt', null, 'Hits'), hits), h('div', null, h('dt', null, 'Top speed'), top)), beasts),
+      h('dl.facts', null, h('div', null, h('dt', null, 'Best'), best), h('div', null, h('dt', null, 'Overtakes'), over), h('div', null, h('dt', null, 'Hits'), hits), h('div', null, h('dt', null, 'Top speed'), top)), won, beasts),
     h('footer', null, btn('.go', ICONS.retry, 'Ride again', go('cmd:restart')), btn('.line', ICONS.home, 'Main menu', go('cmd:home')), shareBtn));
 
   async function share() {
@@ -107,6 +107,7 @@ export function createFinish(ctx) {
     time.textContent = clock(r.time, true); flag.textContent = r.isBest ? `Best ${VEHICLES[state.vehicle].label} time so far` : `${clock(r.time - r.best, true)} behind your best`;
     el.classList.toggle('record', !!r.isBest);
     best.textContent = clock(r.best, true); hits.textContent = r.hits; over.textContent = r.overtakes || 0; { const m = Object.entries(r.wild || {}); beasts.textContent = m.length ? `Met on the way: ${m.map(([k]) => WILD[k]?.name.toLowerCase()).filter(Boolean).join(', ')}` : ''; } top.textContent = `${kmh(r.topSpeed)} km/h`;
+    won.replaceChildren(...(r.coins ? [h('b', null, ICONS.coin, `+${r.coins.toLocaleString('en-IN')}`), h('span', null, r.earned.map(([n, c]) => `${n} ${c}`).join(' · '))] : []));
     stars.setAttribute('aria-label', `${r.stars} of 3 stars`); [...stars.children].forEach((s, i) => { s.classList.toggle('won', i < r.stars); s.style.setProperty('--i', i); });
   } };
 }

@@ -5,7 +5,7 @@ const T = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-
 http.createServer((q, r) => {
   let p; try { p = decodeURIComponent(q.url.split('?')[0]); } catch { r.writeHead(400); return r.end(); }
   if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p);
-  if (!f.startsWith(ROOT + path.sep) || p.split('/').some((x) => x.startsWith('.'))) { r.writeHead(403); return r.end('Forbidden'); }
+  if (!f.startsWith(ROOT + path.sep) || p.split(/[\\/]/).some((x) => x.startsWith('.'))) { r.writeHead(403); return r.end('Forbidden'); }
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end('Not found'); } r.writeHead(200, { 'Content-Type': T[path.extname(f).slice(1).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' }); r.end(d); });
 }).on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Close the other game window and try again.` : e.message); process.exit(1); })
   .listen(PORT, WIFI ? '0.0.0.0' : '127.0.0.1', () => {

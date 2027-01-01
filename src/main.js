@@ -4,6 +4,7 @@ import { route } from './core/route.js';
 import { loadTerrain } from './core/terrain.js';
 import { createBus } from './core/bus.js';
 import { createSettings } from './core/settings.js';
+import { createProgress } from './core/progress.js';
 import { QUALITY, PHONE_QUALITY, FIXED_DT, VEHICLES } from './core/config.js';
 import { PHONE, APP, RICH, strongPhone, flagshipPhone } from './core/device.js';
 
@@ -25,7 +26,7 @@ function guessTier() {
 }
 
 async function boot() {
-  const bus = createBus(), settings = createSettings(bus);
+  const bus = createBus(), settings = createSettings(bus), progress = createProgress(bus);
   const canvas = document.getElementById('game');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -34,11 +35,11 @@ async function boot() {
   let autoTier = guessTier();
   RICH.hd = PHONE && !!pick().hd; // texture sizes are chosen once, at start
   const ctx = {
-    THREE, scene, camera, renderer, route, bus, settings, terrain: null, quality: pick(), test: TEST,
+    THREE, scene, camera, renderer, route, bus, settings, progress, terrain: null, quality: pick(), test: TEST,
     input: { steer: 0, throttle: 0, brake: 0, handbrake: 0, boost: false, horn: false, reverseGear: false, touch: { active: false, steer: 0, throttle: 0, brake: 0, hand: 0, boost: false, horn: false } },
     state: {
       mode: 'loading', prevMode: 'menu', vehicle: qs.get('veh') || 'ksrtc', cameraMode: 'chase', countdown: 0,
-      rideTime: 0, hits: 0, topSpeed: 0, pinsDone: 0, result: null, time: 0,
+      rideTime: 0, hits: 0, topSpeed: 0, pinsDone: 0, result: null, rideMode: 'climb', time: 0,
       player: null, traffic: [],
       env: { mist: 0, rain: 0, wet: 0, sunDir: new THREE.Vector3(0.45, 0.55, 0.35).normalize() },
     },
@@ -69,8 +70,8 @@ async function boot() {
     if (st.mode === 'demo') return bus.emit('cmd:home'); if (st.mode !== 'ride') return;
     const best = `ponmudi_v2_best_${st.vehicle}`; let b = null; try { b = +localStorage.getItem(best) || null; } catch { /* storage blocked */ }
     const isBest = !b || st.rideTime < b; if (isBest) try { localStorage.setItem(best, st.rideTime); } catch { /* storage blocked */ }
-    const par = { ksrtc: 700, bullet: 520, splendor: 560, kaadan: 540 }[st.vehicle]; // three stars; measured with traffic, reachable by a steady driver
-    st.result = { time: st.rideTime, best: isBest ? st.rideTime : b, isBest, hits: st.hits, overtakes: st.overtakes || 0, wild: { ...(sys.sim.core?.wild?.met || {}) }, topSpeed: st.topSpeed, stars: Math.max(1, 1 + (st.rideTime < par * 1.2) + (st.rideTime < par && st.hits <= 3)) }; setMode('finished');
+    const par = VEHICLES[st.vehicle].par; // three stars
+    st.result = { vehicle: st.vehicle, mode: st.rideMode, time: st.rideTime, best: isBest ? st.rideTime : b, isBest, hits: st.hits, overtakes: st.overtakes || 0, wild: { ...(sys.sim.core?.wild?.met || {}) }, topSpeed: st.topSpeed, stars: Math.max(1, 1 + (st.rideTime < par * 1.2) + (st.rideTime < par && st.hits <= 3)) }; bus.emit('result', st.result); setMode('finished');
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) bus.emit('cmd:pause'); });
 

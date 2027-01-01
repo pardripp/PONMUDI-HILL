@@ -1,0 +1,42 @@
+# Saved progress, coins and unlocks
+
+`src/core/progress.js` keeps everything a player earns. Every system reaches it as `ctx.progress`. It works offline and has no DOM code, so the node tests use it too.
+
+```js
+const { progress, bus } = ctx;
+
+progress.earn({ coins: 50, xp: 50, why: 'delivery' });   // emits 'earn', and 'levelup' on a new level
+progress.coins; progress.xp; progress.level;             // level = { level, name, mal, from, to, part }
+progress.spend(200);                                     // false, and nothing taken, if there are too few coins
+
+progress.buy('frame:kathakali', 300);                    // pay and own; or unlock(id) to give it for free
+progress.owns('frame:kathakali');                        // ids are 'kind:name'
+progress.fit('paint:ksrtc', 'sunset');                   // one choice per slot
+progress.fitted('paint:ksrtc', 'original');              // second value is the default
+
+progress.count('deliveries');                            // counters only go up
+progress.atLeast('longestEndless', 4200);                // keeps the highest value
+
+progress.define([{ id: 'eggs', name: 'Not one broken', line: 'Deliver eggs without damage', stat: 'eggsSafe', goal: 1, coins: 200 }]);
+progress.achieve('someId');                              // for achievements without a counter
+
+const mine = progress.box('album', { seen: {} });        // a private drawer for one system
+mine.data.seen.tiger = 3; mine.save();
+```
+
+## Rules
+- **Pay only for real driving.** Check `state.mode === 'ride'`. The menu film and the demo emit the same events.
+- **Define achievements once**, when your system is created. They appear in the Goals board by themselves.
+- **Don't add a saved key of your own.** Use a `box`, so sync carries it.
+- Best times stay in `ponmudi_v2_best_<vehicle>` and the wildlife log in `ponmudi_v2_wild`. Never rename or clear them.
+
+## End of a ride
+`main.js` emits `result` with `state.result` just before the finish board opens:
+`{ vehicle, mode, time, best, isBest, hits, overtakes, wild, topSpeed, stars }`.
+`mode` is `state.rideMode`, which is `'climb'` for the normal ride. Other modes set their own name, so climb rewards, stars and best times are only given for a climb.
+
+## Events
+`earn {coins, xp, why}` · `levelup {level, name}` · `unlock {id}` · `fit {slot, value}` · `achievement {id, name, line, coins}` · `progress {what}` (something changed: redraw) · `result`
+
+## Sync
+`progress.export()` gives plain JSON and `progress.import(other)` joins another copy into this one. Importing the same copy twice changes nothing. Each device counts its own coins, so coins earned on two offline devices add up and nothing is paid twice. Boxes and fitted items take the newer copy.

@@ -13,7 +13,7 @@ export function createNight(ctx) {
   /** Built the first time the night is chosen */
   function build() {
     const group = new THREE.Group(); group.name = 'night'; scene.add(group);
-    const beam = new THREE.SpotLight(0xffedcf, 820, 140, 0.66, 1, 1.5); beam.castShadow = false; group.add(beam, beam.target);
+    const beam = new THREE.SpotLight(0xffedcf, 360, 150, 0.66, 1, 1.5); beam.castShadow = false; group.add(beam, beam.target);
     // two soft ovals that spread away from the lamps
     const poolTex = gradient((g, w, h) => { for (const x of [0.36, 0.64]) { const r = g.createRadialGradient(w * x, h * 0.72, 1, w * x, h * 0.66, h * 0.62); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(0.35, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = r; g.fillRect(0, 0, w, h); } }, 64, 128);
     const flat = (tex, color, opacity) => new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false });

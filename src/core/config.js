@@ -1,8 +1,8 @@
 // Shared numbers. Metres, seconds, m/s, radians.
 export const VEHICLES = {
-  ksrtc:    { label: 'KSRTC Bus',  tag: 'Heavy, wide, owns the road',    len: 10.6, wid: 2.5,  hgt: 3.1, wheelbase: 5.6, bike: false, vmax: 29, acc: 4.7, brake: 8.0, mass: 11000, grip: 0.92, wheelR: 0.5 },
-  bullet:   { label: 'Bullet 350', tag: 'Thump-thump torque',            len: 2.2,  wid: 0.85, hgt: 1.75, wheelbase: 1.39, bike: true, vmax: 42, acc: 8.2, brake: 10.0, mass: 270, grip: 1.25, wheelR: 0.33 },
-  splendor: { label: 'Splendor',   tag: 'Light, nimble, deep lean',      len: 2.0,  wid: 0.75, hgt: 1.7,  wheelbase: 1.24, bike: true, vmax: 35, acc: 7.2, brake: 10.0, mass: 190, grip: 1.3, wheelR: 0.31 },
+  ksrtc:    { label: 'Malayoram Bus', tag: 'Heavy, wide, owns the road',    len: 10.6, wid: 2.5,  hgt: 3.1, wheelbase: 5.6, bike: false, vmax: 29, acc: 4.7, brake: 8.0, mass: 11000, grip: 0.92, wheelR: 0.5 },
+  bullet:   { label: 'Thumpan 350', tag: 'Thump-thump torque',            len: 2.2,  wid: 0.85, hgt: 1.75, wheelbase: 1.39, bike: true, vmax: 42, acc: 8.2, brake: 10.0, mass: 270, grip: 1.25, wheelR: 0.33 },
+  splendor: { label: 'Minnal 100', tag: 'Light, nimble, deep lean',      len: 2.0,  wid: 0.75, hgt: 1.7,  wheelbase: 1.24, bike: true, vmax: 35, acc: 7.2, brake: 10.0, mass: 190, grip: 1.3, wheelR: 0.31 },
   kaadan:   { label: 'Kaadan 4x4', tag: 'Open top, goes anywhere',       len: 3.95, wid: 1.82, hgt: 1.86, wheelbase: 2.45, bike: false, vmax: 39, acc: 7.4, brake: 9.5, mass: 1750, grip: 1.12, wheelR: 0.4, offroad: true },
 };
 export const TRAFFIC_KINDS = {

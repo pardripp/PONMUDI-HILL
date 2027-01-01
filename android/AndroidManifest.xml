@@ -18,7 +18,11 @@
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="false"
         android:appCategory="game"
-        android:isGame="true">
+        android:isGame="true"
+        android:enableOnBackInvokedCallback="true">
+        <!-- The game collects nothing, so Android's web view is told to send no usage figures either -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

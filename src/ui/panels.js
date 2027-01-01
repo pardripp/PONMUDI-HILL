@@ -6,6 +6,7 @@ import { wildGrid, WILD } from './wildlog.js';
 import { pic } from './menu.js';
 import { h, clock, kmh } from './dom.js';
 
+const SITE = 'https://pardripp.github.io/PONMUDI-HILL/'; // the Android app has no address of its own to share
 const btn = (cls, icon, label, onclick) => h(`button.btn${cls}`, { type: 'button', onclick }, icon, label);
 
 function board(id, title, body, foot) {
@@ -68,7 +69,7 @@ export function createHelp(_, open, close) {
     h('div.small2.pc', null, rows.map(([t, k]) => h('span', null, h('kbd', null, k), t))),
     h('dl.keylist.phone', null, touch.map(([t, d]) => h('div', null, h('dt', null, t), h('dd', null, d)))),
     h('ul.tips', null, h('li', null, ICONS.road, 'Keep left, and brake before the bend, not in it.'), h('li', null, ICONS.boost, 'Overtakes and near misses refill your boost.'), h('li', null, ICONS.paw, 'Animals cross. Stop, wait, and never honk at elephants.')),
-  ], [h('p.note.pc', null, 'Gamepad works too: stick, triggers, right bumper to boost.'), btn('.go', null, 'Done', close)]) };
+  ], [h('p.note.pc', null, 'Gamepad works too: stick, triggers, right bumper to boost.'), !window.desktop && h('a.privacy', { href: `${SITE}privacy.html`, target: '_blank', rel: 'noopener' }, 'Privacy policy'), btn('.go', null, 'Done', close)]) };
 }
 
 // ---------------------------------------------------------------- Wildlife log
@@ -92,7 +93,7 @@ export function createFinish(ctx) {
 
   async function share() {
     bus.emit('ui:click'); const r = state.result; if (!r) return;
-    const local = !!window.desktop || /^(localhost|127\.|\[::1)/.test(location.hostname), url = local ? undefined : location.origin + location.pathname;
+    const local = !!window.desktop || /^(localhost|127\.|\[::1)/.test(location.hostname), url = local ? undefined : /androidplatform\.net$/.test(location.hostname) ? SITE : location.origin + location.pathname;
     const text = `I took the ${VEHICLES[state.vehicle].label} up Ponmudi's 22 hairpins in ${clock(r.time, true)}. ${r.stars} of 3 stars, ${r.hits === 1 ? '1 hit' : `${r.hits} hits`}.`;
     const say = (t) => { shareText.textContent = t; setTimeout(() => { shareText.textContent = 'Share'; }, 2200); };
     try {

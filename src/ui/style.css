@@ -239,6 +239,7 @@ kbd { display: grid; place-items: center; min-width: 34px; height: 32px; padding
 .tips li { display: flex; align-items: center; gap: 12px; font-weight: 600; line-height: 1.25; } .tips .ico { color: var(--brick); }
 .keylist > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; border-bottom: 1px solid #ddd0ae; }
 .keylist dt { font-weight: 700; } .keylist dd { text-align: right; }
+.privacy { padding: 10px 4px; color: var(--green); font-size: 14px; } #ui.touching .privacy { margin-right: auto; }
 .note { margin-right: auto; color: var(--soft); font-size: 15px; line-height: 1.25; }
 .touching .pc, #ui:not(.touching) .phone { display: none; }
 

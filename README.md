@@ -65,13 +65,13 @@ The game picks a level for your phone. **Medium** and up add bloom, filmic colou
 
 | | |
 |---|---|
-| ![The 4x4 in the tea estates with the thumb wheel on the left](docs/media/phone.jpg) | ![The Bullet near the summit with arrows and the sides swapped](docs/media/phone-swapped.jpg) |
+| ![The 4x4 in the tea estates with the thumb wheel on the left](docs/media/phone.jpg) | ![The Thumpan near the summit with arrows and the sides swapped](docs/media/phone-swapped.jpg) |
 
 - **Steer** by sliding your left thumb, with two arrows, or by tilting the phone. Choose in Settings.
 - **Go, Brake, Boost, Horn and Handbrake** sit under your right thumb. **Swap sides** in Settings puts them under the left. Slide up from Go to boost, or across to brake.
 - **Keep it like an app:** tap Install in the menu on Android. On an iPhone, use Share, then Add to Home Screen. After the first visit it also works offline.
 
-To build the Android app yourself, see the notes at the top of `android/build.mjs`. To try your own changes on a phone, run `play-on-phone.bat` and open the address it shows on the same Wi-Fi. Tilt, Install and offline play only work on the online version, because they need a secure `https` address.
+To build the Android app yourself, or the `.aab` bundle for Google Play, see the notes at the top of `android/build.mjs`. To try your own changes on a phone, run `play-on-phone.bat` and open the address it shows on the same Wi-Fi. Tilt, Install and offline play only work on the online version, because they need a secure `https` address.
 
 ## Run from the code
 You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install.
@@ -112,4 +112,6 @@ Made by **Parthip Binu** ([@pardripp](https://github.com/pardripp)).
 
 Built with [Three.js](https://threejs.org) (MIT) and [Electron](https://www.electronjs.org) (MIT). The characters are based on [MakeHuman](http://www.makehumancommunity.org) data (CC0), and the tree skeletons were grown with [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT). Fonts are Shrikhand and Anek Malayalam (OFL). Full lists are in the `CREDITS` files in [`assets`](assets).
 
-This is a fan-made game. It isn't connected to KSRTC, Kerala Tourism or any vehicle maker.
+The game collects no personal information: see the [privacy policy](https://pardripp.github.io/PONMUDI-HILL/privacy.html).
+
+This is a fan-made game. Its vehicles are made up, and it isn't connected to any bus operator, vehicle maker or tourism department.

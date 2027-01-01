@@ -17,6 +17,8 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -56,6 +58,7 @@ public class MainActivity extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(web);
         fullScreen();
+        if (Build.VERSION.SDK_INT >= 33) Back33.listen(this);
         web.loadUrl(HOME);
     }
 
@@ -105,8 +108,23 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        if (!backInGame()) super.onBackPressed();
+    }
+
+    boolean backInGame() {
+        if (web == null || !web.canGoBack()) return false;
+        web.goBack();
+        return true;
+    }
+
+    /** Android 13 and newer: apps made for Android 16 no longer get onBackPressed. In its own class so older phones never load it */
+    static final class Back33 implements OnBackInvokedCallback {
+        private final MainActivity app;
+        private Back33(MainActivity app) { this.app = app; }
+        static void listen(MainActivity app) {
+            app.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, new Back33(app));
+        }
+        @Override public void onBackInvoked() { if (!app.backInGame()) app.finish(); }
     }
 
     /** If Android stops the game's drawing process (low memory), start again instead of closing */

@@ -39,9 +39,10 @@ export function createHud(ctx) {
   const wPic = h('img', { alt: '' }), wName = h('strong'), wMal = h('span.ml', { lang: 'ml' }), wLine = h('p'), wNew = h('span.new', null, 'New'), wild = h('div.wildcard', { role: 'status' }, h('span.shot', null, wPic), h('div', null, h('div.names', null, wName, wMal, wNew), wLine));
   let cheerLeft = 0, wildLeft = 0; const CHEERS = [['കൊള്ളാം!', 'Overtake'], ['കിടു!', 'Two in a row'], ['പൊളി!', 'Three in a row'], ['അടിപൊളി!', 'Four in a row'], ['തകർത്തു!', 'Unstoppable']];
   const say = (ml, en, cls, t = 1.5) => { cheerMl.textContent = ml; cheerEn.textContent = en; cheer.className = `cheer ${cls}`; void cheer.offsetWidth; cheer.classList.add('on'); cheerLeft = t; };
+  let paid = 0; bus.on('earn', (e) => { if (e.why === 'overtake' || e.why === 'close') paid = e.coins; }); const plus = () => { const n = paid; paid = 0; return n ? `, +${n}` : ''; };
   const mine = () => state.mode === 'ride';
-  bus.on('overtake', (e) => { if (!mine()) return; const n = Math.max(1, e.streak || 1), c = CHEERS[Math.min(n, CHEERS.length) - 1]; say(c[0], n > 5 ? `${n} in a row` : c[1], 'good'); });
-  bus.on('close', () => { if (mine()) say('അയ്യോ!', 'That was close', 'near', 1.2); });
+  bus.on('overtake', (e) => { if (!mine()) return; const n = Math.max(1, e.streak || 1), c = CHEERS[Math.min(n, CHEERS.length) - 1]; say(c[0], (n > 5 ? `${n} in a row` : c[1]) + plus(), 'good'); });
+  bus.on('close', () => { if (mine()) say('അയ്യോ!', `That was close${plus()}`, 'near', 1.2); });
   bus.on('wild', (e) => { if (state.mode === 'menu') return; const first = mine() && remember(e.kind); wPic.src = pic(e.kind); wName.textContent = e.name; wMal.textContent = e.mal; wLine.textContent = e.line; wNew.textContent = e.rare ? 'Rare' : 'New'; wNew.hidden = !first && !e.rare; wild.classList.add('on'); wildLeft = 5.5; });
   bus.on('wild:horn', () => { if (mine()) say('മിണ്ടാതിരി!', 'Quiet, you upset them', 'near', 2); });
 

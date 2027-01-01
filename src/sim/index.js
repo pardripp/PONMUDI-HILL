@@ -36,10 +36,11 @@ export async function create(ctx) {
   const ground = (e, k) => { if (st.mode === 'menu') return; const d = Math.hypot(e.x - p.x, e.z - p.z); if (d < 42) view.bump(k * (1 - d / 42) ** 2); }; bus.on('footfall', (e) => ground(e, 1.5 * e.force)); bus.on('animal', (e) => ground(e, e.species === 'elephant' ? 3.4 : e.species === 'tiger' ? 2.4 : e.species === 'gaur' ? 1.2 : 0));
   let jumps = -1, wasFree = false, polled = false, place = 0;
 
+  const away = (v) => Math.abs(v.x - camera.position.x) + Math.abs(v.z - camera.position.z);
   function drawPose(a) {
     core.publish(a); const o = model.object; o.position.set(p.x, p.y, p.z); o.rotation.set(-p.pitch, p.heading, p.roll, 'YXZ');
     for (const v of st.traffic) {
-      const m = v.model; if (!m) continue; const near = v.active && Math.abs(v.x - camera.position.x) + Math.abs(v.z - camera.position.z) < 620; m.object.visible = near; if (!near) continue;
+      const m = v.model; if (!m) continue; const near = v.active && away(v) < 620 && !(st.garage && away(v) < 9); m.object.visible = near; if (!near) continue;
       const L = (f, t) => f + (t - f) * a; let dh = v.h - v.ph; if (dh > Math.PI) dh -= 2 * Math.PI; else if (dh < -Math.PI) dh += 2 * Math.PI; v.heading = v.ph + dh * a;
       m.object.position.set(L(v.px, v.x), L(v.py, v.y), L(v.pz, v.z)); m.object.rotation.set(-L(v.pp, v.pitch), v.heading, L(v.pr, v.roll), 'YXZ');
     }
@@ -53,6 +54,14 @@ export async function create(ctx) {
     for (const v of core.wild.list) if (v.active) { const m = herd[v.id]; m.object.visible = true; v.model = m; let dh = v.h - v.ph; if (dh > Math.PI) dh -= 2 * Math.PI; else if (dh < -Math.PI) dh += 2 * Math.PI; m.object.position.set(v.px + (v.x - v.px) * a, v.y, v.pz + (v.z - v.pz) * a); m.object.rotation.y = v.ph + dh * a; m.object.scale.setScalar(v.scale); }
   }
 
+  // The garage: the vehicle rolls on and the camera goes ahead of it, drifting from one edge of the road to the other (never
+  // off it, where walls and trees are), leaving room for the board beside or below
+  let sway = 0;
+  function parade(dt) {
+    sway += dt * 0.3; const tall = camera.aspect < 1, ahead = p.len * 1.05 + (tall ? 5.2 : 3.2), w = route.halfWidthAt(p.s + ahead) - 0.7, c = route.pointAt(Math.min(p.s + ahead, route.length - 1), w * Math.cos(sway)), y = p.y + p.hgt * 0.5;
+    const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || 1, side = tall ? 0 : d * 0.32 * Math.min(1.3, camera.aspect / 1.7); camera.fov = 46; camera.position.set(c.x, c.y + 1.1 + p.hgt * 0.45, c.z); camera.up.set(0, 1, 0);
+    camera.lookAt(p.x - dz / d * side, y - (tall ? d * 0.3 : 0), p.z + dx / d * side); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  }
   return {
     core, // for tests and debugging
     /** Replays: recorded poses on the stage, while the simulation stands still. me and cars are driven like the real ones, beasts = wildlife */
@@ -71,6 +80,7 @@ export async function create(ctx) {
         if (view.update(p, dt, model.anchors.cab) || (st.mode === 'menu' && p.s > route.finishS - 40)) { place = (place + 1) % SCENIC.length; core.reset({ s: SCENIC[place], vehicle: p.kind, auto: true, speed: 7 }); jumps = core.jumps; view.recut(); drawPose(1); view.update(p, 0, model.anchors.cab); }
         const c = view.cam; camera.position.set(c.x, c.y, c.z); camera.rotation.set(c.pitch, c.h + Math.PI, c.roll, 'YXZ');
         if (Math.abs(camera.fov - c.fov) > 0.01) { camera.fov = c.fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
+        if (st.garage && st.mode === 'menu') parade(dt);
       } else wasFree = true;
       const e = camera.matrixWorld.elements, n = Math.hypot(e[8], e[10]) || 1; eyes.x = camera.position.x; eyes.y = camera.position.y; eyes.z = camera.position.z; eyes.fx = -e[8] / n; eyes.fz = -e[10] / n;
     },

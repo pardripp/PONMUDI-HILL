@@ -9,7 +9,7 @@ import { createLorry, createTanker } from './lorry.js';
 import { createKaadan } from './kaadan.js';
 import { createMore } from './more.js';
 import { createOwned, OWNED } from './owned.js';
-import { dress } from './style.js';
+import { dress, restyleAll } from './style.js';
 import { loadAnimals, animalsReady } from './animals.js';
 import { PHONE } from '../core/device.js';
 import { loadPeople } from './people.js';
@@ -25,7 +25,7 @@ export async function preload(c) {
   ctx = c; await Promise.all([loadFonts(), loadPeople(), PHONE ? null : loadAnimals(c.quality?.name)]); materials(); setMaterialQuality(c.quality); c.bus?.on('quality', (q) => { setMaterialQuality(q); if (animalsReady()) loadAnimals(q.name); });
   // Phones reach the menu first and fetch the animals behind it; nothing walks out until they are here
   if (PHONE) { const get = () => loadAnimals(c.quality?.name).then(() => { c.state.wildReady = animalsReady(); if (!c.state.wildReady) setTimeout(get, 20000); }); c.state.wildReady = false; c.bus?.on('ready', () => setTimeout(get, 1200)); }
-  if (!c.test) c.bus?.on('mode', warmUp);
+  if (!c.test) c.bus?.on('mode', warmUp); c.bus?.on('fit', restyleAll); c.bus?.on('progress', (e) => { if (e.what === 'all') restyleAll(); });
 }
 /** Build the other player vehicles while the menu film is running, so choosing one never stalls. */
 let warmed = false;

@@ -40,16 +40,17 @@ export function createRewards({ bus, state, progress, route }, { now = () => Dat
   });
 
   // ---------------------------------------------------------------- the end of a ride
+  let ending = false; bus.on('achievement', (a) => { if (ending) R.lines.push([a.name, a.coins]); }); bus.on('mission', (m) => { if (ending) R.lines.push([m.name, m.coins]); });
   bus.on('result', (r) => {
     const t = now(), fest = festivalOn(t), wet = monsoonOn(t), line = (name, coins, why) => { if (coins > 0) { R.lines.push([name, coins]); pay(coins, why); } };
+    const road = R.coins; if (road) R.lines.push(['On the road', road]); ending = true;
     r.upgraded = upgradeSum(r.vehicle); progress.count('finishes'); progress.atLeast('topKmh', Math.round(r.topSpeed * 3.6)); progress.count(`rides:${r.vehicle}`); progress.atLeast('vehiclesFinished', Object.keys(VEHICLES).filter((k) => progress.stat(`rides:${k}`)).length);
-    const road = R.coins; if (road) R.lines.push(['On the road', road]);
     if (r.mode === 'climb') {
       const two = trial(r.vehicle) ? 2 : 1; line(two === 2 ? 'Reached the top, weekend double' : 'Reached the top', PAY.finish * two, 'finish'); line('Stars', r.stars * PAY.star * two, 'stars'); if (!r.hits) { progress.count('perfect'); line('Not a scratch', PAY.clean * two, 'clean'); } if (r.isBest) line('Best time', PAY.best, 'best');
       progress.count('starsWon', r.stars); progress.atLeast('bestStars', r.stars); progress.atLeast(`stars:${r.vehicle}`, r.stars); progress.atLeast('starsTotal', Object.keys(VEHICLES).reduce((n, k) => n + progress.stat(`stars:${k}`), 0));
     } else line('Finished', PAY.other, 'finish');
     if (fest) { line(`${fest.name} bonus`, PAY.festival, 'festival'); progress.count(`fest:${fest.id}`); progress.atLeast('festKinds', ['onam', 'vishu', 'xmas'].filter((k) => progress.stat(`fest:${k}`)).length); } if (wet) { line('Rain bonus', PAY.monsoon, 'monsoon'); progress.count('fest:monsoon'); }
-    prizes(); watch(r); if (R.daily) R.lines.push(['Daily challenge', R.daily]); checkWeek(); const rest = R.coins - R.lines.reduce((n, l) => n + l[1], 0); if (rest > 0) R.lines.push(['Goals and levels', rest]); r.coins = R.coins; r.earned = R.lines; progress.save();
+    prizes(); watch(r); if (R.daily) R.lines.push(['Daily challenge', R.daily]); checkWeek(); ending = false; const rest = R.coins - R.lines.reduce((n, l) => n + l[1], 0); if (rest > 0) R.lines.push(['Level gift', rest]); r.coins = R.coins; r.earned = R.lines; progress.save();
   });
   /** Things that are won, not bought. Checked again at the start, so progress joined from another device counts too. */
   function prizes() {

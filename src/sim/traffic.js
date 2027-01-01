@@ -14,13 +14,13 @@ export const POOL = ['car', 'bike', 'auto', 'lorry', 'car', 'jeep', 'bike', 'bus
   'jeep', 'pickup', 'ambulance', 'bike', 'car', 'lorry', 'van', 'auto', 'car', 'bus'];
 export const POOL_SIZE = { low: 12, medium: 19, high: 26 };
 const big = (v) => v.len > 6;
-const AHEAD = 600, BEHIND = 300; // metres of road kept populated around the player
 
 export function createTraffic(road, { state, seed = 7 }) {
   const { route } = road, LEN = road.length, rand = rng(seed), list = state.traffic, me = { s: -999, off: 0, x: 1e6, z: 1e6, h: 0, hl: 1, hw: 0.5, len: 2, wid: 1, dir: 1, speed: 0, sdot: 0, on: false, isPlayer: true, big: false, still: 0, id: -1, lo: 0, hi: 0, active: true };
   const tables = { big: road.speedTable(2.3, 1.8, 40), mid: road.speedTable(3.3, 2.4, 40), bike: road.speedTable(3.9, 2.8, 40) };
   const pins = Array.from({ length: 23 }, () => ({ dir: 0, n: 0 })); // which way long vehicles are moving through each hairpin
   const extras = []; // anything else standing in the road (a herd of elephants)
+  let AHEAD = 600, BEHIND = 300, SAME = 0.42; // metres of road kept populated around the player, and the share going the player's way
   let want = 0, clock = 0, spawnT = 0, view = null; const stats = { spawns: 0, recycled: 0, blockedMoves: 0 };
 
   function makeVehicle(kind, id) {
@@ -86,7 +86,7 @@ export function createTraffic(road, { state, seed = 7 }) {
   function trySpawn() {
     const v = pickIdle(); if (!v) return; let same = 0; for (const o of list) if (o.active && o.dir === me.dir) same++;
     for (let i = 0; i < 6; i++) {
-      const along = same < want * 0.42 && rand() < 0.6, back = along && rand() < 0.45, d = back ? -(120 + rand() * (BEHIND - 140)) : 130 + rand() * (AHEAD - 150), s = me.s + me.dir * d, dir = along ? me.dir : -me.dir;
+      const along = same < want * SAME && rand() < 0.6, back = along && rand() < 0.45, d = back ? -(120 + rand() * (BEHIND - 140)) : 130 + rand() * (AHEAD - 150), s = me.s + me.dir * d, dir = along ? me.dir : -me.dir;
       if (!freeAt(s, dir, v.len, 24)) continue; route.pointAt(s, road.laneOff(s, dir, v.len), q); const x = q.x, y = q.y, z = q.z;
       if (Math.hypot(x - me.x, z - me.z) < 55 || visible(x, y, z)) continue;
       put(v, s, dir); v.active = true; stats.spawns++; api.onSpawn?.(v); return;
@@ -102,7 +102,7 @@ export function createTraffic(road, { state, seed = 7 }) {
   function populate() {
     for (const v of list) retire(v); for (const p of pins) p.n = p.dir = 0; spawnT = 0;
     for (const v of list) if (v.id < want) for (let i = 0; i < 24; i++) {
-      const dir = rand() < 0.42 ? me.dir : -me.dir, d = dir === me.dir && rand() < 0.25 ? -(40 + rand() * 220) : 45 + rand() * (AHEAD - 70), s = me.s + me.dir * d; if (!freeAt(s, dir, v.len, 26)) continue;
+      const dir = rand() < SAME ? me.dir : -me.dir, d = dir === me.dir && rand() < 0.25 ? -(40 + rand() * 220) : 45 + rand() * (AHEAD - 70), s = me.s + me.dir * d; if (!freeAt(s, dir, v.len, 26)) continue;
       put(v, s, dir); if (blocker(v, v.s, v.off, 0)) continue; v.active = true; break;
     }
   }
@@ -233,13 +233,15 @@ export function createTraffic(road, { state, seed = 7 }) {
     v.throttle = clamp(v.acc / 1.6 + 0.2, 0, 1) * (v.speed > 0.1 || v.acc > 0 ? 1 : 0); v.brake = v.acc < -0.35 || v.speed < 0.05 ? clamp(-v.acc / 4, 0.25, 1) : 0; v.reverse = v.speed < -0.2;
     v.wheelAngle += v.speed * dt / (big(v) ? 0.48 : 0.3); v.bump = (noise2(v.s * 0.9, v.id * 9.1) - 0.5) * 0.8 * clamp(v.speed / 9, 0, 1.3); v.slip = v.brake > 0.9 && v.speed > 4 ? 0.4 : 0;
     const g = clamp(Math.floor(v.speed / v.cruise * 4.5) + 1, 1, 5), r0 = (g - 1) / 4.5 * v.cruise; v.gear = g; v.rpm = damp(v.rpm, 0.18 + 0.4 * clamp((v.speed - r0) / (v.cruise / 4.5), 0, 1) + 0.25 * v.throttle, 6, dt);
-    v.lean = v.bikeKind ? damp(v.lean, clamp(Math.atan(v.accLat / 9.81) * 1.1 - v.dir * v.lat * 0.07, -0.6, 0.6), 7, dt) : 0; v.headlights = v.bikeKind || state.env.mist > 0.3 || state.env.rain > 0.4;
+    v.lean = v.bikeKind ? damp(v.lean, clamp(Math.atan(v.accLat / 9.81) * 1.1 - v.dir * v.lat * 0.07, -0.6, 0.6), 7, dt) : 0; v.headlights = v.bikeKind || !!state.env.night || state.env.mist > 0.3 || state.env.rain > 0.4;
   }
 
   const api = {
     list, me, stats, extras, addExtra(o) { extras.push(o); }, visible, chainToPlayer, clearToPass, passLine, span, idm, each, blocker,
     /** Grow the pool; makeModel(kind, id) may attach a model */
     setCount(n, makeModel) { want = Math.min(n, POOL.length); while (list.length < want) { const v = makeVehicle(POOL[list.length], list.length); if (makeModel) v.model = makeModel(v); list.push(v); } for (const v of list) if (v.id >= want && v.active && !seen(v)) retire(v); },
+    /** Busier or quieter: the same vehicles on a shorter or longer stretch. Call before populate(). No argument = normal */
+    tune({ ahead = 600, behind = 300, same = 0.42 } = {}) { AHEAD = ahead; BEHIND = behind; SAME = same; },
     /** Tell traffic where the player is. Call every step before step(). */
     setPlayer(b, moving, isBig) {
       const S = b.spec, h = route.headingAt(b.s), along = Math.cos(b.h - h); me.on = true; me.x = b.x; me.z = b.z; me.h = b.h; me.hl = S.hl; me.hw = S.hw; me.len = S.len; me.wid = S.wid; me.s = b.s; me.off = b.off; me.big = isBig;

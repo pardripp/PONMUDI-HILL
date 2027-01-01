@@ -81,6 +81,7 @@ export function createWildlife(road, traffic, { state, bus, seed = 11 }) {
   return {
     list, gate, met, get event() { return ev; }, open,
     reset() { if (ev) end(); for (const k in met) delete met[k]; wait = 14 + rand() * 12; },
+    /** everyone back to the trees, keeping the log of this ride */ leave() { if (ev) end(); },
     /** for tests and screenshots */ start(kind, s, from = 1, to = -1, rare = false) { if (ev) end(); begin(kind, s, from, to, rare ? RARE[kind] : null); },
     honk() { if (!ev || ev.honked || Math.abs(me.s - ev.s) > 60) return; ev.honked = true; if (ev.kind === 'elephant') { ev.hold += 2.5; call(list[0]); bus.emit('wild:horn', ev.kind); } else if (ev.state === 'hold') ev.near = ev.hold - 0.4; },
     touched(a) { call(a); },

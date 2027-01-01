@@ -47,7 +47,7 @@ async function boot() {
   const st = ctx.state;
   loading(0.08, 'Reading the mountain'); ctx.terrain = await loadTerrain(); await nextFrame();
   const sys = {};
-  const mods = [['vehicles', 0.2, 'Starting engines'], ['world', 0.45, 'Laying the road'], ['nature', 0.7, 'Planting the forest'], ['fx', 0.76, 'Gathering mist'], ['sim', 0.84, 'Waking up traffic'], ['audio', 0.9, 'Tuning the horn'], ['explore', 0.93, 'Loading the camera'], ['ui', 0.96, 'Almost there']];
+  const mods = [['vehicles', 0.2, 'Starting engines'], ['world', 0.45, 'Laying the road'], ['nature', 0.7, 'Planting the forest'], ['fx', 0.76, 'Gathering mist'], ['sim', 0.84, 'Waking up traffic'], ['audio', 0.88, 'Tuning the horn'], ['modes', 0.91, 'Waking the village'], ['explore', 0.94, 'Loading the camera'], ['ui', 0.96, 'Almost there']];
   for (const [name, p, text] of mods) {
     loading(p, text); await nextFrame(); const t0 = performance.now(); let m = await load(name);
     if (name === 'vehicles') { ctx.vehicles = m; if (m.preload) await m.preload(ctx); } else {
@@ -59,7 +59,7 @@ async function boot() {
 
   const setMode = (m) => { if (st.mode === m) return; st.prevMode = st.mode; st.mode = m; bus.emit('mode', { mode: m, prev: st.prevMode }); };
   const reset = (o) => { st.rideTime = 0; st.hits = 0; st.topSpeed = 0; st.pinsDone = 0; st.result = null; sys.sim.reset(o); };
-  bus.on('cmd:start', () => { reset({ s: route.startS, vehicle: st.vehicle }); st.countdown = 3; setMode('countdown'); });
+  bus.on('cmd:start', () => { reset(sys.modes.plan() || { s: route.startS, vehicle: st.vehicle }); st.countdown = 3; setMode('countdown'); });
   bus.on('cmd:restart', () => bus.emit('cmd:start'));
   bus.on('cmd:demo', () => { reset({ s: route.startS, vehicle: st.vehicle, auto: true }); setMode('demo'); });
   bus.on('cmd:pause', () => { if (['ride', 'demo', 'countdown'].includes(st.mode)) { st.resumeTo = st.mode; setMode('paused'); } });
@@ -68,6 +68,7 @@ async function boot() {
   bus.on('cmd:vehicle', (id) => { if (VEHICLES[id] && st.vehicle !== id) { st.vehicle = id; if (st.mode === 'menu') sys.sim.setVehicle(id); bus.emit('vehicle', id); } });
   bus.on('finish', () => {
     if (st.mode === 'demo') return bus.emit('cmd:home'); if (st.mode !== 'ride') return;
+    if (st.rideMode !== 'climb') { st.result = sys.modes.result({ vehicle: st.vehicle, time: st.rideTime, hits: st.hits, overtakes: st.overtakes || 0, wild: { ...(sys.sim.core?.wild?.met || {}) }, topSpeed: st.topSpeed }); bus.emit('result', st.result); return setMode('finished'); }
     const best = `ponmudi_v2_best_${st.vehicle}`; let b = null; try { b = +localStorage.getItem(best) || null; } catch { /* storage blocked */ }
     const isBest = !b || st.rideTime < b; if (isBest) try { localStorage.setItem(best, st.rideTime); } catch { /* storage blocked */ }
     const par = VEHICLES[st.vehicle].par; // three stars
@@ -89,7 +90,7 @@ async function boot() {
     if (st.mode === 'countdown') { const a = Math.ceil(st.countdown); st.countdown -= dt; const b = Math.ceil(st.countdown); if (a !== b) bus.emit('countdown', b); if (st.countdown <= 0) setMode('ride'); }
     if (st.mode === 'ride') st.rideTime += dt;
     if (running()) { acc = Math.min(acc + dt, 0.1); while (acc >= FIXED_DT) { sys.sim.step(FIXED_DT); acc -= FIXED_DT; } }
-    sys.sim.update(running() ? dt : 0, acc / FIXED_DT);
+    sys.sim.update(running() ? dt : 0, acc / FIXED_DT); sys.modes.update(st.photo ? 0 : dt);
   }
   function draw(dt) { const d = st.mode === 'paused' || st.photo ? 0 : dt; sys.explore.update(dt); sys.world.update(d); sys.nature.update(d); sys.fx.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); }
 

@@ -64,3 +64,5 @@
 /* narrow screens */
 @media (max-width: 760px) { .compact:not(.portrait) .chooser > span { width: 74px; } .compact:not(.portrait) .zoom { flex: 1 0 96px; } }
 @media (max-width: 1100px) { #ui:not(.compact) .snap { display: none; } } /* the hairpin board needs the room; F and the pause menu still open photo mode */
+@media (max-width: 1100px) { #ui:not(.compact) .corner .btn:not(.slim) { padding-inline: 10px; } }
+@media (max-height: 700px) { .portrait.compact .finish .won:not(:empty) + .beasts, .portrait.compact .finish .won span { display: none; } }

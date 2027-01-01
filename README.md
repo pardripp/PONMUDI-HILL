@@ -21,7 +21,10 @@ Ponmudi is a real hill station near Thiruvananthapuram, known for the 22 hairpin
 - **Four vehicles that handle differently:** a heavy bus, a 350 cc single, a light commuter bike and an open-top 4x4
 - **Seven ways to play:** the climb against your own ghost, bus driver, egg and tea delivery, downhill with hot brakes, endless traffic, a foggy night drive, and eight stories from the people of the hill
 - **Kerala traffic:** autos, lorries, jeeps, buses and tractors that queue, overtake and use their horns
-- **Wildlife that owns the road:** elephants, tiger, gaur, spotted deer, boar, Nilgiri tahr, peacocks and cows walk out, stop the traffic and get saved in your wildlife log
+- **Wildlife that owns the road:** elephants, tiger, gaur, spotted deer, boar, Nilgiri tahr, peacocks and cows walk out, stop the traffic and get saved in your album. About one group in fourteen is a rare one, such as a lone tusker
+- **Photo mode:** stop the world, move the camera, and share the picture in a kasavu, mural, pookalam or lorry-art frame
+- **Things to find:** 22 brass bowls of red manjadi seeds and 10 viewpoints hidden along the road
+- **Replays:** watch a ride again with film cameras and share a 12-second clip
 - **People with some life in them:** they chat, look at you as you pass and wave when you sound the horn
 - **Boost and handbrake:** boost past slow lorries, and swing the tail round in a hairpin
 
@@ -46,6 +49,7 @@ The game picks graphics to suit your PC. If it still feels slow, choose **Low** 
 | **Space** | Handbrake |
 | **H** | Horn. Never at elephants |
 | **C** | Camera: chase, far or driver's seat |
+| **F** | Photo mode |
 | **T** / **R** | Back on the road / reverse gear |
 | **Esc** / **M** / **F11** | Pause / sound / full screen |
 
@@ -59,7 +63,7 @@ There are two ways to play on a phone: the Android app, or the [browser version]
 2. Android asks whether your browser or Files app may install unknown apps. Allow it for this once, then tap **Install**. Play Protect may say it doesn't know the app, because it isn't from the Play Store: tap **Install anyway**.
 3. Open **Ponmudi** from your apps. It needs no internet after that.
 
-To update, install the new `Ponmudi.apk` over the old one. Your settings and wildlife log stay.
+To update, install the new `Ponmudi.apk` over the old one. Your settings, album and photos stay.
 
 ### Graphics on a phone
 The game picks a level for your phone. **Medium** and up add bloom, filmic colour and smoother edges, **High** adds sharper shadows, full-size textures and a longer view, and **Ultra** draws people and animals near you in full detail, as on a PC. If it stutters, choose a lower level in Settings.
@@ -97,6 +101,7 @@ Three.js and plain JavaScript modules, with no game engine and no build step.
 | `src/nature` | Forest, tea estates, villages, signs, roadside people |
 | `src/vehicles` | Vehicles, riders and animals, and how they move |
 | `src/sim` | Physics, traffic, wildlife, collisions, cameras |
+| `src/explore` | Photo mode, album, hidden bowls and viewpoints, replays |
 | `src/ui` `src/audio` `src/fx` | Menus and display, sound, particles |
 | `desktop` | The Windows program and its installer |
 | `android` | The Android app |

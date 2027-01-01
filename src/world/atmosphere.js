@@ -69,6 +69,9 @@ export function createAtmosphere(ctx) {
   const sample = (q) => {
     let i = 0; while (i < K.length - 2 && K[i + 1].s <= q) i++; const A = K[i], B = K[i + 1], t = smoothstep(A.s, B.s, q), y = route.surfaceY(clamp(q, 0, route.length));
     for (const f of fields) want[f] = f === 'level' ? lerp(A.abs ?? y + A.level, B.abs ?? y + B.level, t) : lerp(A[f], B[f], t);
+    if (state.monsoon) { // June to September: showers all the way up that come and go along the road, and a washed clear summit
+      const shower = 0.5 + 0.5 * Math.sin(q / 210) * Math.sin(q / 87 + 1), k = 1 - smoothstep(route.pinEnd[20], route.length, q) * 0.7; want.rain = Math.max(want.rain, (0.2 + 0.6 * shower) * k); want.wet = Math.max(want.wet, 0.95); want.mist = Math.max(want.mist, 1.6e-3 + 2.6e-3 * shower); want.sun = Math.min(want.sun, 0.62 - 0.14 * shower); want.cover = Math.max(want.cover, 0.72 + 0.16 * shower);
+    }
   };
   const put = (o, c, k = 1) => { ATM[o] = c.r * k; ATM[o + 1] = c.g * k; ATM[o + 2] = c.b * k; };
   /** api.clear = true switches mist off: only for inspecting the scenery from far away */

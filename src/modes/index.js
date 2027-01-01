@@ -95,6 +95,7 @@ export async function create(ctx) {
 
   return {
     recorder, select, plan, result, update, setQuality() {}, scenery, optionOf, open,
+    /** true when the chosen ride brings its own vehicle */ get lends() { const o = optionOf(sel); return !!(configOf(sel, o).vehicle || MODES[sel].vehicle); },
     get selected() { return sel; }, get cfg() { return cfg; }, get rules() { return rules; },
     /** Seconds ahead (+) or behind (-) the ghost at this point of the road, or null */
     get lead() { return lead; }, get rival() { return rival; },

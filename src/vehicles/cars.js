@@ -46,7 +46,7 @@ export function carBody(S, color, seedPlate) {
 }
 
 /** Open hill jeep with canvas top. */
-function jeepBody(color, plate) {
+export function jeepBody(color, plate) {
   const m = new Mesher(), art = new Mesher(), L = { head: new Mesher(), tail: new Mesher(), headHalo: new Mesher(), tailHalo: new Mesher() }, r = smallSheet().r, W = 0.72, S = { name: 'jeep', len: 4.0, wid: 1.75, R: 0.36, wf: 1.18, wr: -1.12, ww: 0.2, track: 0.72, style: 'steel', wheel: color };
   const P = (c, f = 'enamel') => m.ink(c, f), BL = '#232426';
   P(color).add(hull([[0.5, 1.36, 0.52, 1.1, 0.24], [1.2, 1.12, 0.52, 1.075, 0.26], [1.84, 0.98, 0.54, 1.03, 0.24]], { n: 6, seg: 26, crease: 30 })); // bonnet
@@ -72,15 +72,18 @@ function jeepBody(color, plate) {
   m.dirt(1.1, 0.95); return { m, art, L, S, exhaust: [-0.6, 0.4, -1.97], head: [0.37, 0.86, 1.95], tail: [0.62, 0.8, -1.95] };
 }
 
+/** While a player's own vehicle is being built, whoever sits at the wheel is left out and noted here: a full driver takes the seat. */
+export const SEAT = { keep: false, at: null };
 /** Low-cost seated figure: torso, head, arms that reach a wheel or rest on the lap. */
 export function person(m, x, y, z, { shirt = '#c9c3b4', skin = '#80503a', cap = null, wheel = null, legs = true, woman = false, lod = 1, who = null, seat = 0.04 } = {}) {
+  if (wheel && SEAT.keep) { SEAT.at = { x, y: y + seat, z, wheel: wheel[0], reach: 0.44 + wheel[1] * 0.1 }; return; }
   if (PEOPLE.ready) { const n = (m.riders ||= []).length, k = Math.abs(Math.round(x * 31 + z * 17)) + n, r = (k * 0.381) % 1, name = who || (wheel ? (['driver', 'sir', 'student', 'chettan'])[k % 4] : woman ? WOMEN[k % 3] : (k % 2 ? MEN[k % 4] : WOMEN[k % 4])); m.riders.push({ person: name, lod: lod > 1 ? 0 : 2, pose: (t) => (wheel ? POSE.drive(t, x, y + seat, z, wheel[0], 0.44 + wheel[1] * 0.1) : POSE.ride(t, x, y + seat, z, r)) }); return; }
   m.ink(shirt, 'cloth').add(hull([[-0.11, 0.35, 0, 0.5, 0.8], [0.02, 0.41, 0, 0.53, 0.75], [0.12, 0.31, 0.02, 0.45, 0.85]], { n: 5, seg: 10, round: [0.05, 0.07], crease: 80 }), { at: [x, y + 0.03, z], rot: [0.05, 0, 0] }); m.ink(skin, 'skin').add(rod([x, y + 0.5, z], [x, y + 0.64, z + 0.01], 0.05, 5)); face(m, { at: [x, y + 0.7, z + 0.02], skin, woman, lod }); if (cap) m.ink(cap, 'cloth').add(ball(0.094, 0.07, 0.108, 10, 6), { at: [x, y + 0.768, z + 0.006] }).add(rbox(0.12, 0.012, 0.09, 0.005), { at: [x, y + 0.752, z + 0.115], rot: [0.15, 0, 0] });
   for (const s of [1, -1]) { const sh = [x + s * 0.19, y + 0.46, z], hd = wheel ? [x + s * 0.17, wheel[0], z + 0.44 + wheel[1] * 0.1] : [x + s * 0.1, y + 0.12, z + 0.28], el = [(sh[0] + hd[0]) / 2 + s * 0.07, Math.min(sh[1], hd[1]) + (wheel ? -0.06 : 0.02), (sh[2] + hd[2]) / 2 - 0.05]; m.ink(shirt, 'cloth').add(rod(sh, el, 0.052, 9, 0.044)); m.ink(skin, 'skin').add(rod(el, hd, 0.038, 8, 0.03)); if (legs) m.ink('#3a3f4a', 'cloth').add(rod([x + s * 0.1, y + 0.07, z], [x + s * 0.11, y + 0.09, z + 0.42], 0.075, 6, 0.06)); }
 }
 
 /** Three-wheeler: black lower body, yellow top, open sides. */
-function autoBody(plate) {
+export function autoBody(plate) {
   const m = new Mesher(), art = new Mesher(), L = { head: new Mesher(), tail: new Mesher(), headHalo: new Mesher(), tailHalo: new Mesher() }, r = smallSheet().r, W = 0.655, S = { name: 'auto', len: 2.7, wid: 1.35, R: 0.2, wf: 0.98, wr: -0.82, ww: 0.11, track: 0.56, style: 'steel', wheel: '#c9c7bd', three: true }, LOW = '#26292a', YEL = '#d9a41c';
   const st = stations({ front: [0, 0.5], back: [0, 0.6], left: [...archStations([[S.wr, S.R, 0.27]], 6), 0.5, 0.05, -0.36], corner: 5 }), R = (x, f, b, rr, y, w = 0.03) => ({ x, f, b, r: rr, y, bow: w, bowB: w }), ed = archEdge(0.26, [[S.wr, S.R, 0.27]]), open = (z) => z > -0.36 && z < 0.5;
   // lower tub: high nose, low door sills, engine cover behind

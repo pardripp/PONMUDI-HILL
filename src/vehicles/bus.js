@@ -157,5 +157,5 @@ export function createBus(kind, { player = false, seed = 1, ctx = null } = {}) {
     spd = follow(spd, as * 3.6, 6, dt); air = follow(air, 0.72 - 0.25 * clamp(vs.brake || 0) + 0.03 * wobble(time * 0.4), 1.2, dt); const A = (x) => -(SWEEP.from + (SWEEP.to - SWEEP.from) * clamp(x)) * Math.PI / 180; cab.needles[0].rotation.z = A(spd / 120) + shake * 12; cab.needles[1].rotation.z = A(air); cab.needles[2].rotation.z = A(0.45 + 0.1 * (vs.rpm || 0));
     cab.fan.rotation.z -= dt * 17; const gx = sw.step(al * 0.055 - r, dt), gz = sf.step(ao * 0.05, dt, bump * 0.25); for (let k = 0; k < cab.garland.length; k++) cab.garland[k].rotation.set(clamp(gz, -0.5, 0.5) * (1 + 0.12 * k), 0.2 * wobble(time * 0.5, k), clamp(-gx, -0.55, 0.55) * (1 - 0.1 * k) + 0.02 * wobble(time, k * 2));
   }
-  update(1 / 60, { speed: 0 }); return { object, anchors, update, driver, dispose() { driver?.dispose(); object.clear(); } };
+  update(1 / 60, { speed: 0 }); return { object, anchors, update, rider: driver, dispose() { driver?.dispose(); object.clear(); } };
 }

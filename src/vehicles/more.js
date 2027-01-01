@@ -9,7 +9,7 @@ import { noise2 } from '../core/noise.js';
 const VAN = { name: 'van', len: 5.4, wid: 1.95, R: 0.34, wf: 1.78, wr: -1.62, low: 0.3, belt: 1.24, roof: 2.36, top: [[-2.7, 1.26], [1.7, 1.24], [2.15, 1.15], [2.7, 0.94]], cab: { f0: 2.3, b0: -2.64, f1: 1.62, b1: -2.5, w0: 0.89, w1: 0.77, r0: 0.16, r1: 0.16 }, pillars: [-1.7, -0.75, 0.2, 1.15], round: [0.16, 0.24], bow: 0.1, style: 'steel' };
 const sideQuad = (art, x, y, z, w, h, rect) => { for (const s of [1, -1]) art.add(quad([s * x, y, z], [0, 0, -s * w / 2], [0, h / 2, 0]), { rect }); };
 
-function van(k) {
+export function van(k) {
   const k0 = carBody(VAN, ['#e6e2d6', '#dfe3e4', '#e8dcc0'][k], k + 1), { m, art } = k0, r = smallSheet().r, c = ['#1f7a6c', '#b8431c', '#2f4f8a'][k], c2 = ['#e0a72c', '#e0a72c', '#d8452a'][k];
   for (const s of [1, -1]) for (const [y, h, q] of [[0.96, 0.1, c], [0.86, 0.045, c2]]) m.ink(q, 'paint').add(rbox(0.012, h, 4.5, 0.004), { at: [s * 0.972, y, -0.12] }); sideQuad(art, 0.981, 0.68, 0.05, 1.5, 0.22, r.tour);
   m.ink('#8b8d89', 'steel'); for (const x of [0.68, -0.68]) m.add(rod([x, 2.48, 1.3], [x, 2.48, -2.3], 0.016, 6)); for (let z = 1.3; z > -2.4; z -= 0.6) m.add(rod([-0.68, 2.47, z], [0.68, 2.47, z], 0.013, 5)); for (const [x, z, w, h, d, q] of [[0.25, 0.4, 0.7, 0.24, 0.5, '#5a3a28'], [-0.35, -0.3, 0.55, 0.3, 0.42, '#2f5a6a'], [0.2, -0.9, 0.8, 0.22, 0.55, '#8a2f24'], [-0.2, -1.7, 0.9, 0.34, 0.7, '#3f5f7f']]) m.ink(q, 'leather').add(rbox(w, h, d, 0.05), { at: [x, 2.5 + h / 2, z], rot: [0, x * 0.4, 0] });
@@ -20,7 +20,7 @@ function ambulance() {
   sideQuad(art, 0.981, 0.66, -0.35, 1.7, 0.25, r.ambul); art.add(quad([0, 1.06, 2.585], [0.62, 0, 0], [0, 0.085, -0.12]), { rect: r.ambul }).add(quad([0, 0.95, -2.728], [-0.55, 0, 0], [0, 0.085, 0]), { rect: r.ambul }); m.ink('#2a2b2d', 'plastic').add(rbox(1.3, 0.07, 0.26, 0.02), { at: [0, 2.43, 1.35] }).ink('#e6e4da', 'plastic').add(rbox(0.3, 0.12, 0.22, 0.03), { at: [0, 2.5, 1.35] }); return k0;
 }
 const PICK = { name: 'van', len: 4.2, wid: 1.6, R: 0.29, wf: 1.36, wr: -1.22, low: 0.28, belt: 0.99, roof: 1.84, top: [[-2.1, 0.86], [0.2, 0.88], [0.34, 0.99], [1.3, 0.98], [1.6, 0.94], [2.1, 0.82]], cab: { f0: 1.84, b0: 0.36, f1: 1.32, b1: 0.44, w0: 0.735, w1: 0.63, r0: 0.13, r1: 0.12 }, pillars: [0.52, 1.18], round: [0.08, 0.2], bow: 0.09, style: 'steel' };
-function pickup(k) {
+export function pickup(k) {
   const k0 = carBody(PICK, ['#d9d6cc', '#2f6f9a', '#d0a02a', '#8a2a20'][k], k), { m } = k0, bed = ['#3f6a52', '#d9d6cc', '#2f4f6a', '#c98a2c'][k]; m.ink(bed, 'enamel').add(rbox(1.62, 0.06, 2.3, 0.015), { at: [0, 0.92, -0.95] }); for (const s of [1, -1]) m.add(rbox(0.045, 0.36, 2.3, 0.012), { at: [s * 0.79, 1.1, -0.95] }).add(rbox(0.06, 0.05, 2.32, 0.012), { at: [s * 0.79, 1.29, -0.95] }); m.add(rbox(1.6, 0.36, 0.045, 0.012), { at: [0, 1.1, -2.08] }).add(rbox(1.6, 0.62, 0.045, 0.012), { at: [0, 1.24, 0.2] });
   if (k % 3 === 0) { // bananas from the hills
     for (let i = 0; i < 9; i++) { const x = ((i % 3) - 1) * 0.48, z = -0.25 - Math.floor(i / 3) * 0.68, y = 1.2 + 0.05 * ((i * 7) % 3); m.ink('#6b5a33', 'wood').add(rod([x, y, z + 0.36], [x, y + 0.05, z - 0.36], 0.03, 5)); for (let q = 0; q < 6; q++) for (let j = 0; j < 7; j++) { const a = j / 7 * Math.PI * 2 + q * 0.4; m.ink((i + q) % 4 ? '#7fa13a' : '#d9b93a', 'skin').add(ball(0.035, 0.035, 0.085, 5, 3), { at: [x + Math.cos(a) * 0.125, y + 0.02 + Math.sin(a) * 0.12, z + 0.26 - q * 0.105], rot: [Math.sin(a) * 0.5, -Math.cos(a) * 0.5, 0] }); } }
@@ -30,7 +30,7 @@ function pickup(k) {
 }
 
 /** Old hill tractor pulling a caged trailer of tea leaves. */
-function tractor(k) {
+export function tractor(k) {
   const m = new Mesher(), art = new Mesher(), L = { head: new Mesher(), tail: new Mesher(), headHalo: new Mesher(), tailHalo: new Mesher() }, C = ['#b3261c', '#1f5f9a'][k], RR = 0.62, RF = 0.36, WF = 2.45, WR = 0.98, r = smallSheet().r;
   const big = new Mesher(), small = (q) => { tyre(q, RF, 0.2, 0.17, { seg: 18 }); q.ink('#d9d4c4', 'enamel').add(lathe([[0.2, 0.06], [0.17, 0.02], [0.07, 0.035], [0, 0.05]], 14), { rot: [0, 0, -Math.PI / 2] }); }; tyre(big, RR, 0.36, 0.36, { seg: 22 }); for (let i = 0; i < 14; i++) for (const s of [1, -1]) { const a = (i + (s > 0 ? 0 : 0.5)) / 14 * Math.PI * 2; big.ink('#1c1d1e', 'tread').add(box(0.19, 0.045, 0.06), { at: [s * 0.09, Math.cos(a) * RR, Math.sin(a) * RR], rot: [a, s * 0.55, 0] }); } big.ink('#d9d4c4', 'enamel').add(lathe([[0.36, 0.12], [0.33, 0.05], [0.12, 0.02], [0.1, 0.08], [0, 0.09]], 18), { rot: [0, 0, -Math.PI / 2] });
   const S = { name: 'tractor', len: 5.8, wid: 1.8, R: RF, Rr: RR, wf: WF, wr: WR, track: 0.66, makeWheel: small, rearWheel: big, shake: 2.4, cabEye: [0, 1.95, 0.9] };

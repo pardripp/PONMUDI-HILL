@@ -8,6 +8,13 @@ const RIG = {
   bullet:   { chase: { dist: 4.7, up: 2.3, ahead: 9, aim: 0.85, side: 0.25, fov: 62, turn: 5 }, far: { dist: 9.5, up: 4.4, ahead: 9, aim: 0.8, side: 0.4, fov: 58, turn: 3.6 } },
   splendor: { chase: { dist: 4.4, up: 2.2, ahead: 9, aim: 0.85, side: 0.25, fov: 62, turn: 5.4 }, far: { dist: 9, up: 4.2, ahead: 9, aim: 0.8, side: 0.4, fov: 58, turn: 3.8 } },
   kaadan:   { chase: { dist: 6.4, up: 2.9, ahead: 10, aim: 0.8, side: 0.4, fov: 62, turn: 4.6 }, far: { dist: 11.5, up: 5.2, ahead: 10, aim: 0.7, side: 0.6, fov: 58, turn: 3.4 } },
+  scooty:   { chase: { dist: 4.3, up: 2.2, ahead: 9, aim: 0.85, side: 0.25, fov: 62, turn: 5.4 }, far: { dist: 9, up: 4.2, ahead: 9, aim: 0.8, side: 0.4, fov: 58, turn: 3.8 } },
+  auto:     { chase: { dist: 5.6, up: 2.8, ahead: 10, aim: 0.8, side: 0.35, fov: 62, turn: 4.8 }, far: { dist: 10.5, up: 4.9, ahead: 10, aim: 0.7, side: 0.5, fov: 58, turn: 3.5 } },
+  jeep:     { chase: { dist: 6.8, up: 3.1, ahead: 10, aim: 0.8, side: 0.45, fov: 62, turn: 4.5 }, far: { dist: 12, up: 5.4, ahead: 10, aim: 0.7, side: 0.6, fov: 58, turn: 3.3 } },
+  pickup:   { chase: { dist: 7, up: 3.2, ahead: 10, aim: 0.8, side: 0.45, fov: 62, turn: 4.4 }, far: { dist: 12, up: 5.4, ahead: 10, aim: 0.7, side: 0.6, fov: 58, turn: 3.3 } },
+  tractor:  { chase: { dist: 8.2, up: 3.8, ahead: 10, aim: 0.8, side: 0.6, fov: 61, turn: 4 }, far: { dist: 14, up: 6.4, ahead: 11, aim: 0.6, side: 0.8, fov: 57, turn: 3.1 } },
+  van:      { chase: { dist: 8.2, up: 4, ahead: 11, aim: 0.7, side: 0.7, fov: 61, turn: 4 }, far: { dist: 14, up: 6.6, ahead: 11, aim: 0.6, side: 0.9, fov: 57, turn: 3 } },
+  lorry:    { chase: { dist: 11, up: 5.4, ahead: 12, aim: 0.6, side: 1, fov: 60, turn: 3.6 }, far: { dist: 17.5, up: 8.8, ahead: 12, aim: 0.5, side: 1.1, fov: 56, turn: 2.8 } },
 };
 export const SCENIC = [700, 1040, 1720, 2740, 3920, 5080, 6060, 6440]; // where the menu film is shot
 

@@ -22,6 +22,7 @@ export async function openDb() {
     /** Call a function the way the game does: as a signed-in player, or as nobody */
     async call(user, fn, args = {}) { if (!/^pm_\w+$/.test(fn) || !Object.keys(args).every((k) => /^\w+$/.test(k))) throw new Error('bad call'); const t = await psql(`${head(user)} select to_json(public.${fn}(${Object.entries(args).map(([k, v]) => `${k} => ${lit(v)}`).join(', ')}));`); return t ? JSON.parse(t) : null; },
     as: (user, sql) => psql(head(user) + sql),
+    kill() { server.kill('SIGQUIT'); },
     close() { server.kill('SIGINT'); return new Promise((r) => server.on('exit', () => { fs.rmSync(dir, { recursive: true, force: true }); r(); })); },
   };
 }

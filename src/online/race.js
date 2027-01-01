@@ -26,11 +26,11 @@ export function createFollower(finishS) {
 export function createRace({ api, bus, ctx, clock = () => performance.now() / 1000 }) {
   const { state: st, route } = ctx; let room = null, line = null, beat = null, from = 0, mine = false; const teller = createTeller(), told = () => bus.emit('online', { what: 'race' });
   // phase: lobby -> drive -> lobby. A seat: { id, name, vehicle, ready, seen, run: waiting|drive|done|out, ms, follow, double, tag }
-  const me = () => room?.seats.get(api.id), now = clock;
+  const may = (id) => !ctx.rewards || ctx.rewards.canDrive(id), me = () => room?.seats.get(api.id), now = clock;
 
   async function enter(fn, args) { await leave(); const r = await api.call(fn, args); open(r); return r; }
   function open(r) {
-    room = { code: r.code, host: r.host, phase: 'lobby', link: 'joining', seats: new Map(), runNo: 0 }; seat(r.players); me().vehicle = st.vehicle;
+    room = { code: r.code, host: r.host, phase: 'lobby', link: 'joining', seats: new Map(), runNo: 0 }; seat(r.players); me().vehicle = may(st.vehicle) ? st.vehicle : 'ksrtc';
     line = api.channel(`race:${r.code}`, hear, (s) => { if (!room) return; room.link = s; if (s === 'open') hi(true); if (s === 'refused') { const c = room; leave(); bus.emit('online:note', `The race ${c.code} has closed.`); } told(); });
     clearInterval(beat); beat = setInterval(() => { if (!room) return; if (room.phase === 'lobby') hi(false); for (const q of room.seats.values()) if (q.id !== api.id && room.phase === 'lobby' && now() - q.seen > 40) gone(q); }, 12000); told();
   }
@@ -57,7 +57,7 @@ export function createRace({ api, bus, ctx, clock = () => performance.now() / 10
   function begin(who) {
     const list = new Set(Array.isArray(who) ? who : []); room.phase = 'drive'; room.runNo++; teller.reset();
     for (const q of room.seats.values()) { clear(q); q.ms = 0; q.run = (list.has(q.id) || q.id === api.id) && q.vehicle ? 'drive' : 'waiting'; if (q.run === 'drive' && q.id !== api.id) { q.follow = createFollower(route.finishS); q.seen = now(); } }
-    const v = me().vehicle; if (st.vehicle !== v) bus.emit('cmd:vehicle', v); st.rideMode = 'climb'; from = 0; mine = true; bus.emit('cmd:start'); mine = false; told();
+    const v = me().vehicle; if (st.vehicle !== v) bus.emit('cmd:vehicle', v); ctx.modes?.select('climb'); st.rideMode = 'climb'; from = 0; mine = true; bus.emit('cmd:start'); mine = false; told();
   }
   /** Back to the lobby once nobody is driving any more */
   function settle() {
@@ -81,7 +81,7 @@ export function createRace({ api, bus, ctx, clock = () => performance.now() / 10
   }
   const here = {}, pose = {};
   return {
-    get room() { return room; }, get me() { return me(); }, get isHost() { return room?.host === api.id; }, get driving() { return room?.phase === 'drive' && me()?.run === 'drive'; }, table,
+    get room() { return room; }, may, get me() { return me(); }, get isHost() { return room?.host === api.id; }, get driving() { return room?.phase === 'drive' && me()?.run === 'drive'; }, table,
     create: () => enter('pm_race_create'), join: (code) => enter('pm_race_join', { code }), leave,
     vehicle(v) { const q = me(); if (!q || room.phase !== 'lobby') return; q.vehicle = v; hi(false); told(); },
     ready(on) { const q = me(); if (!q || room.phase !== 'lobby') return; q.ready = on; hi(false); told(); },

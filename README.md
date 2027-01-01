@@ -22,6 +22,7 @@ Ponmudi is a real hill station near Thiruvananthapuram, known for the 22 hairpin
 - **Kerala traffic:** autos, lorries, jeeps, buses and tractors that queue, overtake and use their horns
 - **Wildlife that owns the road:** elephants, tiger, gaur, spotted deer, boar, Nilgiri tahr, peacocks and cows walk out, stop the traffic and get saved in your wildlife log
 - **People with some life in them:** they chat, look at you as you pass and wave when you sound the horn
+- **Friends:** sign in with Google if you like, to keep your progress on every device, climb the leaderboards, race up to three friends live and score for your club. Send anyone a link to beat your time, no account needed
 - **Boost and handbrake:** boost past slow lorries, and swing the tail round in a hairpin
 
 | | |
@@ -97,6 +98,7 @@ Three.js and plain JavaScript modules, with no game engine and no build step.
 | `src/vehicles` | Vehicles, riders and animals, and how they move |
 | `src/sim` | Physics, traffic, wildlife, collisions, cameras |
 | `src/ui` `src/audio` `src/fx` | Menus and display, sound, particles |
+| `src/online` `online` | Sign-in, leaderboards, clubs, races, and the database behind them |
 | `desktop` | The Windows program and its installer |
 | `android` | The Android app |
 
@@ -112,6 +114,6 @@ Made by **Parthip Binu** ([@pardripp](https://github.com/pardripp)).
 
 Built with [Three.js](https://threejs.org) (MIT) and [Electron](https://www.electronjs.org) (MIT). The characters are based on [MakeHuman](http://www.makehumancommunity.org) data (CC0), and the tree skeletons were grown with [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT). Fonts are Shrikhand and Anek Malayalam (OFL). Full lists are in the `CREDITS` files in [`assets`](assets).
 
-The game collects no personal information: see the [privacy policy](https://pardripp.github.io/PONMUDI-HILL/privacy.html).
+You can play without an account. If you sign in, the [privacy policy](https://pardripp.github.io/PONMUDI-HILL/privacy.html) says what is stored and how to delete it.
 
 This is a fan-made game. Its vehicles are made up, and it isn't connected to any bus operator, vehicle maker or tourism department.

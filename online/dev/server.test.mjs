@@ -27,7 +27,7 @@ if (!HAVE_PG) { test('server rules', { skip: 'Postgres is not installed here' },
     const one = await db.call(A, 'pm_ride_start', { vehicle: 'bullet' }); await db.sql(`update ponmudi.open_rides set started_at = now() - interval '900 seconds' where id = '${one}'`); await db.call(A, 'pm_ride_finish', { ride: one, ms: 800000, hits: 0 }); await no(db.call(A, 'pm_ride_finish', { ride: one, ms: 800000, hits: 0 }), /ride_unknown/);
   });
   test('boards: order, own place, this week, and no account details', async () => {
-    const t = await db.call(A, 'pm_board', { vehicle: 'bullet' }); assert.deepEqual(t.rows.map((r) => r.ms), [480000, 500000, 2000000]); assert.deepEqual(t.mine, { place: 2, ms: 500000 }); assert.equal(t.rows[1].me, true); assert.deepEqual(Object.keys(t.rows[0]).sort(), ['id', 'me', 'ms', 'name', 'place']);
+    const t = await db.call(A, 'pm_board', { vehicle: 'bullet' }); assert.deepEqual(t.rows.map((r) => r.ms), [480000, 500000, 2000000]); assert.deepEqual(t.mine, { place: 2, ms: 500000 }); assert.equal(t.rows[1].me, true); assert.deepEqual(Object.keys(t.rows[0]).sort(), ['id', 'me', 'ms', 'name', 'place', 'up']);
     await db.sql(`update ponmudi.rides set at = now() - interval '8 days' where player = '${B}'`); assert.deepEqual((await db.call(A, 'pm_board', { vehicle: 'bullet', span: 'week' })).rows.map((r) => r.ms), [500000, 2000000]); const out = await db.call(null, 'pm_board', { vehicle: 'bullet' }); assert.equal(out.mine, null); assert.equal(out.rows.length, 3); assert.ok(out.rows.every((r) => r.me === false));
     assert.deepEqual(await db.call(A, 'pm_board', { vehicle: 'kaadan' }), { total: 0, rows: [], mine: null }); assert.equal((await db.call(A, 'pm_board', { vehicle: 'bullet', span: 'club' })).total, 0);
   });

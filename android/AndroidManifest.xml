@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Ponmudi for Android: one full-screen activity that runs the game from files inside the app. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.parthipbinu.ponmudi">
-    <!-- WebView needs this to start, but MainActivity refuses every address outside the app, so nothing is downloaded. -->
+    <!-- Signing in, leaderboards, clubs and races. MainActivity refuses every address except the game's own online service. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The short buzz when you hit something -->
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -20,7 +20,7 @@
         android:appCategory="game"
         android:isGame="true"
         android:enableOnBackInvokedCallback="true">
-        <!-- The game collects nothing, so Android's web view is told to send no usage figures either -->
+        <!-- Android's web view is told to send no usage figures -->
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
         <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
         <activity
@@ -33,6 +33,13 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- The way back from the browser after signing in with Google -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.parthipbinu.ponmudi" android:host="signin" />
             </intent-filter>
         </activity>
     </application>

@@ -26,13 +26,14 @@ create table if not exists ponmudi.open_rides (
 create table if not exists ponmudi.rides (
   id uuid primary key, player uuid not null references ponmudi.players on delete cascade,
   vehicle text not null references ponmudi.vehicles, ms integer not null, hits integer not null, points integer not null,
+  upgraded integer not null default 0, -- how many garage upgrades the vehicle had, shown beside the time
   at timestamptz not null default now()
 );
 create index if not exists rides_week on ponmudi.rides (at, vehicle, ms);
 create index if not exists rides_player on ponmudi.rides (player, at);
 create table if not exists ponmudi.bests (
   player uuid not null references ponmudi.players on delete cascade, vehicle text not null references ponmudi.vehicles,
-  ms integer not null, at timestamptz not null default now(), primary key (player, vehicle)
+  ms integer not null, upgraded integer not null default 0, at timestamptz not null default now(), primary key (player, vehicle)
 );
 create index if not exists bests_board on ponmudi.bests (vehicle, ms);
 create table if not exists ponmudi.clubs (
@@ -64,7 +65,8 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
-insert into ponmudi.vehicles (id, par) values ('ksrtc', 700), ('bullet', 520), ('splendor', 560), ('kaadan', 540)
+insert into ponmudi.vehicles (id, par) values ('ksrtc', 700), ('bullet', 520), ('splendor', 560), ('kaadan', 540),
+  ('scooty', 600), ('auto', 700), ('jeep', 580), ('pickup', 590), ('tractor', 800), ('van', 620), ('lorry', 700)
   on conflict (id) do update set par = excluded.par;
 
 -- ------------------------------------------------------------------ helpers, which the game cannot call
@@ -183,8 +185,8 @@ begin
   return i;
 end $$;
 
-create or replace function public.pm_ride_finish(ride uuid, ms integer, hits integer) returns jsonb language plpgsql volatile security definer set search_path = '' as $$
-declare u uuid := ponmudi.me(); o record; par integer; pts integer; old integer; rank bigint;
+create or replace function public.pm_ride_finish(ride uuid, ms integer, hits integer, upgraded integer default 0) returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare u uuid := ponmudi.me(); o record; par integer; pts integer; old integer; rank bigint; up integer := least(greatest(coalesce(upgraded, 0), 0), 99);
 begin
   delete from ponmudi.open_rides x where x.player = u and x.id = ride returning * into o;
   if o.id is null then raise exception 'ride_unknown'; end if;
@@ -192,10 +194,10 @@ begin
   if ms is null or ms < par * 500 or ms > 7200000 or ms > extract(epoch from now() - o.started_at) * 1000 then raise exception 'ride_time'; end if;
   -- 100 for reaching the top, up to 100 for speed (all of it at the three-star time), 20 for a ride without a hit
   pts := 100 + round(100 * least(1, greatest(0, (1.6 - ms / (par * 1000.0)) / 0.6))) + case when coalesce(hits, 1) <= 0 then 20 else 0 end;
-  insert into ponmudi.rides (id, player, vehicle, ms, hits, points) values (o.id, u, o.vehicle, ms, least(greatest(coalesce(hits, 1), 0), 9999), pts);
+  insert into ponmudi.rides (id, player, vehicle, ms, hits, points, upgraded) values (o.id, u, o.vehicle, ms, least(greatest(coalesce(hits, 1), 0), 9999), pts, up);
   select b.ms into old from ponmudi.bests b where b.player = u and b.vehicle = o.vehicle;
-  insert into ponmudi.bests as b (player, vehicle, ms) values (u, o.vehicle, pm_ride_finish.ms)
-    on conflict (player, vehicle) do update set ms = excluded.ms, at = now() where excluded.ms < b.ms;
+  insert into ponmudi.bests as b (player, vehicle, ms, upgraded) values (u, o.vehicle, pm_ride_finish.ms, up)
+    on conflict (player, vehicle) do update set ms = excluded.ms, upgraded = excluded.upgraded, at = now() where excluded.ms < b.ms;
   delete from ponmudi.rides r where r.player = u and r.at < now() - interval '35 days'; -- single rides are only needed for weekly scores
   select count(*) + 1 into rank from ponmudi.bests b where b.vehicle = o.vehicle and b.ms < least(pm_ride_finish.ms, coalesce(old, pm_ride_finish.ms));
   return jsonb_build_object('points', pts, 'rank', rank, 'best', old is null or ms < old);
@@ -208,14 +210,14 @@ begin
   if span = 'club' then select m.club into c from ponmudi.club_members m where m.player = u; end if;
   return (
     with t as (
-      select b.player, b.ms, b.at from ponmudi.bests b where span is distinct from 'week' and b.vehicle = pm_board.vehicle
+      select b.player, b.ms, b.at, b.upgraded from ponmudi.bests b where span is distinct from 'week' and b.vehicle = pm_board.vehicle
         and (span is distinct from 'club' or b.player in (select m.player from ponmudi.club_members m where m.club = c))
       union all
-      select * from (select distinct on (r.player) r.player, r.ms, r.at from ponmudi.rides r
+      select * from (select distinct on (r.player) r.player, r.ms, r.at, r.upgraded from ponmudi.rides r
         where span = 'week' and r.vehicle = pm_board.vehicle and r.at >= ponmudi.week_start() order by r.player, r.ms, r.at) w
     ), k as (select t.*, rank() over (order by t.ms) as place, row_number() over (order by t.ms, t.at) as n from t)
     select jsonb_build_object('total', (select count(*) from k),
-      'rows', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', ponmudi.shown(p.name, p.hidden), 'ms', k.ms, 'place', k.place, 'me', p.id is not distinct from u) order by k.n)
+      'rows', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', ponmudi.shown(p.name, p.hidden), 'ms', k.ms, 'up', k.upgraded, 'place', k.place, 'me', p.id is not distinct from u) order by k.n)
         from k join ponmudi.players p on p.id = k.player where k.n <= 50), '[]'::jsonb),
       'mine', (select jsonb_build_object('place', k.place, 'ms', k.ms) from k where k.player = u)));
 end $$;

@@ -13,7 +13,7 @@ const SITE = 'https://pardripp.github.io/PONMUDI-HILL/', APP_BACK = 'com.parthip
 
 export async function create(ctx) {
   const { bus, state, progress } = ctx, told = (what) => bus.emit('online', { what }), note = (text) => bus.emit('online:note', text);
-  const challenge = createChallenge({ bus, state }), page = window.desktop || APP ? SITE : location.origin + location.pathname;
+  const challenge = createChallenge({ bus, state, ctx }), page = window.desktop || APP ? SITE : location.origin + location.pathname;
   let service = {}; try { service = await (await fetch(new URL('./service.json', import.meta.url))).json(); } catch { /* challenge links still work */ }
   const me = { enabled: !!(service.url && service.key), challenge, profile: null, ride: null, invite: null, link: (kind, value) => `${page}#${kind}=${value}`, update() {} };
   const hash = new URLSearchParams(location.hash.slice(1)), takeHash = (h) => { const c = readChallenge(h.get('c')); if (c) challenge.offer(c); if (me.enabled) for (const k of ['race', 'club']) if (CODE.test(h.get(k) || '')) { me.invite = { kind: k, code: h.get(k).toUpperCase() }; told('invite'); } };
@@ -46,7 +46,7 @@ export async function create(ctx) {
   bus.on('result', async (r) => {
     const t = ticket; ticket = null; if (r.mode !== 'climb') return; const say = (s) => { me.ride = { ...s, result: r }; told('ride'); }; if (!api.id) return say({ state: 'out' }); if (!t) return;
     say({ state: 'sending' }); const k = await t; if (k.error) return say({ state: k.error.code === 'offline' ? 'offline' : 'failed', text: k.error.message }); if (k.v !== r.vehicle) return say({ state: 'failed', text: '' });
-    for (const wait of [0, 3, 10, 30, 90]) { await new Promise((ok) => setTimeout(ok, wait * 1000)); try { const a = await api.call('pm_ride_finish', { ride: k.id, ms: Math.round(r.time * 1000), hits: r.hits }); return say({ state: 'done', ...a }); } catch (e) { if (e.code !== 'offline') return say({ state: 'failed', text: e.message }); say({ state: 'waiting' }); } }
+    for (const wait of [0, 3, 10, 30, 90]) { await new Promise((ok) => setTimeout(ok, wait * 1000)); try { const a = await api.call('pm_ride_finish', { ride: k.id, ms: Math.round(r.time * 1000), hits: r.hits, upgraded: r.upgraded || 0 }); return say({ state: 'done', ...a }); } catch (e) { if (e.code !== 'offline') return say({ state: 'failed', text: e.message }); say({ state: 'waiting' }); } }
     say({ state: 'offline' });
   });
 

@@ -5,6 +5,7 @@ import { createHud } from './hud.js';
 import { createTouch } from './touch.js';
 import { createPhone } from './phone.js';
 import { PHONE } from '../core/device.js';
+import { attachOnline } from '../online/panel.js';
 import { createPause, createSettingsPanel, createHelp, createWild, createFinish } from './panels.js';
 
 const DRIVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
@@ -20,6 +21,7 @@ export async function create(ctx) {
   const veil = h('div.veil');
   const phone = createPhone(ctx), menu = createMenu(ctx, open, phone), hud = createHud(ctx), touch = createTouch(ctx, phone);
   const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close, phone), help: createHelp(ctx, open, close), wild: createWild(ctx, open, close), finish: createFinish(ctx) };
+  attachOnline(ctx, { root, menu, hud, panels, open, close, closeAll: () => closeAll() });
   root.append(menu.el, hud.el, touch.el, hud.count, veil);
 
   // ------------------------------------------------------------ dialogs
@@ -82,7 +84,7 @@ export async function create(ctx) {
     const top = stack[stack.length - 1], typing = e.target.matches?.('input');
     if (e.code === 'F3') { eat(e); if (!e.repeat) { showFps = !showFps; root.classList.toggle('showfps', showFps); } return; }
     if (e.repeat && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'KeyM' || e.code === 'Enter')) return eat(e);
-    if (e.code === 'KeyM') { eat(e); return bus.emit('cmd:mute'); }
+    if (e.code === 'KeyM' && !e.target.matches?.('input[type=text]')) { eat(e); return bus.emit('cmd:mute'); }
     if (e.code === 'Escape' || (e.code === 'KeyP' && !typing)) {
       if (top === 'pause') { eat(e); bus.emit('ui:click'); return bus.emit('cmd:resume'); }
       if (top === 'finish') { eat(e); return e.code === 'Escape' ? bus.emit('cmd:home') : undefined; }

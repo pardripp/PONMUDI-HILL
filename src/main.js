@@ -50,7 +50,7 @@ async function boot() {
   ctx.rewards = createRewards(ctx, when ? { now: () => when } : {});
   loading(0.08, 'Reading the mountain'); ctx.terrain = await loadTerrain(); await nextFrame();
   const sys = {};
-  const mods = [['vehicles', 0.2, 'Starting engines'], ['world', 0.45, 'Laying the road'], ['nature', 0.7, 'Planting the forest'], ['fx', 0.76, 'Gathering mist'], ['sim', 0.84, 'Waking up traffic'], ['audio', 0.9, 'Tuning the horn'], ['ui', 0.96, 'Almost there']];
+  const mods = [['vehicles', 0.2, 'Starting engines'], ['world', 0.45, 'Laying the road'], ['nature', 0.7, 'Planting the forest'], ['fx', 0.76, 'Gathering mist'], ['sim', 0.84, 'Waking up traffic'], ['audio', 0.9, 'Tuning the horn'], ['online', 0.93, 'Calling the others'], ['ui', 0.96, 'Almost there']];
   for (const [name, p, text] of mods) {
     loading(p, text); await nextFrame(); const t0 = performance.now(); let m = await load(name);
     if (name === 'vehicles') { ctx.vehicles = m; if (m.preload) await m.preload(ctx); } else {
@@ -96,7 +96,7 @@ async function boot() {
     if (running()) { acc = Math.min(acc + dt, 0.1); while (acc >= FIXED_DT) { sys.sim.step(FIXED_DT); acc -= FIXED_DT; } }
     sys.sim.update(running() ? dt : 0, acc / FIXED_DT);
   }
-  function draw(dt) { const d = st.mode === 'paused' ? 0 : dt; sys.world.update(d); sys.nature.update(d); sys.fx.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); }
+  function draw(dt) { const d = st.mode === 'paused' ? 0 : dt; sys.world.update(d); sys.nature.update(d); sys.fx.update(d); sys.online.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); }
 
   bus.emit('cmd:home');
   const api = window.__game = { ctx, sys, ready: false,

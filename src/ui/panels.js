@@ -82,7 +82,7 @@ export function createFinish(ctx) {
     GABLE, h('header', null, h('h2', { id: 'finish-title' }, 'Ponmudi', h('span.ml', { lang: 'ml' }, 'പൊന്മുടി')), h('p.zero', null, h('b', null, '0'), ' km')), h('i.kasavu'),
     h('div.body', null, h('div.score', null, time, flag, stars),
       h('dl.facts', null, h('div', null, h('dt', null, 'Best'), best), h('div', null, h('dt', null, 'Overtakes'), over), h('div', null, h('dt', null, 'Hits'), hits), h('div', null, h('dt', null, 'Top speed'), top)), beasts),
-    h('footer', null, btn('.go', ICONS.retry, 'Ride again', go('cmd:restart')), btn('.line', ICONS.home, 'Main menu', go('cmd:home')), btn('.line', ICONS.picture, 'Photo', go('cmd:photo')), shareBtn));
+    h('footer', null, btn('.go', ICONS.retry, 'Ride again', go('cmd:restart')), btn('.line.homeward', ICONS.home, 'Main menu', go('cmd:home')), btn('.line', ICONS.play, 'Replay', go('cmd:replay')), btn('.line', ICONS.picture, 'Photo', go('cmd:photo')), shareBtn));
 
   async function share() {
     bus.emit('ui:click'); const r = state.result; if (!r) return;

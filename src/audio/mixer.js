@@ -115,6 +115,7 @@ export function createMixer(ac, bank) {
 
   return {
     /** level 0..1 from the settings, muted by the button */
+    out: ceiling,
     volume(v, muted) { glide(master.gain, muted ? 0 : v * v * 1.15, 0.03); },
     setPaused(p) { paused = p; }, setEngine(kind) { if (engine?.kind === kind) return; engine?.stop(); engine = createEngine(kind); wasGear = null; },
     ui(name) { shot(bank.shots.tap, { to: clicks, vol: name === 'move' ? 0.35 : 0.6, rate: name === 'move' ? 1.5 : 1 }); },

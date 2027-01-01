@@ -83,7 +83,7 @@ async function boot() {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); bus.emit('cmd:pause'); bus.emit('gpu:lost'); });
   bus.on('settings', (e) => { if (e.key === 'graphics' || e.key === 'traffic') applyQuality(); }); resize();
 
-  const running = () => ['ride', 'demo', 'menu', 'finished', 'countdown'].includes(st.mode) && !st.photo; // photo mode holds the moment still
+  const running = () => ['ride', 'demo', 'menu', 'finished', 'countdown'].includes(st.mode) && !st.photo && !st.replay; // photo mode holds the moment still, a replay brings its own
   let acc = 0;
   function tick(dt) { // advance the game by dt seconds
     st.time += dt;
@@ -92,7 +92,7 @@ async function boot() {
     if (running()) { acc = Math.min(acc + dt, 0.1); while (acc >= FIXED_DT) { sys.sim.step(FIXED_DT); acc -= FIXED_DT; } }
     sys.sim.update(running() ? dt : 0, acc / FIXED_DT); sys.modes.update(st.photo ? 0 : dt);
   }
-  function draw(dt) { const d = st.mode === 'paused' || st.photo ? 0 : dt; sys.explore.update(dt); sys.world.update(d); sys.nature.update(d); sys.fx.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); }
+  function draw(dt) { const d = st.mode === 'paused' || st.photo ? 0 : dt; sys.explore.update(dt); sys.world.update(d); sys.nature.update(d); sys.fx.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); sys.explore.drawn?.(); }
 
   bus.emit('cmd:home');
   const api = window.__game = { ctx, sys, ready: false,

@@ -35,5 +35,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Hands a shared photo or clip to the app the player picks, and to no other -->
+        <provider android:name=".ShareProvider" android:authorities="com.parthipbinu.ponmudi.share" android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

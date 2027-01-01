@@ -8,12 +8,13 @@ import { POOL_SIZE } from './traffic.js';
 import { createInput } from './input.js';
 import { createCamera, SCENIC } from './camera.js';
 import { VEHICLES } from '../core/config.js';
+import { RARE } from '../explore/rare.js';
 
 const VIEWS = ['chase', 'far', 'cab'];
 
 export async function create(ctx) {
   const { route, terrain, scene, camera, bus, settings, state: st } = ctx, input = createInput({ bus, state: st, input: ctx.input });
-  const core = createCore({ route, terrain, state: st, bus, settings, input: ctx.input, sample: input.sample }), p = st.player, view = createCamera(core.road, st), eyes = { x: 0, y: 0, z: 0, fx: 0, fz: 1 };
+  const core = createCore({ route, terrain, state: st, bus, settings, input: ctx.input, sample: input.sample }), p = st.player, pool = st.traffic, view = createCamera(core.road, st), eyes = { x: 0, y: 0, z: 0, fx: 0, fz: 1 };
 
   // ---------------------------------------------------------------- models
   const garage = new Map(); let model = null; // player models are kept, so changing vehicle in the menu is instant
@@ -45,18 +46,24 @@ export async function create(ctx) {
     drawAnimals(a);
   }
   // ---------------------------------------------------------------- animals: a small herd per species, built the first time it is needed
-  const herds = {};
+  const herds = {}, clearHerds = () => { for (const k in herds) for (const m of herds[k]) m.object.visible = false; };
+  const herdOf = (kind, rare) => herds[rare?.look ? rare.id : kind] ||= Array.from({ length: rare?.look ? rare.n : 4 }, (_, i) => { const m = ctx.vehicles.createAnimal(kind, i, rare?.look?.(i)); scene.add(m.object); return m; });
   function drawAnimals(a) {
-    for (const k in herds) for (const m of herds[k]) m.object.visible = false; const ev = core.wild.event; if (!ev) return;
-    const look = ev.rare?.look, herd = herds[look ? ev.rare.id : ev.kind] ||= Array.from({ length: look ? ev.rare.n : 4 }, (_, i) => { const m = ctx.vehicles.createAnimal(ev.kind, i, look?.(i)); scene.add(m.object); return m; });
+    clearHerds(); const ev = core.wild.event; if (!ev) return; const herd = herdOf(ev.kind, ev.rare);
     for (const v of core.wild.list) if (v.active) { const m = herd[v.id]; m.object.visible = true; v.model = m; let dh = v.h - v.ph; if (dh > Math.PI) dh -= 2 * Math.PI; else if (dh < -Math.PI) dh += 2 * Math.PI; m.object.position.set(v.px + (v.x - v.px) * a, v.y, v.pz + (v.z - v.pz) * a); m.object.rotation.y = v.ph + dh * a; m.object.scale.setScalar(v.scale); }
   }
 
   return {
     core, // for tests and debugging
+    /** Replays: recorded poses on the stage, while the simulation stands still. me and cars are driven like the real ones, beasts = wildlife */
+    play(me, cars, beasts, dt) {
+      const put = (o, v) => { o.position.set(v.x, v.y, v.z); o.rotation.set(-v.pitch, v.heading, v.roll, 'YXZ'); }; put(model.object, me); model.update(dt, me); for (const v of pool) if (v.model) v.model.object.visible = false; clearHerds();
+      for (const v of cars) if (v.active && v.model) { v.model.object.visible = true; put(v.model.object, v); v.model.update(dt, v); }
+      for (const v of beasts) { const m = herdOf(v.species, v.rare ? RARE[v.species] : null)[v.id]; if (!m) continue; m.object.visible = true; m.object.position.set(v.x, v.y, v.z); m.object.rotation.y = v.heading; m.object.scale.setScalar(v.scale); m.update(dt, v, camera.position); }
+    },
     step(dt) { if (!polled) { input.poll(); polled = true; } core.step(dt); },
     update(dt, alpha) {
-      if (!polled) input.poll(); polled = false; // the pad must work while paused too
+      if (!polled) input.poll(); polled = false; if (st.replay) { wasFree = true; return; } // the pad must work while paused too
       drawPose(alpha); model.update(dt, p); for (const v of st.traffic) if (v.model?.object.visible) v.model.update(dt, v); for (const v of core.wild.list) if (v.active && v.model) v.model.update(dt, v, camera.position);
       if (!st.freeCam) {
         if (jumps !== core.jumps || wasFree) { if (st.mode !== 'menu') view.snap(); jumps = core.jumps; wasFree = false; }

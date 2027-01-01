@@ -49,7 +49,7 @@ for (const [file, ...extra] of [[linked], [proto, '--proto-format']]) run(aapt2,
 
 // 4. the app's code: Java 8 class files, turned into Android's format (this dx reads Java 6 class files; the code uses nothing newer, so only the version number changes)
 const classes = path.join(work, 'classes'), android = path.join(tools, 'android.jar');
-run('javac', ['--release', '8', '-nowarn', '-Xlint:-options', '-cp', android, '-d', classes, path.join(here, 'src/com/parthipbinu/ponmudi/MainActivity.java')]);
+const java = path.join(here, 'src/com/parthipbinu/ponmudi'); run('javac', ['--release', '8', '-nowarn', '-Xlint:-options', '-cp', android, '-d', classes, ...fs.readdirSync(java).filter((f) => f.endsWith('.java')).map((f) => path.join(java, f))]);
 (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (p.endsWith('.class')) { const b = fs.readFileSync(p); if (b.readUInt16BE(6) > 50) { b.writeUInt16BE(50, 6); fs.writeFileSync(p, b); } } } })(classes);
 const dex = path.join(work, 'classes.dex'); run('java', ['-cp', path.join(tools, 'dx.jar'), 'com.android.dx.command.Main', '--dex', `--output=${dex}`, classes]);
 

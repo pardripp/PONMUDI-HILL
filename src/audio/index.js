@@ -18,7 +18,7 @@ export function createScene({ state, input, camera, route, terrain }) {
     player: { kind: 'ksrtc', rpm: 0, throttle: 0, brake: 0, speed: 0, slip: 0, surface: 'road', gear: 1, bump: 0, horn: false, airborne: false, boosting: false } };
   return (dt) => {
     const p = state.player, o = s.player, e = camera.matrixWorld.elements, driving = state.mode === 'ride' || state.mode === 'demo' || state.mode === 'countdown';
-    s.dt = dt; s.level = LEVEL[state.mode] ?? 1; s.inside = state.cameraMode === 'cab' && driving; s.wet = state.env.wet; s.rain = state.env.rain; s.traffic = state.traffic;
+    s.dt = dt; s.level = state.replay ? 1 : LEVEL[state.mode] ?? 1; s.inside = state.cameraMode === 'cab' && driving; s.wet = state.env.wet; s.rain = state.env.rain; s.traffic = state.traffic;
     for (const k in o) if (p[k] !== undefined) o[k] = p[k]; o.kind = p.kind || state.vehicle; o.horn = driving && !!(p.horn || input.horn || input.touch.horn); o.rpm = clamp(p.rpm || 0, 0, 1.1); o.slip = clamp(p.slip || 0, 0, 1);
     if (state.mode === 'countdown') o.throttle = Math.max(o.throttle, input.throttle || 0);
     s.ear.x = e[12]; s.ear.y = e[13]; s.ear.z = e[14]; const L = Math.hypot(e[0], e[2]) || 1; s.ear.rx = e[0] / L; s.ear.rz = e[2] / L;
@@ -57,5 +57,7 @@ export async function create(ctx) {
     const b = !!state.player.boosting; if (b && !boosting) mix.boost(); boosting = b;
     if ((sirenT -= dt) <= 0) { sirenT = 1.28; const a = state.mode === 'paused' ? null : state.traffic.find((c) => c.active && c.kind === 'ambulance'); if (a) { const { d, pan } = from(a); if (d < 150) mix.siren(0.2 * smoothstep(150, 8, d), pan); } }
   }
-  return { setQuality() {}, get running() { return !!mix && ac.state === 'running'; }, update(dt) { if (mix && state.player && ac.state === 'running') { mix.update(scene(dt)); extras(dt); } } };
+  /** The sound of the game as a stream, for a video clip. null when there is no sound yet */
+  const tap = () => { if (!mix || ac.state !== 'running') return null; const to = ac.createMediaStreamDestination(); mix.out.connect(to); return { stream: to.stream, stop() { try { mix.out.disconnect(to); } catch { /* already gone */ } } }; };
+  return { setQuality() {}, tap, get running() { return !!mix && ac.state === 'running'; }, update(dt) { if (mix && state.player && ac.state === 'running') { mix.update(scene(dt)); extras(dt); } } };
 }

@@ -6,9 +6,9 @@ import { WILD } from './wildlog.js';
 import { h, clock, kmh } from './dom.js';
 
 const SITE = 'https://pardripp.github.io/PONMUDI-HILL/'; // the Android app has no address of its own to share
-const btn = (cls, icon, label, onclick) => h(`button.btn${cls}`, { type: 'button', onclick }, icon, label);
+export const btn = (cls, icon, label, onclick) => h(`button.btn${cls}`, { type: 'button', onclick }, icon, label);
 
-function board(id, title, body, foot) {
+export function board(id, title, body, foot) {
   const head = h('h2', { id: `${id}-title` }, title);
   return h(`section.board.${id}`, { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': `${id}-title`, tabindex: '-1' },
     GABLE, h('header', null, head), h('i.kasavu'), h('div.body', null, body), foot && h('footer', null, foot));

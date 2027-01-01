@@ -6,6 +6,7 @@ import { createTouch } from './touch.js';
 import { createPhone } from './phone.js';
 import { createModes } from './modes.js';
 import { PHONE } from '../core/device.js';
+import { attachOnline } from '../online/panel.js';
 import { createGarage } from './garage.js';
 import { createGoals, createNotes } from './goals.js';
 import { createPause, createSettingsPanel, createHelp, createFinish } from './panels.js';
@@ -24,6 +25,7 @@ export async function create(ctx) {
   const phone = createPhone(ctx), hud = createHud(ctx), modes = createModes(ctx, open, close, hud), menu = createMenu(ctx, open, phone, modes.button), touch = createTouch(ctx, phone);
   const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close, phone), help: createHelp(ctx, open, close), ...(ctx.explore.album && { wild: ctx.explore.album(close) }), finish: createFinish(ctx), garage: createGarage(ctx, close), goals: createGoals(ctx, close), ...modes.panels };
   const notes = createNotes(ctx); hud.el.append(notes.el);
+  attachOnline(ctx, { root, menu, hud, panels, open, close, closeAll: () => closeAll() });
   root.append(modes.veil, menu.el, hud.el, touch.el, hud.count, veil); ctx.explore.mount?.();
 
   // ------------------------------------------------------------ dialogs
@@ -87,7 +89,7 @@ export async function create(ctx) {
     const top = stack[stack.length - 1], typing = e.target.matches?.('input');
     if (e.code === 'F3') { eat(e); if (!e.repeat) { showFps = !showFps; root.classList.toggle('showfps', showFps); } return; }
     if (e.repeat && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'KeyM' || e.code === 'Enter')) return eat(e);
-    if (e.code === 'KeyM') { eat(e); return bus.emit('cmd:mute'); }
+    if (e.code === 'KeyM' && !e.target.matches?.('input[type=text]')) { eat(e); return bus.emit('cmd:mute'); }
     if (e.code === 'Escape' || (e.code === 'KeyP' && !typing)) {
       if (top === 'pause') { eat(e); bus.emit('ui:click'); return bus.emit('cmd:resume'); }
       if (top === 'finish' || top === 'modeend') { eat(e); return e.code === 'Escape' ? bus.emit('cmd:home') : undefined; }

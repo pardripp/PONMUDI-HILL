@@ -20,14 +20,17 @@ import android.webkit.WebViewClient;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
+import org.json.JSONObject;
 
 /**
  * Ponmudi as an Android app. The game runs in a full-screen WebView, and every file it asks for is served from inside
- * the app under a private https address, so it works with no internet. Any other address is refused.
+ * the app under a private https address, so it works with no internet. The only other address it may reach is the online
+ * service named in src/online/service.json, and only for players who use the online part. Everything else is refused.
  */
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
@@ -60,7 +63,25 @@ public class MainActivity extends Activity {
         setContentView(web);
         fullScreen();
         if (Build.VERSION.SDK_INT >= 33) Back33.listen(this);
-        web.loadUrl(HOME);
+        String code = signInCode(getIntent());
+        web.loadUrl(code == null ? HOME : HOME + "&code=" + code);
+    }
+
+    /** The browser hands the player back after signing in with Google: com.parthipbinu.ponmudi://signin?code=... */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String code = signInCode(intent);
+        if (code != null && web != null) web.evaluateJavascript("window.ponmudiSignIn && window.ponmudiSignIn('" + code + "')", null);
+    }
+
+    /** null if this is not a return from signing in, empty if signing in was cancelled. The game checks the code against its own secret. */
+    private String signInCode(Intent intent) {
+        Uri u = intent == null ? null : intent.getData();
+        if (u == null || !"com.parthipbinu.ponmudi".equals(u.getScheme()) || !"signin".equals(u.getHost())) return null;
+        setIntent(new Intent(Intent.ACTION_MAIN)); // use it once, also if Android starts the page again
+        String code = u.getQueryParameter("code");
+        return code != null && code.matches("[A-Za-z0-9._-]{1,200}") ? code : "";
     }
 
     /** Hide the status and navigation bars. A swipe from the edge shows them for a moment. */
@@ -137,6 +158,7 @@ public class MainActivity extends Activity {
     static final class Files extends WebViewClient {
         private final MainActivity app;
         private final AssetManager assets;
+        private final String online; // host of the online service, or null if there is none
         private static final Map<String, String> TYPES = new HashMap<String, String>();
         static {
             TYPES.put("html", "text/html"); TYPES.put("js", "text/javascript"); TYPES.put("mjs", "text/javascript");
@@ -145,7 +167,21 @@ public class MainActivity extends Activity {
             TYPES.put("bin", "application/octet-stream"); TYPES.put("mp3", "audio/mpeg"); TYPES.put("woff2", "font/woff2"); TYPES.put("md", "text/plain");
         }
 
-        Files(MainActivity app, AssetManager assets) { this.app = app; this.assets = assets; }
+        Files(MainActivity app, AssetManager assets) { this.app = app; this.assets = assets; this.online = onlineHost(assets); }
+
+        private static String onlineHost(AssetManager assets) {
+            try {
+                InputStream in = assets.open("www/src/online/service.json");
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] part = new byte[1024];
+                for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
+                in.close();
+                Uri u = Uri.parse(new JSONObject(out.toString("UTF-8")).getString("url"));
+                return "https".equals(u.getScheme()) && u.getHost() != null && !u.getHost().isEmpty() ? u.getHost() : null;
+            } catch (Exception e) {
+                return null;
+            }
+        }
 
         private static WebResourceResponse answer(int code, String reason) {
             Map<String, String> h = new HashMap<String, String>();
@@ -156,6 +192,7 @@ public class MainActivity extends Activity {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri u = request.getUrl();
+            if (online != null && "https".equals(u.getScheme()) && online.equals(u.getHost())) return null; // let it through
             if (!"https".equals(u.getScheme()) || !HOST.equals(u.getHost())) return answer(403, "Offline game");
             String p = u.getPath();
             if (p == null || p.equals("/") || p.isEmpty()) p = "/index.html";

@@ -5,7 +5,7 @@ import { truckWheel } from './wheels.js';
 import { lorrySheet, smallSheet } from './art.js';
 import { assemble, person } from './cars.js';
 
-function lorryBody(k, tank = false) {
+export function lorryBody(k, tank = false) {
   const m = new Mesher(), art = new Mesher(), glass = new Mesher(), L = { head: new Mesher(), tail: new Mesher(), headHalo: new Mesher(), tailHalo: new Mesher() }, extra = [], sh = lorrySheet(k), r = sh.r, C = sh.C, WF = 2.35, WR = -2.0, R = 0.48, F = 3.62, B = -3.66, W = 1.17;
   const wm = (q) => truckWheel(q, { R, w: 0.23, seg: 20, dish: 0.05, color: C.b2, hub: C.hot, nuts: 6, r: 0.28 }), rear = new Mesher(); truckWheel(rear, { R, w: 0.22, seg: 20, dish: -0.05, x: 0.13, color: C.b2, hub: C.hot, nuts: 6, r: 0.28 }); truckWheel(rear, { R, w: 0.22, seg: 20, x: -0.12, face: 0, r: 0.28 });
   const S = { name: 'lorry', len: 7.4, wid: 2.4, R, wf: WF, wr: WR, track: 0.95, makeWheel: wm, rearWheel: rear, shake: 1.8, cabEye: [-0.55, 2.05, 2.55] };

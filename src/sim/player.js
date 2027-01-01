@@ -5,7 +5,7 @@
 //   - NO hidden steering or braking: the wheels only turn when the player turns them. The only help is
 //     that full lock shrinks with speed (so a key press never spins you) and a slide is easy to catch
 import { clamp, damp, lerp, noise2 } from '../core/noise.js';
-import { G, ROLL, BOOST_SECONDS, BOOST_REFILL, BOOST_TOP, specOf } from './specs.js';
+import { G, ROLL, BOOST_REFILL, BOOST_TOP, specOf } from './specs.js';
 
 const IDLE = 0.13;
 
@@ -18,8 +18,8 @@ export function createPlayer(road) {
     revLatch: false, stopLatch: false, brakeHeld: false, dwell: 0, spec: null, shifted: false, fuel: 1, boost: 0, boosting: false,
   };
 
-  function setKind(kind) {
-    b.spec = specOf(kind);
+  function setKind(kind, up) {
+    b.spec = specOf(kind, up);
   }
 
   function place(s, off, speed = 0) {
@@ -72,7 +72,7 @@ export function createPlayer(road) {
     pedals(T, B, !c.auto && c.reverse, dt);
     // Boost: hold it for a burst of extra pull and top speed. Refills slowly by itself, quickly by overtaking (core.js)
     const wantBoost = !c.auto && c.boost && pd.fwd > 0.1 && !b.crashed && !c.locked; b.boosting = wantBoost && b.fuel > (b.boosting ? 0 : 0.06);
-    b.fuel = clamp(b.fuel + (b.boosting ? -dt / BOOST_SECONDS : dt / BOOST_REFILL), 0, 1); b.boost = damp(b.boost, b.boosting ? 1 : 0, b.boosting ? 9 : 3, dt);
+    b.fuel = clamp(b.fuel + (b.boosting ? -dt / S.boostFor : dt / BOOST_REFILL), 0, 1); b.boost = damp(b.boost, b.boosting ? 1 : 0, b.boosting ? 9 : 3, dt);
     const fwd = pd.fwd, brk = pd.brk;
     b.throttle = damp(b.throttle, Math.max(fwd, pd.rev), 12, dt); b.brake = damp(b.brake, brk, 16, dt); b.hand = damp(b.hand, H, 18, dt); b.reverse = pd.rev > 0 || (!c.auto && c.reverse) || u < -0.6;
 

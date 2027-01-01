@@ -30,7 +30,7 @@ export function makeGame({ vehicle = 'ksrtc', traffic = 'high', s = route.startS
 export function crudeHuman(g, { delay = 0.2, tap = 0.06, pace = 1 } = {}) {
   const queue = [], q = {}; let t = 0, next = 0, table = null, kind = null, stood = 0;
   return () => {
-    stood = Math.abs(g.b.u) < 0.4 ? stood + DT : Math.max(0, stood - DT * 3);
+    stood = Math.abs(g.b.u) < 0.4 ? stood + DT : Math.max(0, stood - DT * 3); if (stood > 25) { stood = 0; g.bus.emit('cmd:respawn'); } // nose to nose with a lorry: anyone would press T
     t += DT; const b = g.b, I = g.input, S = b.spec; if (kind !== S.kind) { kind = S.kind; table = g.core.road.speedTable(S.aSteer * 0.42 * pace, S.brake * 0.3, S.vmax); }
     if (t >= next) {
       next = t + tap; const u = Math.abs(b.u), look = Math.max(S.len > 6 ? 7 : 4.5, u * 0.55), px = b.x + b.vx * delay, pz = b.z + b.vz * delay, ph = b.h + b.r * delay, s = b.s + b.u * delay + look; route.pointAt( // people steer for where they will be

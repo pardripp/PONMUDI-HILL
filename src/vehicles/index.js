@@ -8,6 +8,8 @@ import { createCar, createAuto } from './cars.js';
 import { createLorry, createTanker } from './lorry.js';
 import { createKaadan } from './kaadan.js';
 import { createMore } from './more.js';
+import { createOwned, OWNED } from './owned.js';
+import { dress } from './style.js';
 import { loadAnimals, animalsReady } from './animals.js';
 import { PHONE } from '../core/device.js';
 import { loadPeople } from './people.js';
@@ -32,7 +34,7 @@ function warmUp({ mode }) {
   const next = () => { const k = todo.shift(); if (!k) return; try { BUILD[k](k, { player: true, seed: 1, ctx }).dispose(); } catch { /* reported when it is really needed */ } setTimeout(() => idle(next, { timeout: 1500 }), 500); }; setTimeout(() => idle(next, { timeout: 1500 }), 1500);
 }
 export function createVehicle(kind, { player = false, seed = 1 } = {}) {
-  const make = BUILD[kind]; if (!make) return standIn(kind);
-  try { const v = make(kind, { player, seed: Math.abs(seed | 0), ctx }); if (player && ctx?.state?.env) { const move = v.update; v.update = (dt, vs) => { setWetness(ctx.state.env.wet || 0); move(dt, vs); }; } return v; } catch (e) { console.error(`[vehicles] ${kind} failed, using stand-in`, e); return standIn(kind); }
+  const make = player && OWNED.has(kind) ? createOwned : BUILD[kind]; if (!make) return standIn(kind);
+  try { const v = make(kind, { player, seed: Math.abs(seed | 0), ctx }); if (player) dress(kind, v, ctx?.progress); if (player && ctx?.state?.env) { const move = v.update; v.update = (dt, vs) => { setWetness(ctx.state.env.wet || 0); move(dt, vs); }; } return v; } catch (e) { console.error(`[vehicles] ${kind} failed, using stand-in`, e); return standIn(kind); }
 }
 export { setWetness };

@@ -92,5 +92,5 @@ export function createKaadan(kind, { player = false, seed = 1, ctx = null } = {}
     const ao = clamp(-(vs.accLon || 0) * 0.008, -0.08, 0.1), al = clamp((vs.accLat || 0) * 0.012, -0.12, 0.12); look = follow(look, steer * 0.5, 5, dt); t.roll = al; t.pitch = 0.05 + ao + 0.04 * Math.abs(grab); t.yaw = -steer * 0.08; t.headYaw = look; t.headRoll = -al * 0.5; t.headPitch = 0.02 + 0.01 * wobble(time); driver.solve(); driver.firstPerson(inHead(ctx, v.object, driver, vs));
     spd = follow(spd, Math.abs(vs.speed || 0) * 3.6, 7, dt); rev = follow(rev, vs.rpm || 0.15, 10, dt); const A = (x) => -(SWEEP.from + (SWEEP.to - SWEEP.from) * clamp(x)) * Math.PI / 180; needles[0].rotation.z = A(spd / 180); needles[1].rotation.z = A(rev * 0.9); bell.rotation.set(clamp(sf.step(-ao * 3, dt, (vs.bump || 0) * 0.3), -0.6, 0.6), 0, clamp(-sw.step(al * 3, dt), -0.7, 0.7));
   };
-  v.update(1 / 60, { speed: 0 }); const off = v.dispose; v.dispose = () => { driver.dispose(); off(); }; return v;
+  v.update(1 / 60, { speed: 0 }); const off = v.dispose; v.dispose = () => { driver.dispose(); off(); }; v.rider = driver; return v;
 }

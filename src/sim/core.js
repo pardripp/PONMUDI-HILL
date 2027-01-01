@@ -16,7 +16,7 @@ export function createCore({ route, terrain, state: st, bus, settings, input, sa
   const prev = { x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, lean: 0, wheelAngle: 0 }, ctl = { steer: 0, throttle: 0, brake: 0, handbrake: 0, boost: false, reverse: false, analog: false, sens: 1, locked: false, auto: null };
   const p = st.player = { kind: '', s: 0, off: 0, x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, lean: 0, speed: 0, accLon: 0, accLat: 0, steer: 0, throttle: 0, brake: 0, reverse: false, rpm: 0.13, gear: 1, wheelAngle: 0, slip: 0, bump: 0, airborne: false, crashed: false, surface: 'road', headlights: false, horn: false, boost: 0, boosting: false, fuel: 1, streak: 0, model: null, len: 0, wid: 0 };
   let streakT = 0, overtakes = 0;
-  let auto = false, time = 0, lastPin = 0, finished = false, stuckT = 0, farT = 0, stuckS = 0, stuckOff = 0, pushT = -9, stopAt = 0, kindNow = null, jump = 0; const touch = new Map(); // contact id -> time last touched
+  let auto = false, time = 0, lastPin = 0, finished = false, stuckT = 0, farT = 0, stuckS = 0, stuckOff = 0, pushT = -9, stopAt = 0, kindNow = null, tuneNow = '', jump = 0; const touch = new Map(); // contact id -> time last touched
   const riding = () => st.mode === 'ride';
 
   const copyPrev = () => { prev.x = b.x; prev.y = b.y; prev.z = b.z; prev.h = b.h; prev.pitch = b.pitch; prev.roll = b.roll; prev.lean = b.lean; prev.wheelAngle = b.wheelAngle; };
@@ -24,7 +24,7 @@ export function createCore({ route, terrain, state: st, bus, settings, input, sa
   function teleported() { copyPrev(); tellTraffic(0); stuckT = farT = 0; stuckS = b.s; stuckOff = b.off; touch.clear(); pilot.reset(b); jump++; }
 
   function setKind(kind) {
-    if (kind === kindNow) return; kindNow = kind; player.setKind(kind); b.hl = b.spec.hl; b.hw = b.spec.hw; p.kind = kind; p.len = b.spec.len; p.wid = b.spec.wid;
+    const up = st.upgrades?.(kind) || null, key = kind + JSON.stringify(up); if (key === tuneNow) return; tuneNow = key; kindNow = kind; player.setKind(kind, up); b.hl = b.spec.hl; b.hw = b.spec.hw; p.kind = kind; p.len = b.spec.len; p.wid = b.spec.wid;
   }
   function setVehicle(kind) { if (kind === kindNow) return; setKind(kind); traffic.makeRoom(b.s, b.off, b.hl, b.hw); player.place(b.s, -route.laneOff, Math.min(b.u, b.spec.vmax * 0.4)); teleported(); publish(1); }
 

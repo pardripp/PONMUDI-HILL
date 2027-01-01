@@ -13,6 +13,14 @@ const TUNE = {
   bullet:   { lo: 7.6, hi: 36, gain: 0.78, dull: 700, open: 3600, rec: [], synth: 1, shift: 0.14, hornRate: 0.86 },
   splendor: { lo: 12.5, hi: 62, gain: 0.5, dull: 1100, open: 6200, rec: [['bike_run', 0.6, 30, 90]], synth: 0.7, shift: 0.11, hornRate: 1 },
   kaadan:   { lo: 25, hi: 122, gain: 0.62, dull: 640, open: 4000, rec: [], synth: 1, shift: 0.17, hornRate: 0.92 },
+  // `like` borrows the engine of another vehicle
+  scooty:   { lo: 14, hi: 58, gain: 0.48, dull: 1000, open: 5600, rec: [['bike_run', 0.6, 30, 90]], synth: 0.7, shift: 0, hornRate: 1.08, like: 'splendor' },
+  auto:     { lo: 34, hi: 74, gain: 0.5, dull: 1200, open: 5200, rec: [], synth: 1, shift: 0.12, hornRate: 1.12 },
+  jeep:     { lo: 26, hi: 104, gain: 0.6, dull: 620, open: 3800, rec: [], synth: 1, shift: 0.18, hornRate: 0.95, like: 'kaadan' },
+  pickup:   { lo: 27, hi: 108, gain: 0.56, dull: 660, open: 3800, rec: [], synth: 1, shift: 0.16, hornRate: 1, like: 'kaadan' },
+  tractor:  { lo: 9, hi: 32, gain: 0.74, dull: 620, open: 3000, rec: [], synth: 1, shift: 0.16, hornRate: 0.8, like: 'bullet' },
+  van:      { lo: 27, hi: 104, gain: 0.56, dull: 640, open: 3600, rec: [], synth: 1, shift: 0.17, hornRate: 0.96, like: 'ksrtc' },
+  lorry:    { lo: 29, hi: 104, gain: 0.64, dull: 580, open: 3800, rec: [['bus_idle', 0.75, 20, 62], ['bus_pull', 0.8, 50, 170]], synth: 0.6, shift: 0.26, hornRate: 0.9, like: 'ksrtc' },
 };
 /** Traffic: which loop, its normal rate at rest and flat out, loudness */
 const PASSING = { car: ['car', 0, 0.55, 1.5, 0.8], jeep: ['ksrtc', 1, 0.7, 1.35, 0.8], auto: ['auto', 0, 0.7, 1.6, 0.85], lorry: ['ksrtc', 1, 0.5, 1.05, 1.25], bus: ['ksrtc', 1, 0.52, 1.15, 1.25], bike: ['splendor', 1, 0.7, 1.7, 0.7],
@@ -52,7 +60,7 @@ export function createMixer(ac, bank) {
     // Under load the exhaust note hardens: a gently driven copy, mid band only
     const bite = gain(0, tone), shaper = ac.createWaveShaper(); shaper.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 3.2) * 0.5); shaper.connect(bite); const mid = biquad('bandpass', 620, 0.5, shaper);
     const layers = [], srcs = [], put = (l, vol, lo, hi) => { const g = gain(0); g.connect(body); g.connect(mid); const s = loopNode(l, g); srcs.push(s); layers.push({ g: g.gain, r: s.playbackRate, hz: l.hz, vol, lo, hi }); };
-    const S = bank.engines[kind]; S.forEach((l, i) => put(l, t.synth, i ? S[i - 1].hz : 0, i < S.length - 1 ? S[i + 1].hz : 1e9));
+    const S = bank.engines[t.like || kind]; S.forEach((l, i) => put(l, t.synth, i ? S[i - 1].hz : 0, i < S.length - 1 ? S[i + 1].hz : 1e9));
     for (const [n, v, lo, hi] of t.rec) if (bank.rec[n]) put(bank.rec[n], v, lo, hi);
     const belt = t.belt ? gain(0, clutch) : null, beltSrc = belt && loopNode(bank.loops.belt, belt); if (beltSrc) srcs.push(beltSrc);
     let load = 0;

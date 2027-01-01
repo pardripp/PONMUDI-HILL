@@ -5,6 +5,8 @@ import { loadTerrain } from './core/terrain.js';
 import { createBus } from './core/bus.js';
 import { createSettings } from './core/settings.js';
 import { createProgress } from './core/progress.js';
+import { createRewards } from './rewards/index.js';
+import { createDecor } from './rewards/decor.js';
 import { QUALITY, PHONE_QUALITY, FIXED_DT, VEHICLES } from './core/config.js';
 import { PHONE, APP, RICH, strongPhone, flagshipPhone } from './core/device.js';
 
@@ -44,7 +46,8 @@ async function boot() {
       env: { mist: 0, rain: 0, wet: 0, sunDir: new THREE.Vector3(0.45, 0.55, 0.35).normalize() },
     },
   };
-  const st = ctx.state;
+  const st = ctx.state, when = /^(localhost|127\.)/.test(location.hostname) && Date.parse(qs.get('date')); // dev: ?date=2027-07-10 shows another day
+  ctx.rewards = createRewards(ctx, when ? { now: () => when } : {});
   loading(0.08, 'Reading the mountain'); ctx.terrain = await loadTerrain(); await nextFrame();
   const sys = {};
   const mods = [['vehicles', 0.2, 'Starting engines'], ['world', 0.45, 'Laying the road'], ['nature', 0.7, 'Planting the forest'], ['fx', 0.76, 'Gathering mist'], ['sim', 0.84, 'Waking up traffic'], ['audio', 0.9, 'Tuning the horn'], ['ui', 0.96, 'Almost there']];
@@ -57,9 +60,11 @@ async function boot() {
     if (TEST) console.log(`[boot] ${name} ${(performance.now() - t0).toFixed(0)}ms`);
   }
 
+  createDecor(ctx);
+
   const setMode = (m) => { if (st.mode === m) return; st.prevMode = st.mode; st.mode = m; bus.emit('mode', { mode: m, prev: st.prevMode }); };
   const reset = (o) => { st.rideTime = 0; st.hits = 0; st.topSpeed = 0; st.pinsDone = 0; st.result = null; sys.sim.reset(o); };
-  bus.on('cmd:start', () => { reset({ s: route.startS, vehicle: st.vehicle }); st.countdown = 3; setMode('countdown'); });
+  bus.on('cmd:start', () => { if (!TEST && !ctx.rewards.canDrive(st.vehicle)) return bus.emit('locked', st.vehicle); reset({ s: route.startS, vehicle: st.vehicle }); st.countdown = 3; setMode('countdown'); });
   bus.on('cmd:restart', () => bus.emit('cmd:start'));
   bus.on('cmd:demo', () => { reset({ s: route.startS, vehicle: st.vehicle, auto: true }); setMode('demo'); });
   bus.on('cmd:pause', () => { if (['ride', 'demo', 'countdown'].includes(st.mode)) { st.resumeTo = st.mode; setMode('paused'); } });

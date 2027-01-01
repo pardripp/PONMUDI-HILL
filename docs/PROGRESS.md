@@ -40,3 +40,11 @@ mine.data.seen.tiger = 3; mine.save();
 
 ## Sync
 `progress.export()` gives plain JSON and `progress.import(other)` joins another copy into this one. Importing the same copy twice changes nothing. Each device counts its own coins, so coins earned on two offline devices add up and nothing is paid twice. Boxes and fitted items take the newer copy.
+
+## Rewards
+`src/rewards/` turns driving into coins and is reached as `ctx.rewards`. `catalog.js` holds what the garage sells, `achievements.js` the achievements, `calendar.js` the daily challenge, weekly missions, festivals, monsoon and weekend vehicle (all worked out from the date, in Kerala time), and `decor.js` the festival garlands.
+- `rewards.canDrive(id)` is true for free, bought and weekend vehicles. `cmd:start` refuses any other and emits `locked`.
+- `state.upgrades(kind)` gives the upgrade levels the physics uses. `result.upgraded` is their sum, so a leaderboard can tell a tuned vehicle from a standard one.
+- After the rewards have run, `result.coins` and `result.earned` (`[name, coins]` lines) say what the ride paid.
+- It also pays for `collect`, `viewpoint`, `rare` and `photo:taken`. Do not pay for those again.
+- On localhost, `?date=2027-07-10` shows the game on another day.

@@ -12,7 +12,7 @@ const qs = new URLSearchParams(location.search);
 const TEST = qs.has('test');
 const USE = qs.get('use') ? new Set(qs.get('use').split(',')) : null; // dev: load only these real modules, stubs for the rest
 
-const progress = (p, text) => { const b = document.getElementById('bootBar'), t = document.getElementById('bootText'); if (b) b.style.transform = `scaleX(${p})`; if (t && text) t.textContent = text; };
+const loading = (p, text) => { const b = document.getElementById('bootBar'), t = document.getElementById('bootText'); if (b) b.style.transform = `scaleX(${p})`; if (t && text) t.textContent = text; };
 const nextFrame = () => new Promise((r) => (TEST ? setTimeout(r, 0) : requestAnimationFrame(() => setTimeout(r, 0))));
 
 async function load(name) {
@@ -45,11 +45,11 @@ async function boot() {
     },
   };
   const st = ctx.state;
-  progress(0.08, 'Reading the mountain'); ctx.terrain = await loadTerrain(); await nextFrame();
+  loading(0.08, 'Reading the mountain'); ctx.terrain = await loadTerrain(); await nextFrame();
   const sys = {};
-  const mods = [['vehicles', 0.2, 'Starting engines'], ['world', 0.45, 'Laying the road'], ['nature', 0.7, 'Planting the forest'], ['fx', 0.76, 'Gathering mist'], ['sim', 0.84, 'Waking up traffic'], ['audio', 0.9, 'Tuning the horn'], ['ui', 0.96, 'Almost there']];
+  const mods = [['vehicles', 0.2, 'Starting engines'], ['world', 0.45, 'Laying the road'], ['nature', 0.7, 'Planting the forest'], ['fx', 0.76, 'Gathering mist'], ['sim', 0.84, 'Waking up traffic'], ['audio', 0.9, 'Tuning the horn'], ['explore', 0.93, 'Loading the camera'], ['ui', 0.96, 'Almost there']];
   for (const [name, p, text] of mods) {
-    progress(p, text); await nextFrame(); const t0 = performance.now(); let m = await load(name);
+    loading(p, text); await nextFrame(); const t0 = performance.now(); let m = await load(name);
     if (name === 'vehicles') { ctx.vehicles = m; if (m.preload) await m.preload(ctx); } else {
       try { sys[name] = await m.create(ctx); } catch (e) { console.error(`[boot] ${name}.create failed, using stand-in`, e); m = await import(`./stubs/${name}.js`); sys[name] = await m.create(ctx); }
       ctx[name] = sys[name];
@@ -82,7 +82,7 @@ async function boot() {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); bus.emit('cmd:pause'); bus.emit('gpu:lost'); });
   bus.on('settings', (e) => { if (e.key === 'graphics' || e.key === 'traffic') applyQuality(); }); resize();
 
-  const running = () => ['ride', 'demo', 'menu', 'finished', 'countdown'].includes(st.mode);
+  const running = () => ['ride', 'demo', 'menu', 'finished', 'countdown'].includes(st.mode) && !st.photo; // photo mode holds the moment still
   let acc = 0;
   function tick(dt) { // advance the game by dt seconds
     st.time += dt;
@@ -91,7 +91,7 @@ async function boot() {
     if (running()) { acc = Math.min(acc + dt, 0.1); while (acc >= FIXED_DT) { sys.sim.step(FIXED_DT); acc -= FIXED_DT; } }
     sys.sim.update(running() ? dt : 0, acc / FIXED_DT);
   }
-  function draw(dt) { const d = st.mode === 'paused' ? 0 : dt; sys.world.update(d); sys.nature.update(d); sys.fx.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); }
+  function draw(dt) { const d = st.mode === 'paused' || st.photo ? 0 : dt; sys.explore.update(dt); sys.world.update(d); sys.nature.update(d); sys.fx.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); }
 
   bus.emit('cmd:home');
   const api = window.__game = { ctx, sys, ready: false,
@@ -104,7 +104,7 @@ async function boot() {
   };
   // Warm up shaders so the first ride doesn't stutter
   draw(0); try { await renderer.compileAsync?.(scene, camera); } catch { /* optional */ }
-  progress(1, 'Ready'); api.ready = true; bus.emit('ready'); document.getElementById('boot')?.classList.add('done');
+  loading(1, 'Ready'); api.ready = true; bus.emit('ready'); document.getElementById('boot')?.classList.add('done');
   if (TEST) return;
   if (!window.desktop && !APP && window.isSecureContext && location.hostname !== 'localhost') navigator.serviceWorker?.register(new URL('../sw.js', import.meta.url)).catch(() => {});
 

@@ -20,7 +20,7 @@ export function createPhone({ bus, state, test }) {
 
   // ---- back button: pause first, then the menu, then leave
   let depth = 0, own = false; const push = () => { if (!depth) { depth = 1; history.pushState({ ponmudi: 1 }, ''); } };
-  addEventListener('popstate', () => { if (own) { own = false; return; } depth = 0; if (moving(state.mode)) { bus.emit('cmd:pause'); push(); } else if (state.mode === 'paused' || state.mode === 'finished') bus.emit('cmd:home'); });
+  addEventListener('popstate', () => { if (own) { own = false; return; } depth = 0; if (state.photo) { bus.emit('cmd:photo:back'); push(); } else if (moving(state.mode)) { bus.emit('cmd:pause'); push(); } else if (state.mode === 'paused' || state.mode === 'finished') bus.emit('cmd:home'); });
   bus.on('mode', ({ mode }) => { awake(moving(mode)); if (mode !== 'menu') push(); else if (depth) { depth = 0; own = true; history.back(); } });
   document.addEventListener('visibilitychange', () => awake(!document.hidden && moving(state.mode)));
 

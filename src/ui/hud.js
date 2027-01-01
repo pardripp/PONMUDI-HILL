@@ -22,8 +22,8 @@ export function createHud(ctx) {
 
   // --- Clock and buttons
   const time = h('span.time', { role: 'timer', 'aria-label': 'Ride time' });
-  const mute = btn(ICONS.sound, 'Mute', () => bus.emit('cmd:mute')); mute.classList.add('mute'); mute.insertAdjacentHTML('beforeend', ICONS.muted);
-  const top = h('div.topright', null, h('div.tray', null, btn(ICONS.camera, 'Change camera', () => bus.emit('cmd:camera')), mute), time, btn(ICONS.pause, 'Pause', () => bus.emit('cmd:pause')));
+  const mute = btn(ICONS.sound, 'Mute', () => bus.emit('cmd:mute')); mute.classList.add('mute'); mute.insertAdjacentHTML('beforeend', ICONS.muted); const snap = btn(ICONS.picture, 'Photo mode', () => bus.emit('cmd:photo')); snap.classList.add('snap');
+  const top = h('div.topright', null, h('div.tray', null, btn(ICONS.camera, 'Change camera', () => bus.emit('cmd:camera')), snap, mute), time, btn(ICONS.pause, 'Pause', () => bus.emit('cmd:pause')));
 
   // --- Speed: a plate with the round head of a milestone; the revs run around it
   const speed = h('b.num'), gear = h('span.gear', { 'aria-hidden': 'true' });
@@ -42,8 +42,10 @@ export function createHud(ctx) {
   const mine = () => state.mode === 'ride';
   bus.on('overtake', (e) => { if (!mine()) return; const n = Math.max(1, e.streak || 1), c = CHEERS[Math.min(n, CHEERS.length) - 1]; say(c[0], n > 5 ? `${n} in a row` : c[1], 'good'); });
   bus.on('close', () => { if (mine()) say('അയ്യോ!', 'That was close', 'near', 1.2); });
-  bus.on('wild', (e) => { if (state.mode === 'menu') return; const first = mine() && remember(e.kind); wPic.src = pic(e.kind); wName.textContent = e.name; wMal.textContent = e.mal; wLine.textContent = e.line; wNew.hidden = !first; wild.classList.add('on'); wildLeft = 5.5; });
+  bus.on('wild', (e) => { if (state.mode === 'menu') return; const first = mine() && remember(e.kind); wPic.src = pic(e.kind); wName.textContent = e.name; wMal.textContent = e.mal; wLine.textContent = e.line; wNew.textContent = e.rare ? 'Rare' : 'New'; wNew.hidden = !first && !e.rare; wild.classList.add('on'); wildLeft = 5.5; });
   bus.on('wild:horn', () => { if (mine()) say('മിണ്ടാതിരി!', 'Quiet, you upset them', 'near', 2); });
+
+  bus.on('collect', (e) => say('മഞ്ചാടി!', `${e.count} of ${e.total} bowls found`, 'good', 2.4)); bus.on('viewpoint:near', () => say('കാഴ്ച!', 'Viewpoint ahead. Stop for a moment', 'good', 3.2)); bus.on('viewpoint', (e) => say('കിടിലൻ!', `${e.name} found`, 'good', 3));
 
   // --- Hairpin board and the one message slot at the bottom
   const pinNo = h('b'), pinName = h('strong'), pinMal = h('span.ml', { lang: 'ml' }), pinArrow = h('span.turn', null, ICONS.hairpin);

@@ -48,7 +48,7 @@ export async function create(ctx) {
   const herds = {};
   function drawAnimals(a) {
     for (const k in herds) for (const m of herds[k]) m.object.visible = false; const ev = core.wild.event; if (!ev) return;
-    const herd = herds[ev.kind] ||= Array.from({ length: 4 }, (_, i) => { const m = ctx.vehicles.createAnimal(ev.kind, i); scene.add(m.object); return m; });
+    const look = ev.rare?.look, herd = herds[look ? ev.rare.id : ev.kind] ||= Array.from({ length: look ? ev.rare.n : 4 }, (_, i) => { const m = ctx.vehicles.createAnimal(ev.kind, i, look?.(i)); scene.add(m.object); return m; });
     for (const v of core.wild.list) if (v.active) { const m = herd[v.id]; m.object.visible = true; v.model = m; let dh = v.h - v.ph; if (dh > Math.PI) dh -= 2 * Math.PI; else if (dh < -Math.PI) dh += 2 * Math.PI; m.object.position.set(v.px + (v.x - v.px) * a, v.y, v.pz + (v.z - v.pz) * a); m.object.rotation.y = v.ph + dh * a; m.object.scale.setScalar(v.scale); }
   }
 

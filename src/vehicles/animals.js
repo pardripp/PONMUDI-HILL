@@ -42,21 +42,23 @@ export const animalsReady = () => !!LIB.ready;
 
 // ------------------------------------------------------------------ materials
 const mats = new Map();
-function coat(file, K, tint) {
-  const key = file + tint; let m = mats.get(key); if (m) return m; const L = LIB[file];
-  m = new THREE.MeshStandardMaterial({ name: 'coat-' + file, map: L.map, normalMap: L.normal, normalScale: new THREE.Vector2(K.bump, K.bump), roughness: K.rough, metalness: K.metal || 0, color: tint }); mats.set(key, m); return m;
+/** Nearly white animals: the same coat with its colour taken out and lifted */
+const fade = (s, pale) => { if (pale) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n{ float lum = dot(diffuseColor.rgb, vec3(.3, .6, .1)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.97, .95, .91) * (.34 + .6 * pow(lum, .36)), ${pale.toFixed(2)}); }`); };
+function coat(file, K, tint, pale = 0) {
+  const key = file + tint + (pale || ''); let m = mats.get(key); if (m) return m; const L = LIB[file];
+  m = new THREE.MeshStandardMaterial({ name: 'coat-' + file, map: L.map, normalMap: L.normal, normalScale: new THREE.Vector2(K.bump, K.bump), roughness: K.rough, metalness: pale ? 0 : K.metal || 0, color: tint }); if (pale) { m.onBeforeCompile = (s) => fade(s, pale); m.customProgramCacheKey = () => `pale${pale}`; } mats.set(key, m); return m;
 }
 /** One layer of fur, h = 0..1 from skin to tip. Strands lie back along the body and thin out towards the tip. */
-function shell(file, K, tint, h) {
-  const key = file + tint + h; let m = mats.get(key); if (m) return m; const L = LIB[file];
+function shell(file, K, tint, h, pale = 0) {
+  const key = file + tint + h + (pale ? 'p' + pale : ''); let m = mats.get(key); if (m) return m; const L = LIB[file];
   m = new THREE.MeshStandardMaterial({ name: 'fur-' + file, map: L.map, roughness: 0.92, color: tint, alphaTest: 0.5 }); const U = { uH: { value: h }, uLen: { value: K.fur } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float fur; uniform float uH, uLen; varying float vFur;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 lie = vec3(0., -.5, -.86); lie = normalize(lie - normal * dot(lie, normal) + 1e-4); float fl = uLen * fur; vFur = fur; transformed += normal * fl * uH * (1. - .35 * uH) + lie * fl * uH * uH * 1.5;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uH; varying float vFur; float hs(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }')
-      .replace('#include <alphatest_fragment>', 'vec2 fq = vMapUv * 900.; vec2 fc = floor(fq); float fr = hs(fc), fe = length(fract(fq) - .5 - (vec2(hs(fc + 7.), hs(fc + 19.)) - .5) * .5); if (vFur < .05 || fr < uH * .92 || fe > .62 * (1. - uH * .75)) discard;\ndiffuseColor.rgb *= .62 + .56 * uH;');
+      .replace('#include <alphatest_fragment>', 'vec2 fq = vMapUv * 900.; vec2 fc = floor(fq); float fr = hs(fc), fe = length(fract(fq) - .5 - (vec2(hs(fc + 7.), hs(fc + 19.)) - .5) * .5); if (vFur < .05 || fr < uH * .92 || fe > .62 * (1. - uH * .75)) discard;\ndiffuseColor.rgb *= .62 + .56 * uH;'); fade(s, pale);
   };
-  m.customProgramCacheKey = () => 'fur'; mats.set(key, m); return m;
+  m.customProgramCacheKey = () => 'fur' + (pale || ''); mats.set(key, m); return m;
 }
 const eyeGeo = new Map();
 function eyeball(K) { // dark rim, iris and pupil painted on the ball
@@ -97,14 +99,15 @@ function pick(species, i) {
   if (species === 'peacock') return ['peacock', i ? 0.86 : 1, i ? '#c9a27c' : '#ffffff']; if (species === 'gaur') return ['gaur', i ? 0.88 : 1.04, i ? '#ffe2c4' : '#ffffff']; if (species === 'goat') return ['goat', 0.64 + 0.05 * (i % 3), ['#ffffff', '#a08068', '#5a5250', '#f0d8b8'][i % 4]]; if (species === 'dog') return ['dog', 1, i % 2 ? '#8a7a70' : '#ffffff']; return [species, 1 - 0.07 * (i % 3), i % 2 ? '#fff0dc' : '#ffffff'];
 }
 
-export function createAnimal(species, i = 0) {
+/** special = { tint, pale }: a rare one (explore/rare.js) */
+export function createAnimal(species, i = 0, special = null) {
   const object = new THREE.Group(); if (!LIB.ready) return { object, update() {} };
-  const [file, size, tint] = pick(species, i), K = KIND[species], L = LIB[file], rig = new Rig(L), B = rig.b, inner = new THREE.Group(); object.add(inner); inner.scale.setScalar(size); inner.add(rig.root); const sphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3.4);
-  const layers = [], put = (g, mat, cast) => { const m = new THREE.SkinnedMesh(g, mat); m.bind(rig.skeleton, new THREE.Matrix4()); m.boundingSphere = sphere; m.castShadow = cast; m.receiveShadow = true; inner.add(m); return m; }, base = L.geo.map((g) => put(g, coat(file, K, tint), true));
-  const hi = LIB.quality === 'high' ? (PHONE && !RICH.ultra ? 4 : 9) : LIB.quality === 'medium' ? (PHONE ? 0 : 5) : 0; if (K.fur) for (const [lod, n] of [[0, hi], [1, Math.min(4, hi)]]) for (let k = 1; k <= n; k++) { const m = put(L.geo[lod], shell(file, K, tint, +(k / n).toFixed(3)), false); m.userData.lod = lod; layers.push(m); }
+  const [file, size, usual] = pick(species, i), tint = special?.tint || usual, pale = special?.pale || 0, K = KIND[species], L = LIB[file], rig = new Rig(L), B = rig.b, inner = new THREE.Group(); object.add(inner); inner.scale.setScalar(size); inner.add(rig.root); const sphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3.4);
+  const layers = [], put = (g, mat, cast) => { const m = new THREE.SkinnedMesh(g, mat); m.bind(rig.skeleton, new THREE.Matrix4()); m.boundingSphere = sphere; m.castShadow = cast; m.receiveShadow = true; inner.add(m); return m; }, base = L.geo.map((g) => put(g, coat(file, K, tint, pale), true));
+  const hi = LIB.quality === 'high' ? (PHONE && !RICH.ultra ? 4 : 9) : LIB.quality === 'medium' ? (PHONE ? 0 : 5) : 0; if (K.fur) for (const [lod, n] of [[0, hi], [1, Math.min(4, hi)]]) for (let k = 1; k <= n; k++) { const m = put(L.geo[lod], shell(file, K, tint, +(k / n).toFixed(3), pale), false); m.userData.lod = lod; layers.push(m); }
   for (const [e, r] of L.eyes) for (const s of [1, -1]) { const m = new THREE.Mesh(eyeball(K), eyeMat); m.scale.setScalar(r); m.position.set(e[0] * s, e[1], e[2]).sub(rig.a.head); m.rotation.set(0, s > 0 ? -0.75 : Math.PI + 0.75, 0); if (species === 'tiger') m.rotation.y = s > 0 ? -1.15 : Math.PI + 1.15; B.head.add(m); }
   // the peacock's train: folded behind it, opened as a fan
-  let fan = null; if (species === 'peacock') { const g = new THREE.PlaneGeometry(1, 1, 24, 12), P = g.attributes.position; for (let k = 0; k < P.count; k++) { const x = P.getX(k) * 2, y = P.getY(k) + 0.5; g.attributes.uv.setY(k, 1 - g.attributes.uv.getY(k)); P.setXYZ(k, x * 1.12, y * 1.22 - 0.055, 0.26 * (x * x * 0.6 + y * y * 0.5)); } g.computeVertexNormals(); fan = new THREE.Group(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: LIB.fan, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.15 })); m.castShadow = m.receiveShadow = true; fan.add(m); fan.position.set(0, 0.03, -0.13); B.spine.add(fan); if (i) fan.visible = false; }
+  let fan = null; if (species === 'peacock') { const g = new THREE.PlaneGeometry(1, 1, 24, 12), P = g.attributes.position; for (let k = 0; k < P.count; k++) { const x = P.getX(k) * 2, y = P.getY(k) + 0.5; g.attributes.uv.setY(k, 1 - g.attributes.uv.getY(k)); P.setXYZ(k, x * 1.12, y * 1.22 - 0.055, 0.26 * (x * x * 0.6 + y * y * 0.5)); } g.computeVertexNormals(); fan = new THREE.Group(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: LIB.fan, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.55, metalness: pale ? 0 : 0.15 })); if (pale) { m.material.onBeforeCompile = (s) => fade(s, pale); m.material.customProgramCacheKey = () => `pale${pale}`; } m.castShadow = m.receiveShadow = true; fan.add(m); fan.position.set(0, 0.03, -0.13); B.spine.add(fan); if (i) fan.visible = false; }
 
   let t = i * 1.9, amp = 0, run = 0, call = 0, look = 0, hold = 0, open = 0, blink = 0, lodNow = -1, px = 0; const st = [0, 0, 0, 0], legLen = rig.legs[0].reach + rig.legs[0].C, ele = species === 'elephant', tails = rig.list.filter((b) => b.name.startsWith('tail')), trunk = rig.list.filter((b) => b.name.startsWith('trunk')), wp = new THREE.Vector3();
   function lod(d) { const lite = PHONE && !RICH.ultra, k = d < (lite ? 9 : 17) ? 0 : d < (lite ? 30 : 48) ? 1 : 2; if (k === lodNow) return; lodNow = k; base.forEach((m, j) => { m.visible = j === k; }); for (const m of layers) m.visible = m.userData.lod === k; }

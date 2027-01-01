@@ -5,7 +5,7 @@ import { createHud } from './hud.js';
 import { createTouch } from './touch.js';
 import { createPhone } from './phone.js';
 import { PHONE } from '../core/device.js';
-import { createPause, createSettingsPanel, createHelp, createWild, createFinish } from './panels.js';
+import { createPause, createSettingsPanel, createHelp, createFinish } from './panels.js';
 
 const DRIVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
@@ -19,8 +19,8 @@ export async function create(ctx) {
   const stack = []; // open dialogs, last one is on top
   const veil = h('div.veil');
   const phone = createPhone(ctx), menu = createMenu(ctx, open, phone), hud = createHud(ctx), touch = createTouch(ctx, phone);
-  const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close, phone), help: createHelp(ctx, open, close), wild: createWild(ctx, open, close), finish: createFinish(ctx) };
-  root.append(menu.el, hud.el, touch.el, hud.count, veil);
+  const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close, phone), help: createHelp(ctx, open, close), ...(ctx.explore.album && { wild: ctx.explore.album(close) }), finish: createFinish(ctx) };
+  root.append(menu.el, hud.el, touch.el, hud.count, veil); ctx.explore.mount?.();
 
   // ------------------------------------------------------------ dialogs
   function show() {

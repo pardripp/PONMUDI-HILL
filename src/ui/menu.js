@@ -2,7 +2,6 @@
 import { VEHICLES } from '../core/config.js';
 import { ICONS } from './icons.js';
 import { h, clock } from './dom.js';
-import { WILD, seenKinds } from './wildlog.js';
 
 // Three honest comparisons, all worked out from the same numbers the physics uses.
 const STATS = {
@@ -13,7 +12,7 @@ const STATS = {
 const bestOf = (id) => { try { return +localStorage.getItem(`ponmudi_v2_best_${id}`) || 0; } catch { return 0; } };
 export const pic = (id) => new URL(`../../assets/ui/pics/${id}.webp`, import.meta.url).href;
 
-export function createMenu({ bus, state }, open, phone) {
+export function createMenu({ bus, state, explore }, open, phone) {
   const click = () => bus.emit('ui:click');
   const ids = Object.keys(VEHICLES), cards = {};
   const choose = (id, focus) => { if (state.vehicle !== id) { bus.emit('cmd:vehicle', id); bus.emit('ui:move'); } sync(); if (focus) cards[id].focus(); };
@@ -40,7 +39,7 @@ export function createMenu({ bus, state }, open, phone) {
   const el = h('section.menu', { 'aria-label': 'Main menu' },
     h('header.title', null, h('p.ml', { lang: 'ml' }, 'പൊന്മുടി'), h('h1', null, 'Ponmudi'), h('i.kasavu'), h('p.sub', null, '22 hairpins, from the palm groves to the clouds')),
     h('nav.corner', { 'aria-label': 'Options' },
-      h('button.btn.small', { type: 'button', onclick: () => open('wild') }, ICONS.paw, 'Wildlife', seen),
+      h('button.btn.small', { type: 'button', onclick: () => open('wild') }, ICONS.paw, 'Album', seen),
       h('button.btn.small', { type: 'button', onclick: () => open('help') }, ICONS.help, 'How to drive'),
       h('button.btn.small', { type: 'button', onclick: () => open('settings') }, ICONS.settings, 'Settings'),
       phone?.canInstall && installBtn,
@@ -56,7 +55,7 @@ export function createMenu({ bus, state }, open, phone) {
       c.best.textContent = b ? `Best ${clock(b)}` : '';
     }
     for (const b of bars) b.i.style.setProperty('--v', Math.min(1, STATS[b.k](VEHICLES[state.vehicle])).toFixed(3));
-    seen.textContent = `${seenKinds()}/${Object.keys(WILD).length}`;
+    seen.textContent = explore.tally?.().join('/') || '';
   }
   bus.on('vehicle', sync);
   return { el, sync, step, start };

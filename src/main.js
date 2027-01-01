@@ -50,7 +50,7 @@ async function boot() {
   ctx.rewards = createRewards(ctx, when ? { now: () => when } : {});
   loading(0.08, 'Reading the mountain'); ctx.terrain = await loadTerrain(); await nextFrame();
   const sys = {};
-  const mods = [['vehicles', 0.2, 'Starting engines'], ['world', 0.45, 'Laying the road'], ['nature', 0.7, 'Planting the forest'], ['fx', 0.76, 'Gathering mist'], ['sim', 0.84, 'Waking up traffic'], ['audio', 0.9, 'Tuning the horn'], ['modes', 0.94, 'Waking the village'], ['ui', 0.96, 'Almost there']];
+  const mods = [['vehicles', 0.2, 'Starting engines'], ['world', 0.45, 'Laying the road'], ['nature', 0.7, 'Planting the forest'], ['fx', 0.76, 'Gathering mist'], ['sim', 0.84, 'Waking up traffic'], ['audio', 0.88, 'Tuning the horn'], ['modes', 0.91, 'Waking the village'], ['explore', 0.94, 'Loading the camera'], ['ui', 0.96, 'Almost there']];
   for (const [name, p, text] of mods) {
     loading(p, text); await nextFrame(); const t0 = performance.now(); let m = await load(name);
     if (name === 'vehicles') { ctx.vehicles = m; if (m.preload) await m.preload(ctx); } else {
@@ -64,7 +64,8 @@ async function boot() {
 
   const setMode = (m) => { if (st.mode === m) return; st.prevMode = st.mode; st.mode = m; bus.emit('mode', { mode: m, prev: st.prevMode }); };
   const reset = (o) => { st.rideTime = 0; st.hits = 0; st.topSpeed = 0; st.pinsDone = 0; st.result = null; sys.sim.reset(o); };
-  bus.on('cmd:start', () => { if (!TEST && !sys.modes.ready()) return bus.emit('locked', st.vehicle); reset(sys.modes.plan() || { s: route.startS, vehicle: st.vehicle }); st.countdown = 3; setMode('countdown'); });
+  // a vehicle that is still locked can be looked at in the menu but not driven; rides that lend you one are always open
+  bus.on('cmd:start', () => { if (!TEST && !sys.modes.lends && !ctx.rewards.canDrive(st.vehicle)) return bus.emit('locked', st.vehicle); reset(sys.modes.plan() || { s: route.startS, vehicle: st.vehicle }); st.countdown = 3; setMode('countdown'); });
   bus.on('cmd:restart', () => bus.emit('cmd:start'));
   bus.on('cmd:demo', () => { reset({ s: route.startS, vehicle: st.vehicle, auto: true }); setMode('demo'); });
   bus.on('cmd:pause', () => { if (['ride', 'demo', 'countdown'].includes(st.mode)) { st.resumeTo = st.mode; setMode('paused'); } });
@@ -88,16 +89,16 @@ async function boot() {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); bus.emit('cmd:pause'); bus.emit('gpu:lost'); });
   bus.on('settings', (e) => { if (e.key === 'graphics' || e.key === 'traffic') applyQuality(); }); resize();
 
-  const running = () => ['ride', 'demo', 'menu', 'finished', 'countdown'].includes(st.mode);
+  const running = () => ['ride', 'demo', 'menu', 'finished', 'countdown'].includes(st.mode) && !st.photo && !st.replay; // photo mode holds the moment still, a replay brings its own
   let acc = 0;
   function tick(dt) { // advance the game by dt seconds
     st.time += dt;
     if (st.mode === 'countdown') { const a = Math.ceil(st.countdown); st.countdown -= dt; const b = Math.ceil(st.countdown); if (a !== b) bus.emit('countdown', b); if (st.countdown <= 0) setMode('ride'); }
     if (st.mode === 'ride') st.rideTime += dt;
     if (running()) { acc = Math.min(acc + dt, 0.1); while (acc >= FIXED_DT) { sys.sim.step(FIXED_DT); acc -= FIXED_DT; } }
-    sys.sim.update(running() ? dt : 0, acc / FIXED_DT); sys.modes.update(dt);
+    sys.sim.update(running() ? dt : 0, acc / FIXED_DT); sys.modes.update(st.photo ? 0 : dt);
   }
-  function draw(dt) { const d = st.mode === 'paused' ? 0 : dt; sys.world.update(d); sys.nature.update(d); sys.fx.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); }
+  function draw(dt) { const d = st.mode === 'paused' || st.photo ? 0 : dt; sys.explore.update(dt); sys.world.update(d); sys.nature.update(d); sys.fx.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); sys.explore.drawn?.(); }
 
   bus.emit('cmd:home');
   const api = window.__game = { ctx, sys, ready: false,

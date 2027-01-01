@@ -93,11 +93,9 @@ export async function create(ctx) {
   }
   night(configOf(sel, optionOf(sel)).night);
 
-  /** May this ride start? Rides that lend their own vehicle always may; otherwise the player needs the one that is chosen */
-  const lent = (id = sel) => (id === 'story' ? chapter(optionOf(id)).vehicle : MODES[id].vehicle) || null, ready = () => !!lent() || !ctx.rewards || ctx.rewards.canDrive(own || st.vehicle);
   return {
-    ready, lent,
     recorder, select, plan, result, update, setQuality() {}, scenery, optionOf, open,
+    /** true when the chosen ride brings its own vehicle */ get lends() { const o = optionOf(sel); return !!(configOf(sel, o).vehicle || MODES[sel].vehicle); },
     get selected() { return sel; }, get cfg() { return cfg; }, get rules() { return rules; },
     /** Seconds ahead (+) or behind (-) the ghost at this point of the road, or null */
     get lead() { return lead; }, get rival() { return rival; },

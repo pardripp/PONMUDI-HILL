@@ -9,7 +9,7 @@ export const terrain = await loadTerrain(); export { route };
 export const DT = 1 / 120;
 
 export function makeGame({ vehicle = 'ksrtc', traffic = 'high', s = route.startS, mode = 'ride', auto = false, steer = 1 } = {}) {
-  const bus = createBus(), state = { mode, vehicle, traffic: [], hits: 0, topSpeed: 0, pinsDone: 0, env: { mist: 0, rain: 0, wet: 0 }, rideTime: 0 }, log = [];
+  const bus = createBus(), state = { mode, vehicle, traffic: [], hits: 0, topSpeed: 0, pinsDone: 0, env: { mist: 0, rain: 0, wet: 0 }, rideTime: 0, luck: () => 1 }, log = [];
   const input = { steer: 0, throttle: 0, brake: 0, handbrake: 0, boost: false, horn: false, reverseGear: false };
   for (const e of ['pin', 'finish', 'hit', 'respawn', 'gear', 'horn', 'overtake', 'close', 'wild', 'animal']) bus.on(e, (d) => log.push([e, d, state.time]));
   const core = createCore({ route, terrain, state, bus, settings: { steer }, input });

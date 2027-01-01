@@ -30,7 +30,11 @@ const STATES = {
   swapstuck: `${ride} g.goto(4000); g.ctx.state.player.speed=0; g.ctx.state.player.surface="grass"; for(let i=0;i<60;i++) ui.update(.1)`,
   swaparrows: `g.ctx.settings.set('thumb','arrows'); ${ride} g.goto(3000); pose(64,.6)`,
   help: `g.ctx.settings.set('swap',false); g.ctx.settings.set('thumb','slide'); ${ride} b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent==="How to drive").click()`,
-  wild: `${ride} localStorage.setItem('ponmudi_v2_wild','{"elephant":3,"deer":5,"peacock":1,"cow":2}'); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Wildlife")).click()`,
+  wild: `${ride} localStorage.setItem('ponmudi_v2_wild','{"elephant":3,"deer":5,"peacock":1,"cow":2}'); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click()`,
+  photo: `${ride} g.goto(3192); g.advance(.1); b.emit('cmd:photo'); g.sys.explore.update(.1); g.sys.explore.update(.1)`,
+  album2: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click(); document.querySelector('.beast.met').click()`,
+  album3: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click(); document.getElementById('al-places').click()`,
+  album4: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click(); document.getElementById('al-photos').click()`,
   garage: `shut(); b.emit("cmd:home"); g.ctx.progress.earn({coins:5200}); b.emit('cmd:vehicle','lorry'); g.ctx.rewards.buyUpgrade('ksrtc','engine'); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Garage")).click()`,
   garagepaint: `shut(); b.emit("cmd:home"); b.emit('cmd:vehicle','ksrtc'); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Garage")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="Paint").click()`,
   goals: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="Today").click()`,
@@ -47,7 +51,7 @@ for (const touch of [0, 1]) {
   const list = SIZES.filter((s) => !!s[2] === !!touch); if (!list.length) continue;
   const p = await b.newPage({ viewport: { width: list[0][0], height: list[0][1] }, hasTouch: !!touch, isMobile: !!touch });
   p.on('pageerror', (e) => { bad++; console.log('PAGEERROR', e.message); }); p.on('console', (m) => { if (m.type() === 'error') { bad++; console.log('console:', m.text().slice(0, 300)); } });
-  await p.goto(`http://localhost:${port}/?test=1&q=${arg('q', 'low')}&use=${arg('use', 'ui')}`); await p.waitForFunction(() => window.__game?.ready, null, { timeout: 200000 });
+  await p.goto(`http://localhost:${port}/?test=1&q=${arg('q', 'low')}&use=${arg('use', 'ui,explore')}`); await p.waitForFunction(() => window.__game?.ready, null, { timeout: 200000 });
   await p.evaluate(() => { document.getElementById('boot').remove(); localStorage.setItem('ponmudi_v2_best_ksrtc', 498.1); });
   for (const [w, h] of list) {
     await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150);
@@ -70,7 +74,7 @@ for (const touch of [0, 1]) {
         // clipped or scrolling text and boxes, and tap targets that are too small
         for (const e of document.querySelectorAll('#ui *')) {
           if (!vis(e) || e.closest('svg')) continue; const s = getComputedStyle(e);
-          if (!e.matches('.cards, .wares, .goals .body') && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) && s.overflow !== 'visible' && s.display !== 'inline') issues.push(`CLIPPED ${e.className || e.tagName} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`);
+          if (!e.matches('.cards, .wares, .goals .body, .album .body') && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) && s.overflow !== 'visible' && s.display !== 'inline') issues.push(`CLIPPED ${e.className || e.tagName} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`);
           if (e.matches('button, .pinboard strong, .pinboard .ml, .message span') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) issues.push(`TEXT CUT ${e.textContent.slice(0, 30)}`);
           if (e.matches('button, .seg label') && (e.getBoundingClientRect().height < 39.5)) issues.push(`SMALL TARGET ${e.textContent.slice(0, 20)} ${e.getBoundingClientRect().height}`);
           if (e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && parseFloat(s.fontSize) < 12 && parseFloat(s.fontSize) > 0) issues.push(`TINY TEXT ${e.textContent.slice(0, 20)} ${s.fontSize}`);

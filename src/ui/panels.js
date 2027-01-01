@@ -2,8 +2,7 @@
 import { VEHICLES, GRAPHICS } from '../core/config.js';
 import { PHONE } from '../core/device.js';
 import { ICONS, GABLE } from './icons.js';
-import { wildGrid, WILD } from './wildlog.js';
-import { pic } from './menu.js';
+import { WILD } from './wildlog.js';
 import { h, clock, kmh } from './dom.js';
 
 const SITE = 'https://pardripp.github.io/PONMUDI-HILL/'; // the Android app has no address of its own to share
@@ -20,7 +19,7 @@ export function createPause({ bus }, open) {
   const go = (cmd) => () => { bus.emit('ui:click'); bus.emit(cmd); };
   return { el: board('pause', 'Paused', h('div.stack', null,
     btn('.go', ICONS.play, 'Resume', go('cmd:resume')), btn('.line', ICONS.retry, 'Start again', go('cmd:restart')),
-    btn('.line', ICONS.settings, 'Settings', () => open('settings')), btn('.line', ICONS.home, 'Main menu', go('cmd:home')))) };
+    btn('.line', ICONS.picture, 'Photo mode', go('cmd:photo')), btn('.line', ICONS.settings, 'Settings', () => open('settings')), btn('.line', ICONS.home, 'Main menu', go('cmd:home')))) };
 }
 
 // ---------------------------------------------------------------- Settings
@@ -61,7 +60,7 @@ export function createSettingsPanel({ bus, settings }, open, close, phone) {
 export function createHelp(_, open, close) {
   const cap = (k, label, cls = '') => h(`span.cap${cls}`, null, h('kbd', null, k), h('em', null, label));
   const pad = (top, left, down, right, title) => h('div.pad', null, h('div', null, cap(top, 'Go')), h('div', null, cap(left, 'Left'), cap(down, 'Brake'), cap(right, 'Right')), h('p', null, title));
-  const rows = [['Horn', 'H'], ['Camera', 'C'], ['Back on road', 'T'], ['Reverse gear', 'R'], ['Pause', 'Esc'], ['Sound', 'M']];
+  const rows = [['Horn', 'H'], ['Camera', 'C'], ['Photo mode', 'F'], ['Back on road', 'T'], ['Reverse gear', 'R'], ['Pause', 'Esc'], ['Sound', 'M']];
   const touch = [['Steer', 'Slide your thumb. Arrows, tilt and swapped sides are in Settings'], ['Go and stop', 'Pedals under your other thumb'], ['Boost', 'Hold the bolt, or slide up from Go'], ['Reverse', 'Hold the brake after you stop'], ['Handbrake', 'The round button swings the tail']];
   return { el: board('help', 'How to drive', [
     h('div.keyboard.pc', null, pad('W', 'A', 'S', 'D', 'Drive'), pad('↑', '←', '↓', '→', 'or the arrows'),
@@ -72,30 +71,26 @@ export function createHelp(_, open, close) {
   ], [h('p.note.pc', null, 'Gamepad works too: stick, triggers, right bumper to boost.'), !window.desktop && h('a.privacy', { href: `${SITE}privacy.html`, target: '_blank', rel: 'noopener' }, 'Privacy policy'), btn('.go', null, 'Done', close)]) };
 }
 
-// ---------------------------------------------------------------- Wildlife log
-export function createWild(_, open, close) {
-  const grid = wildGrid(pic);
-  return { sync: grid.sync, el: board('wild', 'Wildlife log', [h('p.lead', null, 'Animals you have met on the road up. Each keeps to its own part of the hill.'), grid.el], [btn('.go', null, 'Done', close)]) };
-}
-
 // ---------------------------------------------------------------- Finish: the milestone at 0 km
+/** A button that shows only its picture when there is little room */
+export const mini = (b) => { const t = b.lastChild; b.append(h('span', null, t.textContent)); t.remove(); b.classList.add('mini'); b.title = b.textContent; b.setAttribute('aria-label', b.textContent); return b; };
 export function createFinish(ctx) {
   const { bus, state } = ctx;
   const go = (cmd) => () => { bus.emit('ui:click'); bus.emit(cmd); };
   const time = h('b.big'), flag = h('p.flagline'), best = h('dd'), hits = h('dd'), top = h('dd'), over = h('dd'), beasts = h('p.beasts'), won = h('p.won');
   const stars = h('div.stars', { role: 'img' }, ICONS.star, ICONS.star, ICONS.star);
-  const shareBtn = btn('.line', ICONS.share, 'Share', share), shareText = shareBtn.lastChild;
+  const shareBtn = mini(btn('.line', ICONS.share, 'Share', share)), shareText = shareBtn.lastChild;
   const el = h('section.board.finish', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'finish-title', tabindex: '-1' },
     GABLE, h('header', null, h('h2', { id: 'finish-title' }, 'Ponmudi', h('span.ml', { lang: 'ml' }, 'പൊന്മുടി')), h('p.zero', null, h('b', null, '0'), ' km')), h('i.kasavu'),
     h('div.body', null, h('div.score', null, time, flag, stars),
       h('dl.facts', null, h('div', null, h('dt', null, 'Best'), best), h('div', null, h('dt', null, 'Overtakes'), over), h('div', null, h('dt', null, 'Hits'), hits), h('div', null, h('dt', null, 'Top speed'), top)), won, beasts),
-    h('footer', null, btn('.go', ICONS.retry, 'Ride again', go('cmd:restart')), btn('.line', ICONS.home, 'Main menu', go('cmd:home')), shareBtn));
+    h('footer', null, btn('.go', ICONS.retry, 'Ride again', go('cmd:restart')), btn('.line.homeward', ICONS.home, 'Main menu', go('cmd:home')), btn('.line', ICONS.play, 'Replay', go('cmd:replay')), mini(btn('.line', ICONS.picture, 'Photo', go('cmd:photo'))), shareBtn));
 
   async function share() {
     bus.emit('ui:click'); const r = state.result; if (!r) return;
     const local = !!window.desktop || /^(localhost|127\.|\[::1)/.test(location.hostname), url = local ? undefined : /androidplatform\.net$/.test(location.hostname) ? SITE : location.origin + location.pathname;
     const text = `I took the ${VEHICLES[state.vehicle].label} up Ponmudi's 22 hairpins in ${clock(r.time, true)}. ${r.stars} of 3 stars, ${r.hits === 1 ? '1 hit' : `${r.hits} hits`}.`;
-    const say = (t) => { shareText.textContent = t; setTimeout(() => { shareText.textContent = 'Share'; }, 2200); };
+    const say = (t) => { shareText.textContent = t; shareBtn.classList.add('said'); setTimeout(() => { shareText.textContent = 'Share'; shareBtn.classList.remove('said'); }, 2200); };
     try {
       if (navigator.share) { await navigator.share({ title: 'Ponmudi: 22 Hairpins', text, url }); return; }
       await navigator.clipboard.writeText(url ? `${text} ${url}` : text); say('Copied');

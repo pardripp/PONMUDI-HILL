@@ -2,7 +2,6 @@
 import { VEHICLES } from '../core/config.js';
 import { ICONS } from './icons.js';
 import { h, clock } from './dom.js';
-import { WILD, seenKinds } from './wildlog.js';
 const money = (n) => Math.floor(n).toLocaleString('en-IN');
 
 // Three honest comparisons, all worked out from the same numbers the physics uses.
@@ -14,8 +13,8 @@ const STATS = {
 const bestOf = (id) => { try { return +localStorage.getItem(`ponmudi_v2_best_${id}`) || 0; } catch { return 0; } };
 export const pic = (id) => new URL(`../../assets/ui/pics/${id}.webp`, import.meta.url).href;
 
-export function createMenu({ bus, state, progress, rewards, modes }, open, phone, modeBtn) {
-  const click = () => bus.emit('ui:click'), can = () => (modes?.ready ? modes.ready() : rewards.canDrive(state.vehicle)); // some ways to play lend a vehicle
+export function createMenu({ bus, state, progress, rewards, explore, modes }, open, phone, modeBtn) {
+  const click = () => bus.emit('ui:click');
   const ids = Object.keys(VEHICLES), cards = {};
   const choose = (id, focus) => { if (state.vehicle !== id) { bus.emit('cmd:vehicle', id); bus.emit('ui:move'); } sync(); if (focus) cards[id].focus(); };
   const step = (d) => choose(ids[(ids.indexOf(state.vehicle) + d + ids.length) % ids.length], row.contains(document.activeElement));
@@ -31,7 +30,7 @@ export function createMenu({ bus, state, progress, rewards, modes }, open, phone
   } }, ids.map((id) => cards[id]));
 
   const bars = Object.keys(STATS).map((k) => { const i = h('i'); return { k, i, el: h('span.stat', null, h('b', null, k), i) }; });
-  const start = h('button.btn.go', { type: 'button', onclick: () => { click(); const id = state.vehicle; if (can()) return bus.emit('cmd:start'); if (rewards.buyVehicle(id)) { bus.emit('ui:move'); return sync(); } open('goals'); } });
+  const start = h('button.btn.go', { type: 'button', onclick: () => { click(); const id = state.vehicle; if (modes?.lends || rewards.canDrive(id)) return bus.emit('cmd:start'); if (rewards.buyVehicle(id)) { bus.emit('ui:move'); return sync(); } open('goals'); } });
   const demo = h('button.btn.line', { type: 'button', onclick: () => { click(); bus.emit('cmd:demo'); } }, 'Watch demo');
   const seen = h('span.tally'), purse = h('span.tally'), rank = h('span.tally');
   // Phones can keep the game like an app. Android asks by itself; iPhones need the share menu, so say how
@@ -43,7 +42,7 @@ export function createMenu({ bus, state, progress, rewards, modes }, open, phone
     h('nav.corner', { 'aria-label': 'Options' },
       h('button.btn.small', { type: 'button', onclick: () => open('garage') }, ICONS.garage, 'Garage', purse),
       h('button.btn.small', { type: 'button', onclick: () => open('goals') }, ICONS.cup, 'Goals', rank),
-      h('button.btn.small', { type: 'button', onclick: () => open('wild') }, ICONS.paw, 'Wildlife', seen),
+      h('button.btn.small', { type: 'button', onclick: () => open('wild') }, ICONS.paw, 'Album', seen),
       h('button.btn.small.slim', { type: 'button', onclick: () => open('help') }, ICONS.help, 'How to drive'),
       h('button.btn.small.slim', { type: 'button', onclick: () => open('settings') }, ICONS.settings, 'Settings'),
       phone?.canInstall && installBtn,
@@ -62,9 +61,9 @@ export function createMenu({ bus, state, progress, rewards, modes }, open, phone
       if (on && shown !== id) { shown = id; row.scrollLeft = c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2; }
     }
     for (const b of bars) b.i.style.setProperty('--v', Math.min(1, STATS[b.k](VEHICLES[state.vehicle])).toFixed(3));
-    const V = VEHICLES[state.vehicle], need = (V.price || 0) - progress.coins; start.replaceChildren(...(can() ? ['Start ride'] : need <= 0 ? ['Buy for ', h('span.coins', null, ICONS.coin, money(V.price))] : [h('span.coins', null, ICONS.lock, `${money(need)} to go`)]));
+    const V = VEHICLES[state.vehicle], need = (V.price || 0) - progress.coins; start.replaceChildren(...(modes?.lends || rewards.canDrive(state.vehicle) ? ['Start ride'] : need <= 0 ? ['Buy for ', h('span.coins', null, ICONS.coin, money(V.price))] : [h('span.coins', null, ICONS.lock, `${money(need)} to go`)]));
     purse.textContent = money(progress.coins); rank.textContent = rewards.gift().ready ? 'Gift' : `Level ${progress.level.level}`;
-    seen.textContent = `${seenKinds()}/${Object.keys(WILD).length}`;
+    seen.textContent = explore.tally?.().join('/') || '';
   }
   bus.on('vehicle', sync); bus.on('mode:select', sync); bus.on('progress', () => { if (state.mode === 'menu') sync(); });
   return { el, sync, step, start };

@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
         s.setGeolocationEnabled(false);
         web.setWebViewClient(new Files(this, getAssets()));
         web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new Pictures(this), "PonmudiFiles"); // sharing and saving photos and clips
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(web);
         fullScreen();

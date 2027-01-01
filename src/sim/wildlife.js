@@ -7,6 +7,7 @@
 import { rng, clamp, damp, angDiff } from '../core/noise.js';
 import { barrierAt } from '../world/barriers.js';
 import { ZONES } from '../core/route.js';
+import { RARE, RARE_CHANCE } from '../explore/rare.js';
 
 /** n = how many, walk/run in m/s, gap = metres between them, solid = stops a bus, hold = seconds they stay once you are waiting */
 export const SPECIES = {
@@ -38,11 +39,11 @@ export function createWildlife(road, traffic, { state, bus, seed = 11 }) {
   }
 
   let ev = null, wait = 24, lastKind = null;
-  function begin(kind, s, from, to) {
-    const S = SPECIES[kind], n = Math.min(MAX, S.n[0] + Math.floor(rand() * (S.n[1] - S.n[0] + 1))); ev = { kind, S, s, from, to, t: 0, near: 0, state: 'edge', n, hold: S.hold, told: false, spread: (n - 1) * S.gap / 2, honked: false };
+  function begin(kind, s, from, to, rare = null) {
+    const S = SPECIES[kind], usual = Math.min(MAX, S.n[0] + Math.floor(rand() * (S.n[1] - S.n[0] + 1))), n = rare ? rare.n : usual; ev = { kind, S, rare, s, from, to, t: 0, near: 0, state: 'edge', n, hold: S.hold, told: false, spread: (n - 1) * S.gap / 2, honked: false };
     gate.s = s; gate.hl = ev.spread * 0.6 + S.len * 0.5 + 0.8; gate.hw = route.halfWidthAt(s) + 1.2; route.pointAt(s, 0, q); gate.x = q.x; gate.z = q.z; gate.y = q.y; gate.h = q.h;
     for (let i = 0; i < MAX; i++) {
-      const a = list[i]; a.active = i < n; if (!a.active) continue; const calf = S.calf && i === 1; a.species = kind; a.solid = !!S.solid; a.scale = calf ? 0.52 : 0.94 + rand() * 0.12; a.hl = S.len * a.scale / 2; a.hw = S.wid * a.scale / 2; a.mass = (S.mass || 100) * a.scale;
+      const a = list[i]; a.active = i < n; if (!a.active) continue; const calf = S.calf && i === 1; a.species = kind; a.solid = !!S.solid; a.scale = calf ? 0.52 : 0.94 + rand() * 0.12; if (rare) a.scale = rare.scale[i]; a.hl = S.len * a.scale / 2; a.hw = S.wid * a.scale / 2; a.mass = (S.mass || 100) * a.scale;
       a.s = s + (i - (n - 1) / 2) * S.gap * 0.62; const w = route.halfWidthAt(a.s); a.off = from * (w + 2.4 + i * S.gap * 0.55 + rand()); a.wait = i * 0.35;
       a.aim = from * ((n > 1 ? (i / (n - 1) - 0.5) * -3.4 : 0)) + (rand() - 0.5) * 0.5; a.speed = 0; a.act = 'edge'; a.gait = rand() * 6; a.look = 0; a.call = 0; pose(a, from > 0 ? -1 : 1); a.px = a.x; a.pz = a.z; a.ph = a.h;
     }
@@ -58,7 +59,7 @@ export function createWildlife(road, traffic, { state, bus, seed = 11 }) {
       if (Math.abs(route.curvatureAt(s)) > 0.02) continue;
       const zone = HOMES[zoneAt(s)], pool = zone.filter((k) => k !== lastKind); if (!pool.length) continue; let kind = pool[Math.floor(rand() * pool.length)]; for (const k of pool) if ((met[k] || 0) < (met[kind] || 0)) kind = k; // favour what has not been seen yet
       const from = L && R ? (rand() < 0.5 ? 1 : -1) : R ? 1 : -1, to = L && R ? -from : from; route.pointAt(s, from * (route.halfWidthAt(s) + 3), q); if (traffic.visible(q.x, q.y, q.z) && Math.abs(s - me.s) < 130) continue;
-      begin(kind, s, from, to); lastKind = kind; return true;
+      begin(kind, s, from, to, (state.luck || Math.random)() < RARE_CHANCE ? RARE[kind] : null); lastKind = kind; return true;
     } return false;
   }
   const clearRoad = () => { for (const v of traffic.list) if (v.active && Math.abs(v.s - ev.s) < gate.hl + v.hl + 2 + Math.max(0, (ev.s - v.s) * v.dir > 0 ? v.speed * 1.6 : 0)) return false; return Math.abs(me.s - ev.s) > gate.hl + me.hl + 6; };
@@ -81,14 +82,14 @@ export function createWildlife(road, traffic, { state, bus, seed = 11 }) {
     list, gate, met, get event() { return ev; }, open,
     reset() { if (ev) end(); for (const k in met) delete met[k]; wait = 14 + rand() * 12; },
     /** everyone back to the trees, keeping the log of this ride */ leave() { if (ev) end(); },
-    /** for tests and screenshots */ start(kind, s, from = 1, to = -1) { if (ev) end(); begin(kind, s, from, to); },
+    /** for tests and screenshots */ start(kind, s, from = 1, to = -1, rare = false) { if (ev) end(); begin(kind, s, from, to, rare ? RARE[kind] : null); },
     honk() { if (!ev || ev.honked || Math.abs(me.s - ev.s) > 60) return; ev.honked = true; if (ev.kind === 'elephant') { ev.hold += 2.5; call(list[0]); bus.emit('wild:horn', ev.kind); } else if (ev.state === 'hold') ev.near = ev.hold - 0.4; },
     touched(a) { call(a); },
     step(dt, riding) {
       if (!ev) { if (riding && me.speed > 4) { wait -= dt; if (wait <= 0 && !tryBegin()) wait = 2.5; } return; }
       ev.t += dt; const d = Math.abs(me.s - ev.s), passed = (ev.s - me.s) * me.dir < -14;
       if (ev.state === 'edge') { if (clearRoad()) { ev.state = 'walk'; gate.active = true; gate.still = 0; for (const a of list) if (a.active) a.act = 'walk'; } else if (ev.t > 12 || passed) { end(); wait = 6; return; } }
-      if (!ev.told && ev.state !== 'edge' && d < 95) { ev.told = true; met[ev.kind] = (met[ev.kind] || 0) + 1; bus.emit('wild', { kind: ev.kind, name: ev.S.name, mal: ev.S.mal, line: ev.S.line }); }
+      if (!ev.told && ev.state !== 'edge' && d < 95) { ev.told = true; met[ev.kind] = (met[ev.kind] || 0) + 1; { const o = ev.rare || ev.S; bus.emit('wild', { kind: ev.kind, rare: ev.rare?.id || null, name: o.name, mal: o.mal, line: o.line }); } }
       let on = false, all = true; for (const a of list) if (a.active) { move(a, dt); if (!a.active) continue; if (Math.abs(a.off) < route.halfWidthAt(a.s) + 0.9) on = true; if (a.act !== 'hold') all = false; }
       gate.active = ev.state !== 'edge' && (on || ev.state === 'walk'); gate.still += dt;
       if (ev.state === 'walk' && all) { ev.state = 'hold'; ev.held = 0; call(list[0]); }

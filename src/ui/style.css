@@ -316,7 +316,7 @@ kbd { display: grid; place-items: center; min-width: 34px; height: 32px; padding
 .compact .btn.small { min-height: 40px; padding-inline: 12px; }
 .compact .topright, .compact .tray { gap: 6px; }
 .compact .time { min-width: 62px; height: 44px; padding-inline: 8px; font-size: 19px; line-height: 44px; }
-.compact .route { right: calc(var(--r) + 252px); max-width: 540px; height: 44px; flex-direction: row-reverse; align-items: center; gap: 14px; }
+.compact .route { right: calc(var(--r) + 302px); max-width: 540px; height: 44px; flex-direction: row-reverse; align-items: center; gap: 14px; }
 .compact .stone { width: auto; min-width: 66px; padding: 0 8px; background: linear-gradient(var(--green) 0 12px, var(--white) 12px); border-radius: 22px 22px 5px 5px; }
 .compact .stone > span:first-child { display: none; }
 .compact .stone .km { padding: 16px 0 4px; font-size: 12px; white-space: nowrap; }
@@ -405,6 +405,7 @@ kbd { display: grid; place-items: center; min-width: 34px; height: 32px; padding
 .portrait.compact.touching .message { left: 50%; max-width: calc(100vw - 2 * var(--l)); bottom: calc(var(--b) + 200px); }
 .portrait.compact .fps { top: calc(var(--t) + 110px); }
 .portrait.compact .steer { width: min(176px, calc(100vw - 198px)); }
+.portrait.compact .snap { display: none; } /* no room: it is in the pause menu */
 .portrait.compact .time { min-width: 56px; padding-inline: 6px; font-size: 17px; }
 .portrait.compact .pedal { width: 76px; } .portrait.compact .pedal.horn { right: calc(var(--r) + 86px); width: 76px; }
 .portrait.compact .cloth { grid-template-columns: 1fr; }

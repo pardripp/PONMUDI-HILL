@@ -8,7 +8,7 @@ import { createModes } from './modes.js';
 import { PHONE } from '../core/device.js';
 import { createGarage } from './garage.js';
 import { createGoals, createNotes } from './goals.js';
-import { createPause, createSettingsPanel, createHelp, createWild, createFinish } from './panels.js';
+import { createPause, createSettingsPanel, createHelp, createFinish } from './panels.js';
 
 const DRIVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
@@ -22,9 +22,9 @@ export async function create(ctx) {
   const stack = []; // open dialogs, last one is on top
   const veil = h('div.veil');
   const phone = createPhone(ctx), hud = createHud(ctx), modes = createModes(ctx, open, close, hud), menu = createMenu(ctx, open, phone, modes.button), touch = createTouch(ctx, phone);
-  const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close, phone), help: createHelp(ctx, open, close), wild: createWild(ctx, open, close), finish: createFinish(ctx), garage: createGarage(ctx, close), goals: createGoals(ctx, close), ...modes.panels };
+  const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close, phone), help: createHelp(ctx, open, close), ...(ctx.explore.album && { wild: ctx.explore.album(close) }), finish: createFinish(ctx), garage: createGarage(ctx, close), goals: createGoals(ctx, close), ...modes.panels };
   const notes = createNotes(ctx); hud.el.append(notes.el);
-  root.append(modes.veil, menu.el, hud.el, touch.el, hud.count, veil);
+  root.append(modes.veil, menu.el, hud.el, touch.el, hud.count, veil); ctx.explore.mount?.();
 
   // ------------------------------------------------------------ dialogs
   function show() {

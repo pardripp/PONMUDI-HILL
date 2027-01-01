@@ -1,0 +1,55 @@
+// The album: animals with their best photos and rare sightings, viewpoints and bowls found, and every photo taken.
+import { h } from '../ui/dom.js';
+import { ICONS, GABLE } from '../ui/icons.js';
+import { pic } from '../ui/menu.js';
+import { WILD, WHERE, loadWild } from '../ui/wildlog.js';
+import { RARE } from './rare.js';
+import { VIEWPOINTS, BOWLS } from './places.js';
+import { all, ROOM } from './photos.js';
+
+export const nameOf = (kind, rare) => (rare && RARE[kind]?.id === rare ? RARE[kind].name : WILD[kind]?.name) || '';
+/** What the whole album holds, for the menu: [found, total] */
+export function tally(box) { const w = loadWild(), d = box.data, n = (o) => Object.keys(o || {}).length; return [Object.keys(WILD).filter((k) => w[k] > 0).length + n(d.rare) + n(d.viewpoints) + n(d.found), Object.keys(WILD).length * 2 + VIEWPOINTS.length + BOWLS.length]; }
+const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+export function createAlbum(ctx, close) {
+  const { bus, explore } = ctx, box = explore.box, viewer = explore.viewer; let tab = 'animals', urls = [], photos = [], turn = 0, one = null;
+  const tabs = [['animals', 'Animals'], ['places', 'Places'], ['photos', 'Photos']], radios = tabs.map(([id]) => h('input', { type: 'radio', name: 'al-tab', id: `al-${id}`, value: id, onchange: () => { bus.emit('ui:click'); tab = id; one = null; draw(); } })), view = h('div.alview');
+  const body = h('div.body', null, view), el = h('section.board.wild.album', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'album-title', tabindex: '-1' }, GABLE, h('header', null, h('h2', { id: 'album-title' }, 'Album')), h('i.kasavu'), h('div.altabs.seg', { role: 'radiogroup', 'aria-label': 'Album pages', style: '--n:3' }, radios.map((r, i) => [r, h('label', { for: r.id }, tabs[i][1])])), body,
+    h('footer', null, h('button.btn.line.alback', { type: 'button', hidden: true, onclick: () => { bus.emit('ui:click'); const k = one; one = null; draw(); view.querySelector(`[data-k=${k}]`)?.focus(); } }, ICONS.back, 'All animals'), h('button.btn.go', { type: 'button', onclick: close }, 'Done')));
+  const thumb = (p) => { const u = URL.createObjectURL(p.thumb); urls.push(u); return u; }, free = () => { for (const u of urls) URL.revokeObjectURL(u); urls = []; };
+  /** The best picture of a kind: most stars, then the newest */
+  const bestOf = (kind, rare) => photos.filter((p) => p.best === kind && (!rare || p.rare === rare)).sort((a, b) => b.stars - a.stars || b.at - a.at)[0];
+  const starRow = (n) => h('span.vstars', { role: 'img', 'aria-label': `${n} of 3 stars` }, [0, 1, 2].map((i) => { const s = h('i', null, ICONS.star); s.firstChild.classList.toggle('won', i < n); return s; }));
+  const open = (p) => { bus.emit('ui:click'); viewer.show(p, { gone: refresh }); };
+
+  function animals() {
+    const w = loadWild(), d = box.data;
+    return h('div.wildgrid', null, Object.keys(WILD).map((k) => {
+      const n = w[k] || 0, best = bestOf(k), R = RARE[k], got = d.rare[R.id];
+      return h(`button.beast${n ? '.met' : ''}${best ? '.shotof' : ''}`, { type: 'button', 'data-k': k, 'aria-label': `${n ? WILD[k].name : 'Not met yet'}${n ? `, met ${n} times` : ''}${got ? `, rare: ${R.name}` : ''}`, onclick: () => { bus.emit('ui:click'); one = k; draw(); el.querySelector('.alback').focus({ preventScroll: true }); } },
+        h('span.shot', null, h('img', { src: best ? thumb(best) : pic(k), alt: '' })), h('b', null, n ? WILD[k].name : 'Not met yet'), h('span.ml', { lang: 'ml' }, n ? WILD[k].mal : ''), h('span.where', null, WHERE[k]), h('span.count2', null, n ? `${n}×` : ''), h(`span.rare${got ? '.got' : ''}`, { 'aria-hidden': 'true' }, ICONS.star));
+    }));
+  }
+  function animal(k) {
+    const n = loadWild()[k] || 0, R = RARE[k], got = box.data.rare[R.id], best = bestOf(k), rareBest = got && bestOf(k, R.id), S = WILD[k];
+    return h('div.beastpage', null,
+      h('div.bigshot', null, best ? h('button.pick', { type: 'button', 'aria-label': 'Open the photo', onclick: () => open(best) }, h('img', { src: thumb(best), alt: `Your best photo of ${S.name}` })) : h(`span.ghost${n ? '.met' : ''}`, null, h('img', { src: pic(k), alt: '' })), best ? starRow(best.stars) : h('small', null, n ? 'No photo yet. Stop, then open photo mode while it is on the road' : 'Keep driving. It is out there')),
+      h('div.about', null, h('h3', null, n ? S.name : 'Not met yet', n ? h('span.ml', { lang: 'ml' }, S.mal) : null), h('p', null, n ? `${S.line.replace(/[^.!?]$/, '$&.')} Met ${n === 1 ? 'once' : `${n} times`}.` : 'Nobody has told you its name yet.'), h('p.where', null, `Lives in: ${WHERE[k].toLowerCase()}`),
+        h(`div.rarecard${got ? '.got' : ''}`, null, ICONS.star, h('div', null, h('b', null, got ? R.name : 'A rare sighting'), got ? h('span.ml', { lang: 'ml' }, R.mal) : null, h('p', null, got ? `${R.line}. Seen ${got === 1 ? 'once' : `${got} times`}.` : 'Something special walks here now and then. About one group in fourteen.')), rareBest && rareBest !== best ? h('button.pick', { type: 'button', 'aria-label': 'Open the photo', onclick: () => open(rareBest) }, h('img', { src: thumb(rareBest), alt: R.name })) : null)));
+  }
+  function places() {
+    const d = box.data, n = Object.keys(d.found).length, m = Object.keys(d.viewpoints).length;
+    return [h('h3', null, 'Manjadi bowls', h('small', null, `${n} of ${BOWLS.length}`)), h('p.lead', null, 'Brass bowls of red lucky seeds, left at the edge of the road. Drive up close to one to take it.'),
+      h('ol.bowls', null, BOWLS.map((b) => h(`li${d.found[b.id] ? '.got' : ''}`, { title: b.hint, 'aria-label': `${b.hint}: ${d.found[b.id] ? 'found' : 'not found yet'}` }, h('i'), h('span', null, b.id === 1 ? 'Start to 1' : `${b.id - 1} to ${b.id}`)))),
+      h('h3', null, 'Viewpoints', h('small', null, `${m} of ${VIEWPOINTS.length}`)), h('p.lead', null, 'Look for the brown boards, then stop for a moment.'),
+      h('ul.views', null, VIEWPOINTS.map((v) => { const got = d.viewpoints[v.id]; return h(`li${got ? '.got' : ''}`, null, h('i.stamp', { 'aria-hidden': 'true' }, got ? ICONS.picture : '?'), h('div', null, h('b', null, got ? v.name : 'Not found yet'), h('span', null, got ? v.line : `${(v.s / 1000).toFixed(1)} km from the start`))); }))];
+  }
+  function gallery() {
+    if (!photos.length) return h('div.empty', null, ICONS.picture, h('p', null, 'No photos yet. While driving, pause and choose Photo mode, or press F.'));
+    return [h('p.lead', null, `${photos.length} of ${ROOM} photos, kept only on this device.`), h('div.gallery', null, photos.map((p) => h('button.pick', { type: 'button', 'aria-label': `${p.place}, ${day(p.at)}`, onclick: () => open(p) }, h('img', { src: thumb(p), alt: '', loading: 'lazy' }), h('span', null, p.rare || p.best ? nameOf(p.best, p.rare) : p.place))))];
+  }
+  function draw() { free(); radios.forEach((r) => { r.checked = r.value === tab; }); el.querySelector('.alback').hidden = !one; view.replaceChildren(...[tab === 'animals' ? (one ? animal(one) : animals()) : tab === 'places' ? places() : gallery()].flat()); body.scrollTop = 0; }
+  async function refresh() { const id = ++turn; try { photos = await all(); } catch { photos = []; } if (id === turn && el.isConnected) draw(); }
+  return { el, sync() { tab = 'animals'; one = null; photos = []; draw(); refresh(); }, left: free };
+}

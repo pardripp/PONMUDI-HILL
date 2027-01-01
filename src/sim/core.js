@@ -17,7 +17,8 @@ export function createCore({ route, terrain, state: st, bus, settings, input, sa
   const p = st.player = { kind: '', s: 0, off: 0, x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, lean: 0, speed: 0, accLon: 0, accLat: 0, steer: 0, throttle: 0, brake: 0, reverse: false, rpm: 0.13, gear: 1, wheelAngle: 0, slip: 0, bump: 0, airborne: false, crashed: false, surface: 'road', headlights: false, horn: false, boost: 0, boosting: false, fuel: 1, streak: 0, model: null, len: 0, wid: 0 };
   let streakT = 0, overtakes = 0;
   let auto = false, time = 0, lastPin = 0, finished = false, stuckT = 0, farT = 0, stuckS = 0, stuckOff = 0, pushT = -9, stopAt = 0, kindNow = null, tuneNow = '', jump = 0; const touch = new Map(); // contact id -> time last touched
-  const riding = () => st.mode === 'ride';
+  let way = 1, goal = route.finishS; // way: +1 up the hill, -1 down. goal: where the ride ends, or null when the rules of the mode decide
+  const riding = () => st.mode === 'ride', lane = () => -way * route.laneOff;
 
   const copyPrev = () => { prev.x = b.x; prev.y = b.y; prev.z = b.z; prev.h = b.h; prev.pitch = b.pitch; prev.roll = b.roll; prev.lean = b.lean; prev.wheelAngle = b.wheelAngle; };
   const tellTraffic = (dt) => traffic.setPlayer(b, dt, b.spec.len > 6);
@@ -26,24 +27,27 @@ export function createCore({ route, terrain, state: st, bus, settings, input, sa
   function setKind(kind) {
     const up = st.upgrades?.(kind) || null, key = kind + JSON.stringify(up); if (key === tuneNow) return; tuneNow = key; kindNow = kind; player.setKind(kind, up); b.hl = b.spec.hl; b.hw = b.spec.hw; p.kind = kind; p.len = b.spec.len; p.wid = b.spec.wid;
   }
-  function setVehicle(kind) { if (kind === kindNow) return; setKind(kind); traffic.makeRoom(b.s, b.off, b.hl, b.hw); player.place(b.s, -route.laneOff, Math.min(b.u, b.spec.vmax * 0.4)); teleported(); publish(1); }
+  function setVehicle(kind) { if (kind === kindNow) return; setKind(kind); traffic.makeRoom(b.s, b.off, b.hl, b.hw); player.place(b.s, lane(), Math.min(b.u, b.spec.vmax * 0.4), way); teleported(); publish(1); }
 
-  function reset({ s, off = -route.laneOff, vehicle, auto: a = false, speed }) {
-    setKind(vehicle || st.vehicle); auto = !!a; s = clamp(s, 2 + b.spec.hl, route.length - 2 - b.spec.hl);
-    player.place(s, off, speed ?? 0); input.reverseGear = false; finished = s >= route.finishS; lastPin = route.nextPin(s) - 1; st.pinsDone = lastPin; time = 0;
+  /** dir -1 drives down the hill. finish null = no finish line (see st.rules) */
+  function reset({ s, dir = 1, finish = dir > 0 ? route.finishS : 30, off, vehicle, auto: a = false, speed }) {
+    setKind(vehicle || st.vehicle); auto = !!a; way = dir; goal = finish; s = clamp(s, 2 + b.spec.hl, route.length - 2 - b.spec.hl);
+    player.place(s, off ?? lane(), speed ?? 0, way); input.reverseGear = false; finished = s >= route.finishS && way > 0; lastPin = route.nextPin(s) - (way > 0 ? 1 : 0); st.pinsDone = way > 0 ? lastPin : 0; time = 0;
     player.body.fuel = 1; p.streak = overtakes = 0; st.overtakes = 0; streakT = 0; wild.reset(); teleported(); traffic.populate(); publish(1);
   }
 
   /** Put the player back in the lane, standing still, on the nearest free bit of road behind */
   function respawn() {
-    let s = clamp(b.s - 1, 3 + b.hl, route.finishS - 4); const s0 = s;
-    for (let i = 0; i < 14 && traffic.occupied(s, -route.laneOff, b.hl, b.hw); i++) s = Math.max(3 + b.hl, s0 - i * 5);
-    if (traffic.occupied(s, -route.laneOff, b.hl, b.hw)) { s = s0; traffic.makeRoom(s, -route.laneOff, b.hl, b.hw); }
-    player.place(s, -route.laneOff, 0); input.reverseGear = false; teleported(); bus.emit('respawn', { s });
+    const off = lane(), lo = 3 + b.hl, hi = way > 0 ? route.finishS - 4 : route.length - 3 - b.hl; let s = clamp(b.s - way, lo, hi); const s0 = s;
+    for (let i = 0; i < 14 && traffic.occupied(s, off, b.hl, b.hw); i++) s = clamp(s0 - way * i * 5, lo, hi);
+    if (traffic.occupied(s, off, b.hl, b.hw)) { s = s0; traffic.makeRoom(s, off, b.hl, b.hw); }
+    player.place(s, off, 0, way); input.reverseGear = false; teleported(); bus.emit('respawn', { s });
   }
+  /** Carry on at another place at the same speed (the endless ride, hidden by mist) */
+  function carryOn(s) { player.place(s, lane(), Math.max(0, b.u), way); lastPin = route.nextPin(s) - (way > 0 ? 1 : 0); wild.leave(); teleported(); traffic.populate(); publish(1); }
   bus.on('cmd:respawn', () => { if (riding()) respawn(); });
   bus.on('cmd:reverse', () => { if (riding()) input.reverseGear = !input.reverseGear; });
-  bus.on('mode', ({ mode, prev: was }) => { if (mode === 'finished') { stopAt = route.length - 24; pilot.reset(b); } if (mode === 'ride' && was === 'countdown') input.reverseGear = false; });
+  bus.on('mode', ({ mode, prev: was }) => { if (mode === 'finished') { stopAt = way > 0 ? Math.min(route.length - 24, Math.max(b.s + 12, (goal ?? b.s) + 45)) : Math.max(24, b.s - 45); pilot.reset(b); } if (mode === 'ride' && was === 'countdown') input.reverseGear = false; });
 
   function report(id, force, x, z, withWhat, floor) {
     const last = touch.get(id) ?? -9; touch.set(id, time); if (time - last < 0.7 || force < floor) return false; // one event per contact
@@ -65,8 +69,8 @@ export function createCore({ route, terrain, state: st, bus, settings, input, sa
     // traffic moves first, around where the player is now
     tellTraffic(dt); wild.step(dt, riding() || mode === 'demo'); traffic.step(dt);
 
-    ctl.locked = mode === 'countdown'; ctl.auto = driveSelf && !ctl.locked && !b.crashed ? pilot.drive(b, dt, { stopAt: mode === 'finished' ? stopAt : null }) : null;
-    ctl.steer = inp.steer; ctl.throttle = inp.throttle; ctl.brake = inp.brake; ctl.handbrake = inp.handbrake; ctl.boost = !!inp.boost && riding(); ctl.analog = !!inp.analog; ctl.reverse = !!input.reverseGear && riding(); ctl.sens = settings?.steer ?? 1;
+    ctl.locked = mode === 'countdown'; ctl.auto = driveSelf && !ctl.locked && !b.crashed ? (way < 0 && mode === 'finished' ? pilot.rollOut(b, way, stopAt) : pilot.drive(b, dt, { stopAt: mode === 'finished' ? stopAt : null })) : null;
+    ctl.steer = inp.steer; ctl.throttle = inp.throttle; ctl.brake = inp.brake; ctl.handbrake = inp.handbrake; ctl.boost = !!inp.boost && riding(); ctl.analog = !!inp.analog; ctl.reverse = !!input.reverseGear && riding(); ctl.sens = settings?.steer ?? 1; ctl.fade = riding() ? st.rules?.fade ?? 1 : 1;
     player.step(dt, ctl, st.env.wet || 0);
     if (b.shifted) bus.emit('gear', b.gear);
 
@@ -91,9 +95,10 @@ export function createCore({ route, terrain, state: st, bus, settings, input, sa
     const horn = !!inp.horn && !ctl.auto; if (horn !== p.horn) { p.horn = horn; bus.emit('horn', { on: horn }); } if (horn) { traffic.honk(); wild.honk(); }
     if (riding()) scoreOvertakes(dt);
     if (mode === 'ride' || mode === 'demo') {
-      const pin = route.pinAt(b.s); if (pin > lastPin) { lastPin = pin; bus.emit('pin', route.pins[pin - 1]); }
-      if (lastPin > st.pinsDone && b.s > route.pinEnd[lastPin]) st.pinsDone = lastPin;
-      if (!finished && b.s >= route.finishS) { finished = true; bus.emit('finish'); return; }
+      const pin = route.pinAt(b.s); if (pin && (pin - lastPin) * way > 0) { lastPin = pin; bus.emit('pin', route.pins[pin - 1]); }
+      if (way > 0) { if (lastPin > st.pinsDone && b.s > route.pinEnd[lastPin]) st.pinsDone = lastPin; } else if (lastPin <= 22 && b.s < route.pinStart[lastPin]) st.pinsDone = Math.max(st.pinsDone, 23 - lastPin);
+      if (riding()) st.rules?.step(dt, b);
+      if (!finished && ((goal !== null && (b.s - goal) * way >= 0) || (riding() && st.rules?.over))) { finished = true; bus.emit('finish'); return; }
     }
     if (riding()) {
       const moved = Math.hypot(b.s - stuckS, b.off - stuckOff) > 1.2, trying = Math.max(inp.throttle, inp.brake) > 0.4 && !inp.handbrake && !b.crashed;
@@ -107,8 +112,8 @@ export function createCore({ route, terrain, state: st, bus, settings, input, sa
   function publish(a) {
     p.x = lerp(prev.x, b.x, a); p.y = lerp(prev.y, b.y, a); p.z = lerp(prev.z, b.z, a); p.heading = b.h - angDiff(b.h, prev.h) * (1 - a); p.pitch = lerp(prev.pitch, b.pitch, a); p.roll = lerp(prev.roll, b.roll, a); p.lean = lerp(prev.lean, b.lean, a); p.wheelAngle = lerp(prev.wheelAngle, b.wheelAngle, a);
     p.s = b.s; p.off = b.off; p.speed = Math.abs(b.u) < 0.02 ? 0 : b.u; p.accLon = b.accLon; p.accLat = b.accLat; p.steer = b.steer; p.throttle = b.throttle; p.brake = b.brake; p.reverse = b.reverse; p.rpm = b.rpm; p.gear = b.gear; p.slip = b.slip; p.bump = b.bump; p.surface = b.surface; p.crashed = b.crashed; p.boost = b.boost; p.boosting = b.boosting; p.fuel = b.fuel;
-    p.headlights = b.spec.bike || st.env.mist > 0.3 || st.env.rain > 0.4;
+    p.headlights = b.spec.bike || !!st.env.night || st.env.mist > 0.3 || st.env.rain > 0.4;
   }
 
-  return { road, player, body: b, traffic, wild, pilot, step, reset, setVehicle, respawn, publish, setTraffic: (name, make) => traffic.setCount(POOL_SIZE[name] ?? 26, make), get jumps() { return jump; }, get kind() { return kindNow; } };
+  return { road, player, body: b, traffic, wild, pilot, step, reset, setVehicle, respawn, carryOn, get way() { return way; }, get goal() { return goal; }, publish, setTraffic: (name, make) => traffic.setCount(POOL_SIZE[name] ?? 26, make), get jumps() { return jump; }, get kind() { return kindNow; } };
 }

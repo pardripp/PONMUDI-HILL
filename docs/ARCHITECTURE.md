@@ -23,6 +23,20 @@ The road is a spline built from curvature, with its own grade profile. `tools/bu
 | `sim/wildlife.js` | Animals that walk out, hold up the traffic and leave |
 | `sim/camera.js` | Chase, far and cab views |
 
+## Ways to play
+`src/modes/` holds everything beyond the plain climb. `state.rideMode` names the mode of a ride: `climb` `bus` `delivery` `downhill` `endless` `night` `story`.
+| File | Job |
+|---|---|
+| `modes/list.js`, `modes/story.js` | The modes, bus stops, loads and the eight stories, as plain numbers and words |
+| `modes/rules.js` | Stops, timetable, load, brake heat, lives and time limits. Runs inside the physics step, so the tests drive it like the game |
+| `modes/index.js` | Chooses a ride, keeps bests, shows the ghost and pays coins |
+| `modes/recorder.js`, `modes/double.js` | Records a run and draws a second vehicle on it |
+| `modes/scenery.js` | Bus stops, passengers, finish banners and the load on the vehicle |
+| `world/night.js` | Headlights, street lamps and fireflies. `state.env.night` also darkens the sky and air |
+| `ui/modes.js` | Mode board, story board, the plate while driving and the finish board |
+
+To add a story, add an entry to `CHAPTERS`. To add a mode, add it to `MODES` and `rideFor`. The best climb of each vehicle is kept in `ponmudi_v2_ghost_<vehicle>`.
+
 ## People and animals
 Each model is a compact binary file with three levels of detail and one texture set.
 - `vehicles/rider.js` solves arms and legs with inverse kinematics from targets such as "hand here, foot there".
@@ -31,7 +45,7 @@ Each model is a compact binary file with three levels of detail and one texture 
 
 ## Events
 Commands: `cmd:start` `cmd:restart` `cmd:demo` `cmd:pause` `cmd:resume` `cmd:home` `cmd:vehicle` `cmd:camera` `cmd:respawn` `cmd:reverse`
-Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake` `wild` `animal` `footfall`
+Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake` `wild` `animal` `footfall` `result` `night` `mode:select` `mode:stop` `mode:doors` `mode:missed` `mode:cargo` `mode:hot` `mode:life` `mode:lap`
 
 ## Speed
 On High, a frame stays around 1 million triangles and 400 draw calls. Medium and Low cut distances, shadows, fur and the number of people. Auto picks a level and changes it if the frame rate drops.

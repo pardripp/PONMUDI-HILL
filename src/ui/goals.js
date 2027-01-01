@@ -18,7 +18,7 @@ export function createGoals(ctx, close) {
 
   const purse = h('span.purse'), rank = h('div.rank'), tabs = h('div.seg.tabs', { role: 'tablist', style: '--n:3' }), list = h('div.goals-list');
   const el = h('section.board.goals', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'goals-title', tabindex: '-1' }, GABLE, h('header', null, h('h2', { id: 'goals-title' }, 'Goals'), purse), h('i.kasavu'), h('div.body', null, rank, tabs, list), h('footer', null, h('button.btn.go', { type: 'button', onclick: close }, 'Done')));
-  const ride = (kind) => () => { click(); bus.emit('cmd:vehicle', kind); bus.emit('cmd:start'); }, menu = () => state.mode === 'menu';
+  const ride = (kind) => () => { click(); ctx.modes?.select?.('climb'); bus.emit('cmd:vehicle', kind); bus.emit('cmd:start'); }, menu = () => state.mode === 'menu';
   const row = (icon, title, line, end, cls = '') => h(`div.goal${cls}`, null, icon, h('div', null, h('b', null, title), line), end);
 
   function today() {

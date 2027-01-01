@@ -14,8 +14,8 @@ const STATS = {
 const bestOf = (id) => { try { return +localStorage.getItem(`ponmudi_v2_best_${id}`) || 0; } catch { return 0; } };
 export const pic = (id) => new URL(`../../assets/ui/pics/${id}.webp`, import.meta.url).href;
 
-export function createMenu({ bus, state, progress, rewards }, open, phone) {
-  const click = () => bus.emit('ui:click');
+export function createMenu({ bus, state, progress, rewards, modes }, open, phone, modeBtn) {
+  const click = () => bus.emit('ui:click'), can = () => (modes?.ready ? modes.ready() : rewards.canDrive(state.vehicle)); // some ways to play lend a vehicle
   const ids = Object.keys(VEHICLES), cards = {};
   const choose = (id, focus) => { if (state.vehicle !== id) { bus.emit('cmd:vehicle', id); bus.emit('ui:move'); } sync(); if (focus) cards[id].focus(); };
   const step = (d) => choose(ids[(ids.indexOf(state.vehicle) + d + ids.length) % ids.length], row.contains(document.activeElement));
@@ -31,7 +31,7 @@ export function createMenu({ bus, state, progress, rewards }, open, phone) {
   } }, ids.map((id) => cards[id]));
 
   const bars = Object.keys(STATS).map((k) => { const i = h('i'); return { k, i, el: h('span.stat', null, h('b', null, k), i) }; });
-  const start = h('button.btn.go', { type: 'button', onclick: () => { click(); const id = state.vehicle; if (rewards.canDrive(id)) return bus.emit('cmd:start'); if (rewards.buyVehicle(id)) { bus.emit('ui:move'); return sync(); } open('goals'); } });
+  const start = h('button.btn.go', { type: 'button', onclick: () => { click(); const id = state.vehicle; if (can()) return bus.emit('cmd:start'); if (rewards.buyVehicle(id)) { bus.emit('ui:move'); return sync(); } open('goals'); } });
   const demo = h('button.btn.line', { type: 'button', onclick: () => { click(); bus.emit('cmd:demo'); } }, 'Watch demo');
   const seen = h('span.tally'), purse = h('span.tally'), rank = h('span.tally');
   // Phones can keep the game like an app. Android asks by itself; iPhones need the share menu, so say how
@@ -49,7 +49,7 @@ export function createMenu({ bus, state, progress, rewards }, open, phone) {
       phone?.canInstall && installBtn,
       window.desktop && h('button.btn.small', { type: 'button', onclick: () => { click(); window.desktop.quit(); } }, ICONS.power, 'Quit')),
     h('div.cloth', null, h('i.kasavu'), row,
-      h('div.actions', null, h('span.stats', { 'aria-hidden': 'true' }, bars.map((b) => b.el)), start, demo),
+      h('div.actions', null, h('span.stats', { 'aria-hidden': 'true' }, bars.map((b) => b.el)), modeBtn, start, demo),
       tip, h('p.turnphone', null, ICONS.rotate, 'Turn your phone sideways for a wider road')));
 
   let shown = null;
@@ -62,10 +62,10 @@ export function createMenu({ bus, state, progress, rewards }, open, phone) {
       if (on && shown !== id) { shown = id; row.scrollLeft = c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2; }
     }
     for (const b of bars) b.i.style.setProperty('--v', Math.min(1, STATS[b.k](VEHICLES[state.vehicle])).toFixed(3));
-    const V = VEHICLES[state.vehicle], need = (V.price || 0) - progress.coins; start.replaceChildren(...(rewards.canDrive(state.vehicle) ? ['Start ride'] : need <= 0 ? ['Buy for ', h('span.coins', null, ICONS.coin, money(V.price))] : [h('span.coins', null, ICONS.lock, `${money(need)} to go`)]));
+    const V = VEHICLES[state.vehicle], need = (V.price || 0) - progress.coins; start.replaceChildren(...(can() ? ['Start ride'] : need <= 0 ? ['Buy for ', h('span.coins', null, ICONS.coin, money(V.price))] : [h('span.coins', null, ICONS.lock, `${money(need)} to go`)]));
     purse.textContent = money(progress.coins); rank.textContent = rewards.gift().ready ? 'Gift' : `Level ${progress.level.level}`;
     seen.textContent = `${seenKinds()}/${Object.keys(WILD).length}`;
   }
-  bus.on('vehicle', sync); bus.on('progress', () => { if (state.mode === 'menu') sync(); });
+  bus.on('vehicle', sync); bus.on('mode:select', sync); bus.on('progress', () => { if (state.mode === 'menu') sync(); });
   return { el, sync, step, start };
 }

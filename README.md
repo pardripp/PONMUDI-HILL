@@ -21,6 +21,7 @@ Ponmudi is a real hill station near Thiruvananthapuram, known for the 22 hairpin
 - **Eleven vehicles that handle differently:** a heavy bus, a 350 cc single, a light commuter bike and an open-top 4x4 to start with, and seven more to buy with coins, from a scooter to a painted lorry
 - **A garage:** paint, painted side panels, clothes, helmets and upgrades
 - **Something new every day:** a daily challenge and gift, weekly missions, 30 achievements, ten driver levels, Onam, Vishu and Christmas, and rain in the monsoon months
+- **Seven ways to play:** the climb against your own ghost, bus driver, egg and tea delivery, downhill with hot brakes, endless traffic, a foggy night drive, and eight stories from the people of the hill
 - **Kerala traffic:** autos, lorries, jeeps, buses and tractors that queue, overtake and use their horns
 - **Wildlife that owns the road:** elephants, tiger, gaur, spotted deer, boar, Nilgiri tahr, peacocks and cows walk out, stop the traffic and get saved in your wildlife log
 - **People with some life in them:** they chat, look at you as you pass and wave when you sound the horn

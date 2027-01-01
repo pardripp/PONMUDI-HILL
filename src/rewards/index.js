@@ -6,7 +6,7 @@ import { UPGRADES, UPGRADE_PRICE, upgradeId, upgradeLevel, upgradesOf, SHOP, slo
 import { dayOf, weekOf, dailyChallenge, giftFor, weeklyMissions, WEEK_BONUS, festivalOn, monsoonOn, weekendVehicle } from './calendar.js';
 
 /** What driving pays. Experience is always the same number as the coins. */
-export const PAY = { overtake: 5, close: 3, pin: 5, wild: 25, finish: 100, clean: 100, star: 50, best: 50, festival: 100, monsoon: 50, other: 60, collect: 20, viewpoint: 50, rare: 50, photo: 5 };
+export const PAY = { overtake: 5, close: 3, pin: 5, wild: 25, finish: 100, clean: 100, star: 50, best: 50, festival: 100, monsoon: 50, collect: 20, viewpoint: 50, rare: 50, photo: 5 };
 const WILD = ['elephant', 'tiger', 'gaur', 'deer', 'boar', 'peacock', 'tahr', 'cow'];
 
 export function createRewards({ bus, state, progress, route }, { now = () => Date.now() } = {}) {
@@ -33,23 +33,24 @@ export function createRewards({ bus, state, progress, route }, { now = () => Dat
   // Photo mode and the album tell us what was found; paying happens here
   bus.on('collect', () => { progress.count('collectibles'); pay(PAY.collect, 'collect'); }); bus.on('viewpoint', () => { progress.count('viewpoints'); pay(PAY.viewpoint, 'viewpoint'); });
   bus.on('rare', (e) => { progress.count('rareSightings'); if (e?.first) pay(PAY.rare, 'rare'); }); bus.on('photo:taken', () => { progress.count('photos'); const d = dayOf(now()); if (shots.data.day !== d) shots.data = { day: d, n: 0 }; if (shots.data.n < 5) { shots.data.n++; shots.save(); pay(PAY.photo, 'photo'); } }); // the first five a day
+  const where = () => (state.rules?.cfg.endless ? state.rules.distance : state.player.s); // the endless road jumps back to the village, its distance does not
   bus.on('mode', ({ mode, prev }) => {
     const p = state.player; if (!p) return;
-    if (prev === 'ride' && fromS !== null && mode !== 'menu') { metres += Math.max(0, p.s - fromS); fromS = null; if (metres >= 100) { progress.count('km', Math.round(metres / 100) / 10); metres = 0; } }
-    if (mode === 'countdown' && prev !== 'paused') fresh(); if (mode === 'ride') fromS = p.s;
+    if (prev === 'ride' && fromS !== null && mode !== 'menu') { metres += Math.abs(where() - fromS); fromS = null; if (metres >= 100) { progress.count('km', Math.round(metres / 100) / 10); metres = 0; } }
+    if (mode === 'countdown' && prev !== 'paused') fresh(); if (mode === 'ride') fromS = where();
   });
 
   // ---------------------------------------------------------------- the end of a ride
   let ending = false; bus.on('achievement', (a) => { if (ending) R.lines.push([a.name, a.coins]); }); bus.on('mission', (m) => { if (ending) R.lines.push([m.name, m.coins]); });
   bus.on('result', (r) => {
     const t = now(), fest = festivalOn(t), wet = monsoonOn(t), line = (name, coins, why) => { if (coins > 0) { R.lines.push([name, coins]); pay(coins, why); } };
-    const road = R.coins; if (road) R.lines.push(['On the road', road]); ending = true;
-    r.upgraded = upgradeSum(r.vehicle); progress.count('finishes'); progress.atLeast('topKmh', Math.round(r.topSpeed * 3.6)); progress.count(`rides:${r.vehicle}`); progress.atLeast('vehiclesFinished', Object.keys(VEHICLES).filter((k) => progress.stat(`rides:${k}`)).length);
+    const extra = r.mode === 'climb' ? 0 : r.coins || 0, road = R.coins - extra; if (extra) R.lines.push(['This ride', extra]); if (road > 0) R.lines.push(['On the road', road]); ending = true;
+    r.upgraded = upgradeSum(r.vehicle); const done = !r.failed || (r.mode === 'endless' && r.distance > 2000), top = !r.failed && (['climb', 'night', 'bus'].includes(r.mode) || r.option === 'eggs'); if (top) progress.count('finishes'); progress.atLeast('topKmh', Math.round(r.topSpeed * 3.6)); if (done) progress.count(`rides:${r.vehicle}`); progress.atLeast('vehiclesFinished', Object.keys(VEHICLES).filter((k) => progress.stat(`rides:${k}`)).length);
     if (r.mode === 'climb') {
       const two = trial(r.vehicle) ? 2 : 1; line(two === 2 ? 'Reached the top, weekend double' : 'Reached the top', PAY.finish * two, 'finish'); line('Stars', r.stars * PAY.star * two, 'stars'); if (!r.hits) { progress.count('perfect'); line('Not a scratch', PAY.clean * two, 'clean'); } if (r.isBest) line('Best time', PAY.best, 'best');
       progress.count('starsWon', r.stars); progress.atLeast('bestStars', r.stars); progress.atLeast(`stars:${r.vehicle}`, r.stars); progress.atLeast('starsTotal', Object.keys(VEHICLES).reduce((n, k) => n + progress.stat(`stars:${k}`), 0));
-    } else line('Finished', PAY.other, 'finish');
-    if (fest) { line(`${fest.name} bonus`, PAY.festival, 'festival'); progress.count(`fest:${fest.id}`); progress.atLeast('festKinds', ['onam', 'vishu', 'xmas'].filter((k) => progress.stat(`fest:${k}`)).length); } if (wet) { line('Rain bonus', PAY.monsoon, 'monsoon'); progress.count('fest:monsoon'); }
+    } // the other ways to play have paid for themselves already (modes/index.js)
+    if (fest && done) { line(`${fest.name} bonus`, PAY.festival, 'festival'); progress.count(`fest:${fest.id}`); progress.atLeast('festKinds', ['onam', 'vishu', 'xmas'].filter((k) => progress.stat(`fest:${k}`)).length); } if (wet && done) { line('Rain bonus', PAY.monsoon, 'monsoon'); progress.count('fest:monsoon'); }
     prizes(); watch(r); if (R.daily) R.lines.push(['Daily challenge', R.daily]); checkWeek(); ending = false; const rest = R.coins - R.lines.reduce((n, l) => n + l[1], 0); if (rest > 0) R.lines.push(['Level gift', rest]); r.coins = R.coins; r.earned = R.lines; progress.save();
   });
   /** Things that are won, not bought. Checked again at the start, so progress joined from another device counts too. */

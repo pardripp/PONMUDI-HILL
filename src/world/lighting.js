@@ -19,7 +19,7 @@ export function createLighting(ctx, atmosphere) {
       const t = 2 * HALF / sh.mapSize.x, a = Math.round(f.dot(right) / t) * t, b = Math.round(f.dot(up) / t) * t, c = Math.round(f.dot(dir) / 4) * 4;
       f.set(0, 0, 0).addScaledVector(right, a).addScaledVector(up, b).addScaledVector(dir, c);
       sun.target.position.copy(f); sun.position.copy(f).addScaledVector(dir, DEPTH); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
-      sun.intensity = 5.2 * atmosphere.cur.sun; scene.environmentIntensity = 1.0 + 0.2 * state.env.mist;
+      const n = state.env.night; sun.color.set(n ? 0x9db8ff : 0xffdcab); sun.intensity = n ? 0.34 : 5.2 * atmosphere.cur.sun; scene.environmentIntensity = n ? 1.5 : 1.0 + 0.2 * state.env.mist;
     },
   };
 }

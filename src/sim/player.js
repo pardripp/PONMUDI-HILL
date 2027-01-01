@@ -22,8 +22,9 @@ export function createPlayer(road) {
     b.spec = specOf(kind, up);
   }
 
-  function place(s, off, speed = 0) {
-    const q = route.pointAt(s, off);
+  /** way -1 = facing down the hill */
+  function place(s, off, speed = 0, way = 1) {
+    const q = route.pointAt(s, off); if (way < 0) q.h += Math.PI;
     Object.assign(b, { x: q.x, y: q.y, z: q.z, h: q.h, s, off, r: 0, u: speed, v: 0, vx: Math.sin(q.h) * speed, vz: Math.cos(q.h) * speed, steer: 0, input: 0, throttle: 0, brake: 0, hand: 0, lean: 0,
       reverse: false, gear: 1, rpm: IDLE, cut: 0, accLon: 0, accLat: 0, slip: 0, bump: 0, crashed: false, crashT: 0, revLatch: false, stopLatch: false, brakeHeld: false, boost: 0, boosting: false });
     settle(1);
@@ -56,7 +57,7 @@ export function createPlayer(road) {
 
   /**
    * One step. c = { steer -1..1 (+left), throttle, brake, handbrake, boost, reverse, analog, sens, locked } from a person,
-   * or c.auto = { delta, throttle, brake } from the autopilot. wet 0..1.
+   * and fade (1 = cool brakes, less = hot ones that no longer bite), or c.auto = { delta, throttle, brake } from the autopilot. wet 0..1.
    */
   function step(dt, c, wet) {
     const S = b.spec, m = S.mass;
@@ -73,7 +74,7 @@ export function createPlayer(road) {
     // Boost: hold it for a burst of extra pull and top speed. Refills slowly by itself, quickly by overtaking (core.js)
     const wantBoost = !c.auto && c.boost && pd.fwd > 0.1 && !b.crashed && !c.locked; b.boosting = wantBoost && b.fuel > (b.boosting ? 0 : 0.06);
     b.fuel = clamp(b.fuel + (b.boosting ? -dt / S.boostFor : dt / BOOST_REFILL), 0, 1); b.boost = damp(b.boost, b.boosting ? 1 : 0, b.boosting ? 9 : 3, dt);
-    const fwd = pd.fwd, brk = pd.brk;
+    const fwd = pd.fwd, brk = pd.brk, bite0 = c.fade ?? 1;
     b.throttle = damp(b.throttle, Math.max(fwd, pd.rev), 12, dt); b.brake = damp(b.brake, brk, 16, dt); b.hand = damp(b.hand, H, 18, dt); b.reverse = pd.rev > 0 || (!c.auto && c.reverse) || u < -0.6;
 
     // --- steering
@@ -115,7 +116,7 @@ export function createPlayer(road) {
     const grade = -G * Math.sin(b.pitch), bumpy = (0.6 * out + 0.75 * far) * soft;
     let resist = ROLL + S.drag * u * u + bumpy + (0.05 * out + 0.14 * far) * soft * speed;
     if (fwd < 0.05 && pd.rev === 0) resist += S.engBrake * (0.25 + 0.6 * clamp(speed / topNow, 0, 1)) * (n === 1 ? 0.7 : 1);
-    resist += Math.min(brk * S.brake * (1 - 0.1 * out), muG * 0.95) + b.hand * muG * (S.bike ? 0.36 : 0.3) + (b.crashed ? 0.55 * G : 0);
+    resist += Math.min(brk * bite0 * S.brake * (1 - 0.1 * out), muG * 0.95) + b.hand * (0.4 + 0.6 * bite0) * muG * (S.bike ? 0.36 : 0.3) + (b.crashed ? 0.55 * G : 0);
     const holding = c.locked || (fwd < 0.05 && pd.rev < 0.05 && speed < 0.4); if (holding) resist += G; // hill hold
     u += (drive + grade) * dt; const cutU = resist * dt; u = Math.abs(u) <= cutU ? 0 : u - Math.sign(u) * cutU;
     if (c.locked) u = 0;
@@ -123,7 +124,7 @@ export function createPlayer(road) {
 
     // --- tyres: two passes of front axle, rear axle. Each cancels sideways sliding as far as its grip allows
     const ax = S.axle, I = S.inertia, bite = 1 - Math.exp(-dt / (S.tau * clamp(speed / 6, 0.25, 1))), cd = Math.cos(delta), sd = Math.sin(delta);
-    const used = clamp((Math.abs(drive) + (brk * S.brake)) / muG, 0, 0.8), per = m * muG * 0.5 * dt * Math.sqrt(1 - used * used * 0.8);
+    const used = clamp((Math.abs(drive) + (brk * bite0 * S.brake)) / muG, 0, 0.8), per = m * muG * 0.5 * dt * Math.sqrt(1 - used * used * 0.8);
     const mF = 1 / (1 / m + (ax * cd) ** 2 / I), mR = 1 / (1 / m + ax * ax / I), capF = per * (b.crashed ? 0.4 : 1), capR = per * (1 - (1 - S.hbGrip) * b.hand) * (b.crashed ? 0.4 : 1);
     let r = b.r, jf = 0, jr = 0;
     for (let i = 0; i < 2; i++) {

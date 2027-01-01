@@ -3,11 +3,12 @@
 // smoothly with the player's distance along the road (KEYS below).
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from '../core/noise.js';
+import { nightMist } from '../modes/rules.js';
 
 /** Shared uniform, eight vec4s, handed to every material by reference:
  *  0 cool horizon colour | 1 colour toward the sun | 2 mist colour, w = height of the mist layer (m)
  *  3 haze density, 1/haze height, mist layer density, 1/mist layer height | 4 sun direction, w = even mist density
- *  5 time, wetness, rain, sea-of-cloud opacity | 6 sun colour x strength, w = cloud cover | 7 spare */
+ *  5 time, wetness, rain, sea-of-cloud opacity | 6 sun colour x strength, w = cloud cover | 7 x = night (0 day, 1 night) */
 export const ATM = new Float32Array(32);
 
 export const ATM_GLSL = /* glsl */`
@@ -64,7 +65,7 @@ export function createAtmosphere(ctx) {
   const { scene, route, state } = ctx, env = state.env, K = keys(route), fields = ['haze', 'mist', 'layer', 'level', 'k', 'rain', 'wet', 'sun', 'cover'];
   scene.fog = new THREE.Fog(0xb4c4cc, 1, 6000); // only switches USE_FOG on; all numbers come from ATM
   const cur = {}, want = {}, api = { cur, clear: false }; let s = -1e9, time = 0, first = true;
-  const clearCool = col('#a9bfcf'), clearWarm = col('#ffcb8c'), mistClear = col('#dbe4e8'), mistDense = col('#b9c4c8'), greyCool = col('#aebabf'), greyWarm = col('#d9d6c8'), a = new THREE.Color(), sunCol = col('#ffdcab');
+  const clearCool = col('#a9bfcf'), clearWarm = col('#ffcb8c'), mistClear = col('#dbe4e8'), mistDense = col('#b9c4c8'), greyCool = col('#aebabf'), greyWarm = col('#d9d6c8'), a = new THREE.Color(), sunCol = col('#ffdcab'), moonCol = col('#b8ccff');
   const sample = (q) => {
     let i = 0; while (i < K.length - 2 && K[i + 1].s <= q) i++; const A = K[i], B = K[i + 1], t = smoothstep(A.s, B.s, q), y = route.surfaceY(clamp(q, 0, route.length));
     for (const f of fields) want[f] = f === 'level' ? lerp(A.abs ?? y + A.level, B.abs ?? y + B.level, t) : lerp(A[f], B[f], t);
@@ -89,6 +90,9 @@ export function createAtmosphere(ctx) {
       ATM[16] = env.sunDir.x; ATM[17] = env.sunDir.y; ATM[18] = env.sunDir.z; ATM[19] = cur.mist;
       ATM[20] = time % 3600; ATM[21] = cur.wet; ATM[22] = cur.rain; ATM[23] = smoothstep(route.pinEnd[17] + 20, route.pinStart[19], q);
       put(24, sunCol, cur.sun); ATM[27] = cur.cover;
+      if (env.night) { // moonlight: the same air, a small part of the light, and fog that comes and goes in patches
+        const fog = nightMist(q) * smoothstep(40, 400, q); cur.mist = Math.max(cur.mist * 0.55, cur.mist + (fog - cur.mist) * k); ATM[19] = cur.mist; ATM[28] = 1; env.mist = clamp(cur.mist / 0.018, 0, 1); env.rain = cur.rain * 0.5;
+        ATM[0] = 0.020; ATM[1] = 0.030; ATM[2] = 0.050; ATM[4] = 0.050; ATM[5] = 0.062; ATM[6] = 0.090; ATM[8] = 0.040; ATM[9] = 0.050; ATM[10] = 0.066; put(24, moonCol, 0.10); ATM[27] = Math.min(cur.cover, 0.5); } else ATM[28] = 0;
       scene.fog.color.setRGB(ATM[8], ATM[9], ATM[10]);
     },
   });

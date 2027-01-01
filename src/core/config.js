@@ -23,10 +23,13 @@ export const QUALITY = {
   medium: { name: 'medium', pixelRatio: 1.5, shadows: true,  shadowSize: 1024, drawDist: 750,  foliage: 0.7,  grass: 0.5, post: true,  particles: 0.75, aniso: 4 },
   high:   { name: 'high',   pixelRatio: 2,   shadows: true,  shadowSize: 2048, drawDist: 1200, foliage: 1,    grass: 1,   post: true,  particles: 1, aniso: 8 },
 };
-/** The same three steps for phones: sharp enough for a small dense screen, straight to the display, fewer and nearer plants */
+/** Phones: sharp enough for a small dense screen, nearer plants. Medium and up get the full picture (bloom, filmic colour,
+ *  multisampling) and High and Ultra load full-size ground and character textures. Ultra is only offered on phones. */
 export const PHONE_QUALITY = {
   low:    { ...QUALITY.low,    pixelRatio: 1.25, aniso: 2 },
-  medium: { ...QUALITY.medium, pixelRatio: 1.6,  shadowSize: 1024, drawDist: 620, reach: 'phone', post: false, particles: 0.6, aniso: 2 },
-  high:   { ...QUALITY.high,   pixelRatio: 2,    shadowSize: 1024, drawDist: 850, reach: 'medium', post: false, particles: 0.8, aniso: 4 },
+  medium: { ...QUALITY.medium, pixelRatio: 1.6,  shadowSize: 1024, drawDist: 620,  reach: 'phone',  post: true, msaa: 2, particles: 0.6, aniso: 4 },
+  high:   { ...QUALITY.high,   pixelRatio: 2,    shadowSize: 2048, drawDist: 950,  reach: 'medium', post: true, msaa: 2, particles: 0.9, aniso: 8, hd: true },
+  ultra:  { ...QUALITY.high,   pixelRatio: 2.5,  shadowSize: 2048, drawDist: 1200, reach: 'high',   post: true, msaa: 4, particles: 1,   aniso: 8, hd: true, tier: 'ultra' },
 };
+export const GRAPHICS = ['auto', 'low', 'medium', 'high', 'ultra'];
 export const FIXED_DT = 1 / 120;

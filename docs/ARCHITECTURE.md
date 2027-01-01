@@ -37,7 +37,10 @@ Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake
 On High, a frame stays around 1 million triangles and 400 draw calls. Medium and Low cut distances, shadows, fur and the number of people. Auto picks a level and changes it if the frame rate drops.
 
 ## Phones
-`src/core/device.js` decides whether this is a phone. Phones use `PHONE_QUALITY`, half-size character and animal textures, and a 60 fps cap, and they fetch the animals after the menu appears. `src/ui/touch.js` holds the thumb controls and `src/ui/phone.js` holds full screen, tilt, the back button and installing. `sw.js` keeps files for offline play. Raise its `VERSION` whenever a picture, model or sound changes.
+`src/core/device.js` decides whether this is a phone. Phones use `PHONE_QUALITY` and a 60 fps cap, and they fetch the animals after the menu appears. Low and Medium use half-size character, animal and ground colour textures; High and Ultra load them full size (`RICH.hd`, read once at start). Medium and up draw through `world/post.js`, which falls back to drawing straight to the screen if the chip can't render half-float pictures. Ultra is phone-only and gives people and animals near the camera desktop detail (`RICH.ultra`). `src/ui/touch.js` holds the thumb controls and `src/ui/phone.js` holds full screen, tilt, the back button and installing. `sw.js` keeps files for offline play. Raise its `VERSION` whenever a picture, model or sound changes.
+
+## Android app
+`android/` wraps the game in one full-screen WebView. `MainActivity.java` serves every file from inside the app at `https://appassets.androidplatform.net/` and refuses any other address, so it plays offline. The page is opened with `?app=android`, which `device.js` reads as `APP`: no service worker and no install button. `android/build.mjs` builds and signs `Ponmudi.apk` with a JDK and tools from Maven Central, with no Android SDK. Phones only install an update signed with the same key, so keep the key it makes.
 
 ## Tests
 `npm test` drives every vehicle up the whole road, rams every barrier, watches the cameras for jolts, runs traffic for minutes and checks that no plant or building touches the road.

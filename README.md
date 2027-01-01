@@ -9,6 +9,8 @@ Drive a bus, a bike or a 4x4 up a hill road in Kerala, from the palm groves to t
 
 **[Download for Windows](https://github.com/pardripp/PONMUDI-HILL/releases/latest/download/Ponmudi-Setup.exe)** · 128 MB · Windows 10 or 11 · free · works offline
 
+**[Download for Android](https://github.com/pardripp/PONMUDI-HILL/releases/latest/download/Ponmudi.apk)** · 25 MB · Android 7 or newer · free · works offline
+
 <img src="docs/media/drive.gif" width="720" alt="The Kaadan 4x4 driving into a hairpin near the top of the hill">
 
 </div>
@@ -49,7 +51,17 @@ The game picks graphics to suit your PC. If it still feels slow, choose **Low** 
 A gamepad works too: stick, triggers, and the right bumper to boost.
 
 ## On a phone
-The [browser version](https://pardripp.github.io/PONMUDI-HILL/) runs on phones, with its own graphics settings, thumb controls and full-screen landscape view.
+There are two ways to play on a phone: the Android app, or the [browser version](https://pardripp.github.io/PONMUDI-HILL/), which also works on iPhones. Both have thumb controls, full-screen landscape and graphics made for phones.
+
+### Android app
+1. On the phone, download [Ponmudi.apk](https://github.com/pardripp/PONMUDI-HILL/releases/latest/download/Ponmudi.apk) and open it.
+2. Android asks whether your browser or Files app may install unknown apps. Allow it for this once, then tap **Install**. Play Protect may say it doesn't know the app, because it isn't from the Play Store: tap **Install anyway**.
+3. Open **Ponmudi** from your apps. It needs no internet after that.
+
+To update, install the new `Ponmudi.apk` over the old one. Your settings and wildlife log stay.
+
+### Graphics on a phone
+The game picks a level for your phone. **Medium** and up add bloom, filmic colour and smoother edges, **High** adds sharper shadows, full-size textures and a longer view, and **Ultra** draws people and animals near you in full detail, as on a PC. If it stutters, choose a lower level in Settings.
 
 | | |
 |---|---|
@@ -59,7 +71,7 @@ The [browser version](https://pardripp.github.io/PONMUDI-HILL/) runs on phones, 
 - **Go, Brake, Boost, Horn and Handbrake** sit under your right thumb. **Swap sides** in Settings puts them under the left. Slide up from Go to boost, or across to brake.
 - **Keep it like an app:** tap Install in the menu on Android. On an iPhone, use Share, then Add to Home Screen. After the first visit it also works offline.
 
-To try your own changes on a phone, run `play-on-phone.bat` and open the address it shows on the same Wi-Fi. Tilt, Install and offline play only work on the online version, because they need a secure `https` address.
+To build the Android app yourself, see the notes at the top of `android/build.mjs`. To try your own changes on a phone, run `play-on-phone.bat` and open the address it shows on the same Wi-Fi. Tilt, Install and offline play only work on the online version, because they need a secure `https` address.
 
 ## Run from the code
 You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install.
@@ -86,6 +98,7 @@ Three.js and plain JavaScript modules, with no game engine and no build step.
 | `src/sim` | Physics, traffic, wildlife, collisions, cameras |
 | `src/ui` `src/audio` `src/fx` | Menus and display, sound, particles |
 | `desktop` | The Windows program and its installer |
+| `android` | The Android app |
 
 - **Physics** runs at a fixed 120 steps a second, so the game handles the same at any frame rate.
 - **The mountain** is grown around the road from the road's own curve and slope.

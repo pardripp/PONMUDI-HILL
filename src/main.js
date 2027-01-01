@@ -5,7 +5,7 @@ import { loadTerrain } from './core/terrain.js';
 import { createBus } from './core/bus.js';
 import { createSettings } from './core/settings.js';
 import { QUALITY, PHONE_QUALITY, FIXED_DT, VEHICLES } from './core/config.js';
-import { PHONE, strongPhone } from './core/device.js';
+import { PHONE, APP, RICH, strongPhone, flagshipPhone } from './core/device.js';
 
 const qs = new URLSearchParams(location.search);
 const TEST = qs.has('test');
@@ -20,7 +20,7 @@ async function load(name) {
 }
 
 function guessTier() {
-  try { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); const n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); if (PHONE) return strongPhone(n) ? 'medium' : 'low'; if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon ?(\(TM\)|TM)? ?(\d{3}M )?Graphics|Radeon \d{3}M\b/i.test(n)) return 'medium'; } catch { /* fall through */ }
+  try { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); const n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); if (PHONE) return flagshipPhone(n) ? 'high' : strongPhone(n) ? 'medium' : 'low'; if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon ?(\(TM\)|TM)? ?(\d{3}M )?Graphics|Radeon \d{3}M\b/i.test(n)) return 'medium'; } catch { /* fall through */ }
   return PHONE ? 'low' : 'high';
 }
 
@@ -30,8 +30,9 @@ async function boot() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
-  const pick = () => { const g = qs.get('q') || settings.graphics; return { ...(PHONE ? PHONE_QUALITY : QUALITY)[g === 'auto' ? autoTier : g] }; };
+  const pick = () => { const g = qs.get('q') || settings.graphics, T = PHONE ? PHONE_QUALITY : QUALITY, k = { ...(T[g === 'auto' ? autoTier : g] || T.high) }; RICH.ultra = PHONE && k.tier === 'ultra'; return k; };
   let autoTier = guessTier();
+  RICH.hd = PHONE && !!pick().hd; // texture sizes are chosen once, at start
   const ctx = {
     THREE, scene, camera, renderer, route, bus, settings, terrain: null, quality: pick(), test: TEST,
     input: { steer: 0, throttle: 0, brake: 0, handbrake: 0, boost: false, horn: false, reverseGear: false, touch: { active: false, steer: 0, throttle: 0, brake: 0, hand: 0, boost: false, horn: false } },
@@ -104,7 +105,7 @@ async function boot() {
   draw(0); try { await renderer.compileAsync?.(scene, camera); } catch { /* optional */ }
   progress(1, 'Ready'); api.ready = true; bus.emit('ready'); document.getElementById('boot')?.classList.add('done');
   if (TEST) return;
-  if (!window.desktop && window.isSecureContext && location.hostname !== 'localhost') navigator.serviceWorker?.register(new URL('../sw.js', import.meta.url)).catch(() => {});
+  if (!window.desktop && !APP && window.isSecureContext && location.hostname !== 'localhost') navigator.serviceWorker?.register(new URL('../sw.js', import.meta.url)).catch(() => {});
 
   // Adaptive resolution: trade pixels for smoothness, never the other way round quickly
   let last = performance.now(), slow = 0, fast = 0, avg = 16;

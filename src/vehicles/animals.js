@@ -2,7 +2,7 @@
 // walked with foot placement: a foot on the ground stays where it is while the body passes over it. Fur is drawn as thin
 // shells of strands over the coat. createAnimal(species, index) -> { object, update(dt, state) }; state is sim/wildlife.js'.
 import * as THREE from 'three';
-import { PHONE, smallBitmap } from '../core/device.js';
+import { PHONE, RICH, smallBitmap } from '../core/device.js';
 
 const DIR = new URL('../../assets/wild/', import.meta.url), clamp = (x, a, b) => (x < a ? a : x > b ? b : x), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const LIB = { quality: 'high' }; let loading = null;
@@ -25,7 +25,7 @@ const PARENT = { neck: 'spine', head: 'neck', armU: 'spine', armL: 'armU', armC:
 
 /** Fetch every model once. Called from the vehicles' preload. */
 export function loadAnimals(q) {
-  if (q) LIB.quality = q; const T = new THREE.TextureLoader(), tex = (f, srgb) => (PHONE ? smallBitmap(new URL(f, DIR).href, 512).then((b) => { const t = new THREE.Texture(b); t.needsUpdate = true; return t; }) : T.loadAsync(new URL(f, DIR).href)).then((t) => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 6; return t; });
+  if (q) LIB.quality = q; const T = new THREE.TextureLoader(), tex = (f, srgb) => (PHONE ? smallBitmap(new URL(f, DIR).href, RICH.hd ? 1024 : 512).then((b) => { const t = new THREE.Texture(b); t.needsUpdate = true; return t; }) : T.loadAsync(new URL(f, DIR).href)).then((t) => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 6; return t; });
   return loading ||= (async () => {
     const index = await (await fetch(new URL('index.json', DIR))).json();
     await Promise.all(FILES.map(async (n) => { const [bin, map, normal] = await Promise.all([fetch(new URL(`${n}.bin`, DIR)).then((r) => r.arrayBuffer()), tex(`${n}.webp`, true), tex(`${n}_n.webp`)]); LIB[n] = { ...index[n], map, normal, geo: index[n].lod.map((m) => geometry(bin, m)) }; }));
@@ -101,13 +101,13 @@ export function createAnimal(species, i = 0) {
   const object = new THREE.Group(); if (!LIB.ready) return { object, update() {} };
   const [file, size, tint] = pick(species, i), K = KIND[species], L = LIB[file], rig = new Rig(L), B = rig.b, inner = new THREE.Group(); object.add(inner); inner.scale.setScalar(size); inner.add(rig.root); const sphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3.4);
   const layers = [], put = (g, mat, cast) => { const m = new THREE.SkinnedMesh(g, mat); m.bind(rig.skeleton, new THREE.Matrix4()); m.boundingSphere = sphere; m.castShadow = cast; m.receiveShadow = true; inner.add(m); return m; }, base = L.geo.map((g) => put(g, coat(file, K, tint), true));
-  const hi = LIB.quality === 'high' ? (PHONE ? 4 : 9) : LIB.quality === 'medium' ? (PHONE ? 0 : 5) : 0; if (K.fur) for (const [lod, n] of [[0, hi], [1, Math.min(4, hi)]]) for (let k = 1; k <= n; k++) { const m = put(L.geo[lod], shell(file, K, tint, +(k / n).toFixed(3)), false); m.userData.lod = lod; layers.push(m); }
+  const hi = LIB.quality === 'high' ? (PHONE && !RICH.ultra ? 4 : 9) : LIB.quality === 'medium' ? (PHONE ? 0 : 5) : 0; if (K.fur) for (const [lod, n] of [[0, hi], [1, Math.min(4, hi)]]) for (let k = 1; k <= n; k++) { const m = put(L.geo[lod], shell(file, K, tint, +(k / n).toFixed(3)), false); m.userData.lod = lod; layers.push(m); }
   for (const [e, r] of L.eyes) for (const s of [1, -1]) { const m = new THREE.Mesh(eyeball(K), eyeMat); m.scale.setScalar(r); m.position.set(e[0] * s, e[1], e[2]).sub(rig.a.head); m.rotation.set(0, s > 0 ? -0.75 : Math.PI + 0.75, 0); if (species === 'tiger') m.rotation.y = s > 0 ? -1.15 : Math.PI + 1.15; B.head.add(m); }
   // the peacock's train: folded behind it, opened as a fan
   let fan = null; if (species === 'peacock') { const g = new THREE.PlaneGeometry(1, 1, 24, 12), P = g.attributes.position; for (let k = 0; k < P.count; k++) { const x = P.getX(k) * 2, y = P.getY(k) + 0.5; g.attributes.uv.setY(k, 1 - g.attributes.uv.getY(k)); P.setXYZ(k, x * 1.12, y * 1.22 - 0.055, 0.26 * (x * x * 0.6 + y * y * 0.5)); } g.computeVertexNormals(); fan = new THREE.Group(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: LIB.fan, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.15 })); m.castShadow = m.receiveShadow = true; fan.add(m); fan.position.set(0, 0.03, -0.13); B.spine.add(fan); if (i) fan.visible = false; }
 
   let t = i * 1.9, amp = 0, run = 0, call = 0, look = 0, hold = 0, open = 0, blink = 0, lodNow = -1, px = 0; const st = [0, 0, 0, 0], legLen = rig.legs[0].reach + rig.legs[0].C, ele = species === 'elephant', tails = rig.list.filter((b) => b.name.startsWith('tail')), trunk = rig.list.filter((b) => b.name.startsWith('trunk')), wp = new THREE.Vector3();
-  function lod(d) { const k = d < (PHONE ? 9 : 17) ? 0 : d < (PHONE ? 30 : 48) ? 1 : 2; if (k === lodNow) return; lodNow = k; base.forEach((m, j) => { m.visible = j === k; }); for (const m of layers) m.visible = m.userData.lod === k; }
+  function lod(d) { const lite = PHONE && !RICH.ultra, k = d < (lite ? 9 : 17) ? 0 : d < (lite ? 30 : 48) ? 1 : 2; if (k === lodNow) return; lodNow = k; base.forEach((m, j) => { m.visible = j === k; }); for (const m of layers) m.visible = m.userData.lod === k; }
   function update(dt, v, cam) {
     t += dt; const sp = v.speed / size; amp = damp(amp, clamp(sp / 0.35, 0, 1), 5, dt); run = damp(run, ss(3.2, 5.2, sp), 4, dt); call = damp(call, v.call > 0 ? 1 : 0, 4.5, dt); look = damp(look, v.look || 0, 3, dt); hold = damp(hold, v.act === 'hold' ? 1 : 0, 2, dt);
     const S = K.stride * (1 + 1.5 * run), duty = K.duty - 0.24 * run, ph = v.gait / size / S, w2 = Math.PI * 2, breathe = Math.sin(t * 1.7);

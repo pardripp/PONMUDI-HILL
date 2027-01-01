@@ -26,12 +26,16 @@ export function createPost(ctx) {
       gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }`, { t: { value: null }, b: { value: null }, aspect: { value: 1.6 } }, { toneMapped: true });
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(sc, cam); };
   const free = () => { main?.dispose(); chain.forEach((c) => c.dispose()); main = null; chain = []; };
+  // Some phone chips cannot draw into half-float pictures, or not with multisampling. Then the game draws straight to the screen.
+  const ext = (n) => { try { return renderer.extensions.has(n); } catch { return false; } }, full = () => ext('EXT_color_buffer_float'), canHDR = () => full() || ext('EXT_color_buffer_half_float');
+  const complete = (t) => { const gl = renderer.getContext(); renderer.setRenderTarget(t); const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; renderer.setRenderTarget(null); return ok; };
   const build = () => {
     free(); if (!on) return; const o = { type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false };
-    main = new THREE.WebGLRenderTarget(w, h, { ...o, samples, depthBuffer: true }); for (let i = 1; i <= LEVELS; i++) chain.push(new THREE.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...o, depthBuffer: false }));
+    main = new THREE.WebGLRenderTarget(w, h, { ...o, samples: full() ? samples : 0, depthBuffer: true }); for (let i = 1; i <= LEVELS; i++) chain.push(new THREE.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...o, depthBuffer: false }));
+    if (!complete(main) || !complete(chain[0])) { console.warn('[post] this device cannot draw the HDR picture; drawing straight to the screen'); free(); on = false; }
   };
   return {
-    setQuality(q) { const n = q.name === 'high' ? 4 : 2; if (q.post !== on || n !== samples) { on = q.post; samples = n; build(); } },
+    setQuality(q) { const n = q.msaa ?? (q.name === 'high' ? 4 : 2), p = !!q.post && canHDR(); if (p !== on || n !== samples) { on = p; samples = n; build(); } },
     resize(W, H, pr) { const a = Math.max(2, Math.floor(W * pr)), b = Math.max(2, Math.floor(H * pr)); if (a === w && b === h && (main || !on)) return; w = a; h = b; build(); },
     render() {
       if (!on || !main) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }

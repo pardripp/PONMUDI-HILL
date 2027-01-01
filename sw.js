@@ -1,6 +1,6 @@
 // Lets the web version start fast the second time and run without internet, like an installed app.
 // Pictures, models and sounds never change within a version, so they are kept. Code is always checked for updates first.
-const VERSION = 'ponmudi-1.1.0', KEEP = /\.(webp|bin|mp3|woff2|png|svg|jpg)$/, SKIP = /\/docs\//;
+const VERSION = 'ponmudi-1.4.0', KEEP = /\.(webp|bin|mp3|woff2|png|svg|jpg)$/, SKIP = /\/docs\//;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k.startsWith('ponmudi-') && k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

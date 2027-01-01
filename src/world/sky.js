@@ -8,11 +8,11 @@ const SKY_GLSL = /* glsl */`
 uniform sampler2D tCloud; uniform float uEnv; varying vec3 vDir;
 // x = opacity, y = thickness. Mip bias keeps the painted noise soft: clouds have no crisp pixels
 vec2 cloud(vec2 p, float cover) { float a = texture2D(tCloud, p, 2.4).r, b = texture2D(tCloud, p * 2.3 + 0.37, 2.2).r, c = texture2D(tCloud, p * 6.1 + 0.11, 1.8).r, d = a * 0.62 + b * 0.27 + c * 0.13; return vec2(smoothstep(0.98 - cover - 0.10, 0.98 - cover + 0.34, d), d); }
-float star(vec3 v) { vec3 p = v * 150.0, c = floor(p), f = fract(p) - 0.5; float h = fract(sin(dot(c, vec3(12.99, 78.23, 37.72))) * 43758.5); vec3 o = (vec3(fract(h * 91.7), fract(h * 47.3), fract(h * 23.1)) - 0.5) * 0.6; return step(0.972, h) * smoothstep(0.16, 0.0, length(f - o)) * (0.3 + 0.7 * fract(h * 613.0)) * (0.8 + 0.2 * sin(uAtm[5].x * 2.0 + h * 400.0)); }
+float star(vec3 v) { vec3 p = v * 110.0, c = floor(p), f = fract(p) - 0.5; float h = fract(sin(dot(c, vec3(12.99, 78.23, 37.72))) * 43758.5); vec3 o = (vec3(fract(h * 91.7), fract(h * 47.3), fract(h * 23.1)) - 0.5) * 0.6; return step(0.955, h) * smoothstep(0.16, 0.0, length(f - o)) * (0.3 + 0.7 * fract(h * 613.0)) * (0.8 + 0.2 * sin(uAtm[5].x * 2.0 + h * 400.0)); }
 vec3 nightSky(vec3 v) {
   float up = max(v.y, 0.0), m = max(dot(v, uAtm[4].xyz), 0.0), t = uAtm[5].x; vec3 c = mix(vec3(0.030, 0.044, 0.075), vec3(0.004, 0.008, 0.022), pow(up, 0.45));
   float face = smoothstep(0.99962, 0.99975, m), k = 0.0; vec2 q = v.xz / (v.y + 0.16); if (v.y > 0.0) k = cloud(q * 0.20 + vec2(t * 0.0011, t * 0.0004), uAtm[6].w).x * smoothstep(0.015, 0.16, v.y);
-  c += uEnv > 0.5 ? vec3(0.0) : vec3(0.85, 0.9, 1.0) * star(v) * 0.9 * smoothstep(0.02, 0.25, v.y); c = mix(c, vec3(0.030, 0.036, 0.050) + vec3(0.10, 0.11, 0.13) * pow(m, 24.0), k * 0.85);
+  c += uEnv > 0.5 ? vec3(0.0) : vec3(0.85, 0.9, 1.0) * star(v) * 3.2 * smoothstep(0.02, 0.25, v.y); c = mix(c, vec3(0.030, 0.036, 0.050) + vec3(0.10, 0.11, 0.13) * pow(m, 24.0), k * 0.85);
   c += vec3(0.62, 0.72, 0.95) * (pow(m, 900.0) * 0.16 + pow(m, 60.0) * 0.035); if (uEnv < 0.5) c = mix(c, vec3(1.5, 1.45, 1.3) * (0.80 + 0.25 * texture2D(tCloud, v.xy * 22.0, 1.0).r), face * (1.0 - k * 0.8));
   vec4 f = atmFog(vec3(v.x, max(v.y, 0.0), v.z) * 9000.0); return mix(c, f.rgb, f.a * (1.0 - face * 0.5));
 }

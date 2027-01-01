@@ -52,13 +52,13 @@ export async function create(ctx) {
 
   function clear() { rules?.dispose(); rules = st.rules = null; double?.dispose(); double = track = null; rival = false; lead = null; scenery.clear(); core?.traffic.tune(); }
   function plan() {
-    const option = optionOf(sel); cfg = configOf(sel, option); clear(); borrow(cfg.vehicle || MODES[sel].vehicle); st.rideMode = sel; night(cfg.night);
+    const option = optionOf(sel); cfg = configOf(sel, option); if (sel === 'story') box.data.option.story = option; clear(); borrow(cfg.vehicle || MODES[sel].vehicle); st.rideMode = sel; night(cfg.night);
     if (sel !== 'climb') {
       rules = st.rules = createRules(cfg, { road, state: st, bus, kind: st.vehicle, herd, carryOn: (s, tune) => { core.traffic.tune(tune); core.carryOn(s); } });
       if (cfg.slack) rules.limit = Math.round(rules.par * cfg.slack); if (cfg.endless) core.traffic.tune(trafficFor(0)); else if (cfg.crowd) core.traffic.tune(cfg.crowd);
       scenery.set(cfg, rules);
     }
-    if (cfg.rival) { rules.cfg = cfg = { ...cfg, rivalTime: Math.round(rules.par) }; track = rivalTrack(road, { start: cfg.start, goal: cfg.goal, vehicle: 'splendor', time: cfg.rivalTime }); rival = true; } else if (sel === 'climb' && box.data.ghost) { const text = store.get(GHOST + st.vehicle); track = text ? unpackTrack(text) : null; }
+    if (cfg.rival) { cfg.rivalTime = Math.round(rules.par); track = rivalTrack(road, { start: cfg.start, goal: cfg.goal, vehicle: 'splendor', time: cfg.rivalTime }); rival = true; } else if (sel === 'climb' && box.data.ghost) { const text = store.get(GHOST + st.vehicle); track = text ? unpackTrack(text) : null; }
     if (track) { double = createDouble(ctx, track.vehicle, { ghost: true }); double.pose(track.at(0, pose), 0); double.fade(0); }
     recorder.start({ vehicle: st.vehicle, mode: sel, dir: cfg.dir || 1, option });
     return { s: cfg.start, dir: cfg.dir || 1, finish: cfg.goal, vehicle: st.vehicle };

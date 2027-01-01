@@ -4,6 +4,7 @@ import { createMenu } from './menu.js';
 import { createHud } from './hud.js';
 import { createTouch } from './touch.js';
 import { createPhone } from './phone.js';
+import { createModes } from './modes.js';
 import { PHONE } from '../core/device.js';
 import { createPause, createSettingsPanel, createHelp, createWild, createFinish } from './panels.js';
 
@@ -18,9 +19,9 @@ export async function create(ctx) {
 
   const stack = []; // open dialogs, last one is on top
   const veil = h('div.veil');
-  const phone = createPhone(ctx), menu = createMenu(ctx, open, phone), hud = createHud(ctx), touch = createTouch(ctx, phone);
-  const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close, phone), help: createHelp(ctx, open, close), wild: createWild(ctx, open, close), finish: createFinish(ctx) };
-  root.append(menu.el, hud.el, touch.el, hud.count, veil);
+  const phone = createPhone(ctx), hud = createHud(ctx), modes = createModes(ctx, open, close, hud), menu = createMenu(ctx, open, phone, modes.button), touch = createTouch(ctx, phone);
+  const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close, phone), help: createHelp(ctx, open, close), wild: createWild(ctx, open, close), finish: createFinish(ctx), ...modes.panels };
+  root.append(modes.veil, menu.el, hud.el, touch.el, hud.count, veil);
 
   // ------------------------------------------------------------ dialogs
   function show() {
@@ -55,7 +56,7 @@ export async function create(ctx) {
     if (mode === 'demo') hud.message('demo', touchOn ? 'Demo ride. Touch a pedal to drive it yourself.' : 'Demo ride. Press any drive key to take the wheel.');
     if (mode === 'countdown' && touchOn && innerHeight > innerWidth) hud.message('rotate', 'Turn your phone sideways for a wider road');
     if (mode === 'paused') open('pause');
-    if (mode === 'finished') open('finish');
+    if (mode === 'finished') open(modes.finishFor(state.result));
     drive();
   }
   bus.on('mode', onMode); bus.on('cmd:start', () => hud.clearPins()); bus.on('cmd:demo', () => hud.clearPins());
@@ -85,7 +86,7 @@ export async function create(ctx) {
     if (e.code === 'KeyM') { eat(e); return bus.emit('cmd:mute'); }
     if (e.code === 'Escape' || (e.code === 'KeyP' && !typing)) {
       if (top === 'pause') { eat(e); bus.emit('ui:click'); return bus.emit('cmd:resume'); }
-      if (top === 'finish') { eat(e); return e.code === 'Escape' ? bus.emit('cmd:home') : undefined; }
+      if (top === 'finish' || top === 'modeend') { eat(e); return e.code === 'Escape' ? bus.emit('cmd:home') : undefined; }
       if (top) { eat(e); return close(); }
       if (riding(state.mode)) { eat(e); bus.emit('ui:click'); return bus.emit('cmd:pause'); }
       return;
@@ -124,7 +125,7 @@ export async function create(ctx) {
   layout(); drive(); root.dataset.mode = state.mode;
   return {
     setQuality() {},
-    update(dt) { if (root.dataset.mode !== 'menu') hud.update(dt, showFps); if (touchOn && state.player) { touch.fuel(state.player.fuel ?? 1); touch.update(); } watchStuck(dt); },
+    update(dt) { if (root.dataset.mode !== 'menu') { hud.update(dt, showFps); modes.update(dt); } if (touchOn && state.player) { touch.fuel(state.player.fuel ?? 1); touch.update(); } watchStuck(dt); },
   };
 }
 

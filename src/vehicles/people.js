@@ -21,7 +21,7 @@ export function loadPeople() {
 }
 /** Skin lets a little red light through where it turns away from the sun. Warm tones only, so cloth stays cloth. */
 function skinGlow(m) {
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float warm = smoothstep(.06, .22, diffuseColor.r - diffuseColor.b) * smoothstep(.9, .5, diffuseColor.r); float rim = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.5); reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.20, .06, .035) * warm * (.25 + .7 * rim); }'); }; m.customProgramCacheKey = () => 'person';
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float warm = smoothstep(.06, .22, diffuseColor.r - diffuseColor.b) * smoothstep(.9, .5, diffuseColor.r); float rim = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.5);\n#ifdef USE_FOG\n warm *= 1.0 - 0.96 * uAtm[7].x; // blood under the skin needs daylight\n#endif\n reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.20, .06, .035) * warm * (.25 + .7 * rim); }'); }; m.customProgramCacheKey = () => 'person';
 }
 function geometry(buf, [off, n, a, b, c, d, nm]) {
   let p = off; const take = (C, k) => { const x = new C(buf, p, n * k); p += x.byteLength; return x; }, g = new THREE.BufferGeometry(), P = take(Int16Array, 4), f = new Float32Array(n * 3), N = take(Int8Array, 4), nn = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { f[i * 3 + k] = P[i * 4 + k] / 10000; nn[i * 3 + k] = N[i * 4 + k] / 127; }

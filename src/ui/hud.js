@@ -13,12 +13,12 @@ export function createHud(ctx) {
   const btn = (icon, label, cmd) => h('button.btn.round', { type: 'button', 'aria-label': label, title: label, onclick: (e) => { bus.emit('ui:click'); cmd(); if (e.detail) e.currentTarget.blur(); } }, icon);
 
   // --- Milestone and route strip
-  const km = h('b'), alt = h('span.flag'), next = h('span.next');
+  const place = h('span', null, 'Ponmudi'), km = h('b'), alt = h('span.flag'), next = h('span.next');
   const span = route.finishS - route.startS, frac = (s) => Math.min(1, Math.max(0, (s - route.startS) / span));
   const ticks = route.pins.map((p) => h('i.tick', { style: `--at:${frac(route.pinMid[p.pin]).toFixed(4)}` }));
   const nextAt = h('div.at', null, next), here = h('div.here', null, h('i.arrow'), alt);
   const rail = h('div.rail', null, h('i.done'), ticks, nextAt, here);
-  const routeEl = h('div.route', { role: 'img', 'aria-label': 'Progress up the mountain' }, h('div.stone', null, h('span', null, 'Ponmudi'), h('span.km', null, km, ' km')), rail);
+  const routeEl = h('div.route', { role: 'img', 'aria-label': 'Progress up the mountain' }, h('div.stone', null, place, h('span.km', null, km, ' km')), rail);
 
   // --- Clock and buttons
   const time = h('span.time', { role: 'timer', 'aria-label': 'Ride time' });
@@ -55,7 +55,7 @@ export function createHud(ctx) {
   const el = h('section.hud', { 'aria-label': 'Ride display' }, routeEl, top, boost, dial, pinCard, cheer, wild, msg, fps);
 
   const set = {
-    km: liveText(km), alt: liveText(alt), next: liveText(next), time: liveText(time), speed: liveText(speed), gear: liveText(gear), fps: liveText(fps),
+    place: liveText(place), km: liveText(km), alt: liveText(alt), next: liveText(next), time: liveText(time), speed: liveText(speed), gear: liveText(gear), fps: liveText(fps),
     p: liveVar(rail, '--p'), nextAt: liveVar(rail, '--n'), rev: liveVar(dial, '--rev'), fuel: liveVar(boost, '--f'), boosting: liveClass(boost, 'burn'), empty: liveClass(boost, 'empty'), rush: liveClass(el, 'rush'), hot: liveClass(dial, 'hot'), idle: liveClass(el, 'idle'), last: liveClass(rail, 'last'),
   };
   let passed = -1;
@@ -64,7 +64,7 @@ export function createHud(ctx) {
   const queue = []; let pinLeft = 0, gap = 0;
   const showPin = (e) => {
     pinNo.textContent = e.pin; pinName.textContent = e.name; pinMal.textContent = e.mal;
-    pinArrow.classList.toggle('right', route.curvatureAt(route.pinMid[e.pin]) < 0);
+    pinArrow.classList.toggle('right', route.curvatureAt(route.pinMid[e.pin]) * (ctx.sim?.core?.way || 1) < 0);
     pinCard.classList.add('on'); pinLeft = 2.6;
   };
   bus.on('pin', (e) => { queue.push(e); while (queue.length > 2) queue.shift(); });
@@ -86,16 +86,18 @@ export function createHud(ctx) {
 
   let revShown = 0;
   return {
-    el, count, message, clearPins, beat,
+    el, count, message, clearPins, beat, say,
     stopCount() { goLeft = 0; count.classList.remove('on'); },
     setMuted(m) { mute.classList.toggle('off', m); mute.setAttribute('aria-label', m ? 'Turn sound on' : 'Mute'); mute.title = m ? 'Turn sound on' : 'Mute'; },
     update(dt, showFps) {
       const p = state.player; if (!p) return;
-      const f = frac(p.s), n = route.nextPin(p.s);
-      set.p(f.toFixed(3)); set.km((Math.max(0, route.finishS - p.s) / 1000).toFixed(1));
+      const core = ctx.sim?.core, way = core?.way || 1, R = state.rules, goal = core?.goal ?? R?.stops.at(-1)?.s ?? route.finishS; // up or down, and where this ride ends
+      const f = frac(p.s), up = route.nextPin(p.s), n = way > 0 ? up : up - 1;
+      set.p(f.toFixed(3)); set.km((R?.cfg.endless ? R.distance / 1000 : Math.max(0, (goal - p.s) * way) / 1000).toFixed(1));
+      set.place(R?.cfg.endless ? 'Driven' : goal > route.finishS - 60 ? 'Ponmudi' : 'To go');
       set.alt(`${Math.round(route.altitudeAt(p.s) / 5) * 5} m`);
-      set.last(n > 22); if (n <= 22) { set.next(String(n)); set.nextAt(frac(route.pinMid[n]).toFixed(4)); }
-      if (n - 1 !== passed) { passed = n - 1; ticks.forEach((t, i) => t.classList.toggle('past', i < passed)); }
+      const none = n > 22 || n < 1 || (way < 0 && route.pinMid[n] < goal) || (way > 0 && goal < route.pinStart[n]); set.last(none); if (!none) { set.next(String(n)); set.nextAt(frac(route.pinMid[n]).toFixed(4)); }
+      if (up - 1 !== passed) { passed = up - 1; ticks.forEach((t, i) => t.classList.toggle('past', i < passed)); }
       set.time(clock(state.rideTime));
       set.speed(String(kmh(p.speed)));
       set.gear(p.reverse || p.speed < -0.3 ? 'R' : String(p.gear || 1));

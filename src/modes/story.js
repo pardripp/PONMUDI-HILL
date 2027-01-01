@@ -28,7 +28,7 @@ export const CHAPTERS = [
   { id: 'night', who: 'chechi', vehicle: 'bullet', title: 'Medicine at midnight', task: 'Bring the medicine to the summit in time.',
     intro: ['There is a baby with a fever at the summit, and the medicine is here in the village.', 'The fog is thick tonight. Be quick, but arrive.'],
     done: 'The fever is going down. Her mother wants to know your name.', fail: { time: 'We had to send for the ambulance. She is safe, but it was close.' },
-    ride: { start: START, goal: TOP, night: true, pace: 10.4, slack: 1.3 } },
+    ride: { start: START, goal: TOP, night: true, pace: 10.4, slack: 1.4 } },
   { id: 'brakes', who: 'ammavan', vehicle: 'ksrtc', title: 'One last time down', task: 'Bring the old bus down without cooking the brakes.',
     intro: ['Thirty-one years I drove this bus. Today she goes to the workshop, and my knees will not let me.', 'Brake early, then let go and let them breathe. If they glow, it is over.'],
     done: 'You drove her the way I would have. Almost.', fail: { brakes: 'Smell that? That is thirty-one years of brakes, gone in one morning.', time: 'The workshop has closed for the day.' },

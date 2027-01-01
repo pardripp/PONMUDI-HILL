@@ -72,23 +72,25 @@ export function createHelp(_, open, close) {
 }
 
 // ---------------------------------------------------------------- Finish: the milestone at 0 km
+/** A button that shows only its picture when there is little room */
+export const mini = (b) => { const t = b.lastChild; b.append(h('span', null, t.textContent)); t.remove(); b.classList.add('mini'); b.title = b.textContent; b.setAttribute('aria-label', b.textContent); return b; };
 export function createFinish(ctx) {
   const { bus, state } = ctx;
   const go = (cmd) => () => { bus.emit('ui:click'); bus.emit(cmd); };
   const time = h('b.big'), flag = h('p.flagline'), best = h('dd'), hits = h('dd'), top = h('dd'), over = h('dd'), beasts = h('p.beasts');
   const stars = h('div.stars', { role: 'img' }, ICONS.star, ICONS.star, ICONS.star);
-  const shareBtn = btn('.line', ICONS.share, 'Share', share), shareText = shareBtn.lastChild;
+  const shareBtn = mini(btn('.line', ICONS.share, 'Share', share)), shareText = shareBtn.lastChild;
   const el = h('section.board.finish', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'finish-title', tabindex: '-1' },
     GABLE, h('header', null, h('h2', { id: 'finish-title' }, 'Ponmudi', h('span.ml', { lang: 'ml' }, 'പൊന്മുടി')), h('p.zero', null, h('b', null, '0'), ' km')), h('i.kasavu'),
     h('div.body', null, h('div.score', null, time, flag, stars),
       h('dl.facts', null, h('div', null, h('dt', null, 'Best'), best), h('div', null, h('dt', null, 'Overtakes'), over), h('div', null, h('dt', null, 'Hits'), hits), h('div', null, h('dt', null, 'Top speed'), top)), beasts),
-    h('footer', null, btn('.go', ICONS.retry, 'Ride again', go('cmd:restart')), btn('.line.homeward', ICONS.home, 'Main menu', go('cmd:home')), btn('.line', ICONS.play, 'Replay', go('cmd:replay')), btn('.line', ICONS.picture, 'Photo', go('cmd:photo')), shareBtn));
+    h('footer', null, btn('.go', ICONS.retry, 'Ride again', go('cmd:restart')), btn('.line.homeward', ICONS.home, 'Main menu', go('cmd:home')), btn('.line', ICONS.play, 'Replay', go('cmd:replay')), mini(btn('.line', ICONS.picture, 'Photo', go('cmd:photo'))), shareBtn));
 
   async function share() {
     bus.emit('ui:click'); const r = state.result; if (!r) return;
     const local = !!window.desktop || /^(localhost|127\.|\[::1)/.test(location.hostname), url = local ? undefined : /androidplatform\.net$/.test(location.hostname) ? SITE : location.origin + location.pathname;
     const text = `I took the ${VEHICLES[state.vehicle].label} up Ponmudi's 22 hairpins in ${clock(r.time, true)}. ${r.stars} of 3 stars, ${r.hits === 1 ? '1 hit' : `${r.hits} hits`}.`;
-    const say = (t) => { shareText.textContent = t; setTimeout(() => { shareText.textContent = 'Share'; }, 2200); };
+    const say = (t) => { shareText.textContent = t; shareBtn.classList.add('said'); setTimeout(() => { shareText.textContent = 'Share'; shareBtn.classList.remove('said'); }, 2200); };
     try {
       if (navigator.share) { await navigator.share({ title: 'Ponmudi: 22 Hairpins', text, url }); return; }
       await navigator.clipboard.writeText(url ? `${text} ${url}` : text); say('Copied');

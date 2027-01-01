@@ -3,6 +3,7 @@ import { MODES, CARGO } from '../modes/list.js';
 import { PEOPLE_OF_THE_HILL as FOLK } from '../modes/story.js';
 import { ICONS, GABLE } from './icons.js';
 import { pic } from './menu.js';
+import { mini } from './panels.js';
 import { h, liveText, liveVar, liveClass, clock, kmh } from './dom.js';
 
 const css = h('link', { rel: 'stylesheet', href: new URL('./modes.css', import.meta.url).href });
@@ -74,7 +75,7 @@ export function createModes(ctx, open, close, hud) {
 
   // ---------------------------------------------------------------- the finish board
   const eTitle = h('span'), eMal = h('span.ml', { lang: 'ml' }), eBig = h('b.big'), eFlag = h('p.flagline'), eStars = h('div.stars', { role: 'img' }, ICONS.star, ICONS.star, ICONS.star), eFacts = h('dl.facts'), eTalk = h('div.reply'), eAgain = btn('.go', ICONS.retry, 'Ride again', send('cmd:restart')), again = eAgain.lastChild, eNext = btn('.go', ICONS.play, 'Next story', () => { const id = state.result?.next; click(); if (id) { modes.select('story', id); bus.emit('cmd:home'); open('story'); } });
-  const end = h('section.board.finish.modeend', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'modeend-title', tabindex: '-1' }, GABLE, h('header', null, h('h2', { id: 'modeend-title' }, eTitle, eMal)), h('i.kasavu'), h('div.body', null, eTalk, h('div.score', null, eBig, eFlag, eStars), eFacts), h('footer', null, eNext, eAgain, btn('.line', ICONS.home, 'Main menu', send('cmd:home'))));
+  const end = h('section.board.finish.modeend', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'modeend-title', tabindex: '-1' }, GABLE, h('header', null, h('h2', { id: 'modeend-title' }, eTitle, eMal)), h('i.kasavu'), h('div.body', null, eTalk, h('div.score', null, eBig, eFlag, eStars), eFacts), h('footer', null, eNext, eAgain, btn('.line', ICONS.home, 'Main menu', send('cmd:home')), mini(btn('.line', ICONS.play, 'Replay', send('cmd:replay'))), mini(btn('.line', ICONS.picture, 'Photo', send('cmd:photo')))));
   function fill() {
     const r = state.result; if (!r) return; const M = MODES[r.mode], c = r.mode === 'story' ? modes.story.chapter(r.option) : null, facts = [], F = (k, v) => facts.push(h('div', null, h('dt', null, k), h('dd', null, String(v)))), K = r.load && CARGO[r.load];
     eTitle.textContent = c ? c.title : M.name; eMal.textContent = c ? '' : M.mal; end.classList.toggle('failed', !!r.failed && r.mode !== 'endless'); end.classList.toggle('record', !!r.isBest);

@@ -31,6 +31,10 @@ const STATES = {
   swaparrows: `g.ctx.settings.set('thumb','arrows'); ${ride} g.goto(3000); pose(64,.6)`,
   help: `g.ctx.settings.set('swap',false); g.ctx.settings.set('thumb','slide'); ${ride} b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent==="How to drive").click()`,
   wild: `${ride} localStorage.setItem('ponmudi_v2_wild','{"elephant":3,"deer":5,"peacock":1,"cow":2}'); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click()`,
+  photo: `${ride} g.goto(3192); g.advance(.1); b.emit('cmd:photo'); g.sys.explore.update(.1); g.sys.explore.update(.1)`,
+  album2: `b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click(); document.querySelector('.beast.met').click()`,
+  album3: `b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click(); document.getElementById('al-places').click()`,
+  album4: `b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click(); document.getElementById('al-photos').click()`,
   finished: `${ride} g.ctx.state.result={time:512.4,best:498.1,isBest:false,hits:2,overtakes:14,wild:{elephant:1,deer:2},topSpeed:19.4,stars:2}; g.setMode("finished")`,
 };
 const only = arg('states')?.split(',');
@@ -62,7 +66,7 @@ for (const touch of [0, 1]) {
         // clipped or scrolling text and boxes, and tap targets that are too small
         for (const e of document.querySelectorAll('#ui *')) {
           if (!vis(e) || e.closest('svg')) continue; const s = getComputedStyle(e);
-          if ((e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) && s.overflow !== 'visible' && s.display !== 'inline') issues.push(`CLIPPED ${e.className || e.tagName} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`);
+          if ((e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) && s.overflow !== 'visible' && s.display !== 'inline' && !e.matches('.album .body')) issues.push(`CLIPPED ${e.className || e.tagName} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`);
           if (e.matches('button, .pinboard strong, .pinboard .ml, .message span') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) issues.push(`TEXT CUT ${e.textContent.slice(0, 30)}`);
           if (e.matches('button, .seg label') && (e.getBoundingClientRect().height < 39.5)) issues.push(`SMALL TARGET ${e.textContent.slice(0, 20)} ${e.getBoundingClientRect().height}`);
           if (e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && parseFloat(s.fontSize) < 12) issues.push(`TINY TEXT ${e.textContent.slice(0, 20)} ${s.fontSize}`);

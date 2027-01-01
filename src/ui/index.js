@@ -5,6 +5,8 @@ import { createHud } from './hud.js';
 import { createTouch } from './touch.js';
 import { createPhone } from './phone.js';
 import { PHONE } from '../core/device.js';
+import { createGarage } from './garage.js';
+import { createGoals, createNotes } from './goals.js';
 import { createPause, createSettingsPanel, createHelp, createWild, createFinish } from './panels.js';
 
 const DRIVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
@@ -19,14 +21,15 @@ export async function create(ctx) {
   const stack = []; // open dialogs, last one is on top
   const veil = h('div.veil');
   const phone = createPhone(ctx), menu = createMenu(ctx, open, phone), hud = createHud(ctx), touch = createTouch(ctx, phone);
-  const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close, phone), help: createHelp(ctx, open, close), wild: createWild(ctx, open, close), finish: createFinish(ctx) };
+  const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close, phone), help: createHelp(ctx, open, close), wild: createWild(ctx, open, close), finish: createFinish(ctx), garage: createGarage(ctx, close), goals: createGoals(ctx, close) };
+  const notes = createNotes(ctx); hud.el.append(notes.el);
   root.append(menu.el, hud.el, touch.el, hud.count, veil);
 
   // ------------------------------------------------------------ dialogs
   function show() {
     const top = stack[stack.length - 1];
     for (const k in panels) { const e = panels[k].el; if (k === top) { if (!e.parentNode) root.append(e); } else e.remove(); }
-    veil.classList.toggle('on', stack.length > 0);
+    veil.classList.toggle('on', stack.length > 0); veil.classList.toggle('clear', top === 'garage'); state.garage = top === 'garage';
     for (const e of [menu.el, hud.el, touch.el]) e.inert = stack.length > 0;
   }
   let returnTo = null;
@@ -37,7 +40,7 @@ export async function create(ctx) {
   }
   function close() {
     bus.emit('ui:click'); stack.pop(); show(); const top = stack[stack.length - 1];
-    if (top) (panels[top].el.querySelector('.btn.go') || panels[top].el).focus({ preventScroll: true }); else if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+    if (!top && state.mode === 'menu') menu.sync(); if (top) (panels[top].el.querySelector('.btn.go') || panels[top].el).focus({ preventScroll: true }); else if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
   }
   const closeAll = () => { stack.length = 0; show(); };
 
@@ -124,7 +127,7 @@ export async function create(ctx) {
   layout(); drive(); root.dataset.mode = state.mode;
   return {
     setQuality() {},
-    update(dt) { if (root.dataset.mode !== 'menu') hud.update(dt, showFps); if (touchOn && state.player) { touch.fuel(state.player.fuel ?? 1); touch.update(); } watchStuck(dt); },
+    update(dt) { notes.update(dt); if (root.dataset.mode !== 'menu') hud.update(dt, showFps); if (touchOn && state.player) { touch.fuel(state.player.fuel ?? 1); touch.update(); } watchStuck(dt); },
   };
 }
 

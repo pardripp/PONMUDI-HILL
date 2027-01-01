@@ -18,7 +18,9 @@ Drive a bus, a bike or a 4x4 up a hill road in Kerala, from the palm groves to t
 ## The game
 Ponmudi is a real hill station near Thiruvananthapuram, known for the 22 hairpin bends on the way up. This game is a 6.9 km version of that climb. You start in a village on the highway and pass through rainforest, tea estates, mist and open grassland before you reach the top.
 
-- **Four vehicles that handle differently:** a heavy bus, a 350 cc single, a light commuter bike and an open-top 4x4
+- **Eleven vehicles that handle differently:** a heavy bus, a 350 cc single, a light commuter bike and an open-top 4x4 to start with, and seven more to buy with coins, from a scooter to a painted lorry
+- **A garage:** paint, painted side panels, clothes, helmets and upgrades
+- **Something new every day:** a daily challenge and gift, weekly missions, 30 achievements, ten driver levels, Onam, Vishu and Christmas, and rain in the monsoon months
 - **Kerala traffic:** autos, lorries, jeeps, buses and tractors that queue, overtake and use their horns
 - **Wildlife that owns the road:** elephants, tiger, gaur, spotted deer, boar, Nilgiri tahr, peacocks and cows walk out, stop the traffic and get saved in your wildlife log
 - **People with some life in them:** they chat, look at you as you pass and wave when you sound the horn
@@ -94,6 +96,7 @@ Three.js and plain JavaScript modules, with no game engine and no build step.
 | `src/core` | Road maths, terrain, settings |
 | `src/world` | Road, barriers, sky, light, mist, water |
 | `src/nature` | Forest, tea estates, villages, signs, roadside people |
+| `src/rewards` | Coins, achievements, daily challenge, festivals and what the garage sells |
 | `src/vehicles` | Vehicles, riders and animals, and how they move |
 | `src/sim` | Physics, traffic, wildlife, collisions, cameras |
 | `src/ui` `src/audio` `src/fx` | Menus and display, sound, particles |

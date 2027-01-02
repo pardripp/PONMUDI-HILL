@@ -14,6 +14,7 @@ import { createWater } from './water.js';
 import { createPost } from './post.js';
 import { createNight } from './night.js';
 import { createBeams } from './beams.js';
+import { createHalos } from './halos.js';
 import { createContact } from './contact.js';
 import { applyDaytime } from '../core/daytime.js';
 import { lookOf } from './daylight.js';
@@ -30,7 +31,7 @@ export async function create(ctx) {
   const atmosphere = createAtmosphere(ctx), sky = createSky(ctx, clouds), light = createLighting(ctx, atmosphere), post = createPost(ctx, atmosphere);
   atmosphere.update(0, 60); sky.makeEnvironment(); atmosphere.update(0);
   const terrain = await createTerrain(ctx, tex), road = createRoad(ctx, tex), mats = createMasonry(tex); await new Promise((r) => setTimeout(r));
-  const barriers = createBarriers(ctx, mats), bridge = createBridge(ctx, mats), water = createWater(ctx, tex), night = createNight(ctx), beams = createBeams(ctx, atmosphere), contact = createContact(ctx);
+  const barriers = createBarriers(ctx, mats), bridge = createBridge(ctx, mats), water = createWater(ctx, tex), night = createNight(ctx), beams = createBeams(ctx, atmosphere), contact = createContact(ctx), halos = createHalos(ctx);
   // Time of day: the settings or a night ride decide, see core/daytime.js
   const env = ctx.state.env, only = new URLSearchParams(location.search).get('time'), retime = () => { applyDaytime(env, ctx.settings, only); env.sunDir.fromArray(lookOf(env).dir).normalize(); atmosphere.update(0, 60); sky.makeEnvironment(); atmosphere.update(0); ctx.bus.emit('daytime', { time: env.time, lamps: env.lamps, dark: env.dark }); };
   ctx.bus.on('night', retime); ctx.bus.on('settings', (e) => { if (e.key === 'scene' && (!e.name || e.name === 'time' || e.name === 'shadows')) retime(); });
@@ -47,7 +48,7 @@ export async function create(ctx) {
     groundHeight: (x, z) => drawnHeight(ctx.terrain, x, z),
     update(dt) { atmosphere.update(dt); },
     /** Camera-dependent parts are placed here, after the sim and everyone else have moved */
-    render() { light.update(); night.update(); beams.update(); contact.update(); sky.update(); cullFar(); post.render(); },
+    render() { light.update(); night.update(); beams.update(); contact.update(); halos.update(); sky.update(); cullFar(); post.render(); },
     resize(w, h, pr) { post.resize(w, h, pr); },
     setQuality(k) {
       light.setQuality(k); post.setQuality(k); beams.setQuality(k); contact.setQuality(k); reach = k.drawDist * 0.6;

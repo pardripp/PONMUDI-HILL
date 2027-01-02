@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { route } from './core/route.js';
 import { loadTerrain } from './core/terrain.js';
 import { createBus } from './core/bus.js';
-import { createMeter } from './core/meter.js'; import { createBudget } from './core/budget.js';
+import { createMeter } from './core/meter.js'; import { createBudget } from './core/budget.js'; import { createWarm } from './core/warm.js'; import { createAutoLevel } from './core/autolevel.js';
 import { createSettings } from './core/settings.js';
 import { createProgress } from './core/progress.js';
 import { createRewards } from './rewards/index.js';
@@ -24,9 +24,11 @@ async function load(name) {
   try { return await import(`./${name}/index.js`); } catch (e) { console.error(`[boot] ${name} failed, using stand-in`, e); return import(`./stubs/${name}.js`); }
 }
 
+/** The level this device should start with, and the name of its graphics chip */
 function guessTier() {
-  try { const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' }); const e = gl.getExtension('WEBGL_debug_renderer_info'); const n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); if (PHONE) return flagshipPhone(n) ? 'high' : strongPhone(n) ? 'medium' : 'low'; if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon ?(\(TM\)|TM)? ?(\d{3}M )?Graphics|Radeon \d{3}M\b/i.test(n)) return 'medium'; } catch { /* fall through */ }
-  return PHONE ? 'low' : 'high';
+  let n = ''; const level = () => { try { const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' }); const e = gl.getExtension('WEBGL_debug_renderer_info'); n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); if (PHONE) return flagshipPhone(n) ? 'high' : strongPhone(n) ? 'medium' : 'low'; if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon ?(\(TM\)|TM)? ?(\d{3}M )?Graphics|Radeon \d{3}M\b/i.test(n)) return 'medium'; } catch { /* fall through */ }
+  return PHONE ? 'low' : 'high'; };
+  return { guess: level(), chip: n };
 }
 
 async function boot() {
@@ -34,10 +36,10 @@ async function boot() {
   const bus = createBus(), settings = createSettings(bus), progress = createProgress(bus);
   const canvas = document.getElementById('game');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.info.autoReset = false; // one frame is many passes: counted together, see draw()
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.debug.checkShaderErrors = TEST; renderer.info.autoReset = false; // one frame is many passes: counted together, see draw()
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
-  const pick = () => { const g = qs.get('q') || settings.graphics, T = PHONE ? PHONE_QUALITY : QUALITY, k = { ...(T[g === 'auto' ? autoTier : g] || T.high) }; RICH.ultra = PHONE && k.tier === 'ultra'; return tuneQuality(k, settings.scene); };
-  let autoTier = guessTier();
+  const pick = () => { const g = qs.get('q') || settings.graphics, T = PHONE ? PHONE_QUALITY : QUALITY, k = { ...(T[g === 'auto' ? level.tier : g] || T.high) }; RICH.ultra = PHONE && k.tier === 'ultra'; return tuneQuality(k, settings.scene); };
+  let keep = null; try { keep = localStorage; } catch { /* storage blocked */ } const level = createAutoLevel({ ...guessTier(), store: keep });
   RICH.hd = PHONE && !!pick().hd; // texture sizes are chosen once, at start
   const ctx = {
     THREE, scene, camera, renderer, route, bus, settings, meter, work, progress, terrain: null, quality: pick(), test: TEST,
@@ -50,7 +52,7 @@ async function boot() {
     },
   };
   const st = ctx.state, when = /^(localhost|127\.)/.test(location.hostname) && Date.parse(qs.get('date')); // dev: ?date=2027-07-10 shows another day
-  ctx.rewards = createRewards(ctx, when ? { now: () => when } : {});
+  ctx.warm = createWarm(ctx); ctx.rewards = createRewards(ctx, when ? { now: () => when } : {});
   loading(0.08, 'Reading the mountain'); ctx.terrain = await loadTerrain(); await nextFrame();
   const sys = {};
   const mods = [['vehicles', 0.2, 'Starting engines'], ['world', 0.45, 'Laying the road'], ['nature', 0.7, 'Planting the forest'], ['fx', 0.76, 'Gathering mist'], ['sim', 0.84, 'Waking up traffic'], ['audio', 0.88, 'Tuning the horn'], ['modes', 0.91, 'Waking the village'], ['online', 0.93, 'Calling the others'], ['explore', 0.94, 'Loading the camera'], ['ui', 0.96, 'Almost there']];
@@ -88,8 +90,8 @@ async function boot() {
 
   const applyAir = () => { const s = st.even ? evenScene(settings.scene) : settings.scene; sys.world.setAir?.(airOf(s)); st.env.wind = windOf(s); };
   const applyQuality = () => { ctx.quality = pick(); resize(); for (const k in sys) sys[k].setQuality?.(ctx.quality); bus.emit('quality', ctx.quality); };
-  let scale = 1;
-  function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, ctx.quality.pixelRatio) * scale); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sys.world?.resize?.(w, h, renderer.getPixelRatio()); bus.emit('resize', { w, h }); }
+  level.recall(ctx.quality.name);
+  function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, ctx.quality.pixelRatio) * level.scale); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sys.world?.resize?.(w, h, renderer.getPixelRatio()); bus.emit('resize', { w, h }); }
   addEventListener('resize', resize); addEventListener('orientationchange', () => { setTimeout(resize, 150); setTimeout(resize, 600); }); // iPhones report the old size at first
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); bus.emit('cmd:pause'); bus.emit('gpu:lost'); });
   bus.on('settings', (e) => { if (e.key === 'graphics' || e.key === 'traffic' || e.name === 'particles' || e.name === 'texture') applyQuality(); if (e.name === 'weather' || e.name === 'fog') applyAir(); if (!st.even && isEased(settings)) st.eased = true; }); applyAir(); resize();
@@ -103,7 +105,8 @@ async function boot() {
     if (running()) { acc = Math.min(acc + dt, 0.1); while (acc >= FIXED_DT) { sys.sim.step(FIXED_DT); acc -= FIXED_DT; } }
     sys.sim.update(running() ? dt : 0, acc / FIXED_DT); sys.modes.update(st.photo ? 0 : dt);
   }
-  function draw(dt) { renderer.info.reset(); const d = st.mode === 'paused' || st.photo ? 0 : dt; sys.explore.update(dt); sys.world.update(d); sys.nature.update(d); sys.fx.update(d); season.update(d); sys.online.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); sys.explore.drawn?.(); meter.drawn.calls = renderer.info.render.calls; meter.drawn.triangles = renderer.info.render.triangles; }
+  function place(dt) { const d = st.mode === 'paused' || st.photo ? 0 : dt; sys.explore.update(dt); sys.world.update(d); sys.nature.update(d); sys.fx.update(d); season.update(d); sys.online.update(d); sys.audio.update(dt); sys.ui.update(dt); return d; }
+  function draw(dt) { renderer.info.reset(); const d = place(dt); sys.world.render(d); sys.explore.drawn?.(); meter.drawn.calls = renderer.info.render.calls; meter.drawn.triangles = renderer.info.render.triangles; }
 
   bus.emit('cmd:home');
   const api = window.__game = { ctx, sys, ready: false,
@@ -114,21 +117,26 @@ async function boot() {
     look(a, b, fov = 55) { const P = (p) => (p.s !== undefined ? (() => { const q = route.pointAt(p.s, p.off || 0); return new THREE.Vector3(q.x, (Math.abs(p.off || 0) > 6 ? Math.max(q.y, ctx.terrain.height(q.x, q.z)) : q.y) + (p.up || 0), q.z); })() : new THREE.Vector3(p.x, p.y, p.z)); camera.position.copy(P(a)); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(P(b)); camera.updateMatrixWorld(); st.freeCam = true; },
     follow() { st.freeCam = false; }, setMode, errors: [],
   };
-  // Warm up shaders so the first ride doesn't stutter
-  draw(0); try { await renderer.compileAsync?.(scene, camera); } catch { /* optional */ }
+  // Get everything ready to be drawn while the loading page is still up, so the first ride doesn't stutter (core/warm.js)
+  const prepare = async (step) => { tick(0); place(0); sys.world.place?.(); sys.world.warm?.(); await ctx.warm.all(step); sys.world.warm?.(true); };
+  if (!TEST) { meter.phase('warm-up'); try { await prepare((p) => loading(0.96 + 0.035 * p, 'Warming the engine')); } catch (e) { console.error('[boot] warm-up', e); } meter.phase('first picture'); }
+  tick(0); draw(0);
   meter.phase(); loading(1, 'Ready'); api.ready = true; api.boot = meter.phases; bus.emit('ready'); document.getElementById('boot')?.classList.add('done');
   if (TEST) return;
   if (!window.desktop && !APP && window.isSecureContext && location.hostname !== 'localhost') navigator.serviceWorker?.register(new URL('../sw.js', import.meta.url)).catch(() => {});
 
-  // Adaptive resolution: trade pixels for smoothness, never the other way round quickly
-  let last = performance.now(), slow = 0, fast = 0, avg = 16;
+  // Adaptive resolution: trade pixels for smoothness, never the other way round quickly (core/autolevel.js)
+  let last = performance.now(), held = false; level.rest(3000); bus.on('mode', ({ mode }) => { if (mode === 'countdown' || mode === 'demo') level.rest(1500); });
+  /** Night fell, or the graphics level changed: every shader has to be made again. The picture stands still for that, behind a short note */
+  const hold = async () => { held = true; const note = document.getElementById('hold'), show = setTimeout(() => note?.classList.add('on'), 150); try { await prepare(); } catch (e) { console.error('[warm-up]', e); } clearTimeout(show); note?.classList.remove('on'); held = false; level.rest(); last = performance.now(); };
+  const look = () => `${st.env.lamps > 0.5}|${ctx.quality.name}|${ctx.quality.detail}|${renderer.shadowMap.enabled}`; let looked = look();
   renderer.setAnimationLoop((now) => {
-    const raw = now - last; if (PHONE && raw < 10) return; // 120 Hz screens: 60 is smooth and keeps the phone cool
-    last = now; const dt = Math.min(raw / 1000, 0.1);
+    if (held) return; const raw = now - last; if (PHONE && raw < 10) return; // 120 Hz screens: 60 is smooth and keeps the phone cool
+    last = now; const dt = Math.min(Math.max(raw, 0) / 1000, 0.1);
     if (raw < 1500 && !document.hidden) { /* longer gaps are tab switches, not slow frames */
-      avg += (raw - avg) * 0.05; if (avg > 21) { slow += raw; fast = 0; } else if (avg < 17.6) { fast += raw; slow = 0; } else slow = fast = 0;
-      if (slow > 1500 && scale > 0.6) { scale = Math.max(0.6, scale - 0.12); slow = 0; resize(); } else if (slow > 4000 && settings.graphics === 'auto' && ctx.quality.name !== 'low') { autoTier = ctx.quality.name === 'high' ? 'medium' : 'low'; scale = 1; slow = 0; applyQuality(); } else if (fast > 6000 && scale < 1) { scale = Math.min(1, scale + 0.08); fast = 0; resize(); } }
-    ctx.fps = 1000 / avg; const t0 = performance.now(); tick(dt); draw(dt); const busy = performance.now() - t0; if (raw < 1500 && !document.hidden) meter.frame(raw, busy); work.run(raw, busy);
+      const did = level.frame(raw, { level: ctx.quality.name, auto: settings.graphics === 'auto' && !qs.get('q'), busy: st.mode === 'ride' || st.mode === 'countdown' }); if (did === 'size') resize(); else if (did === 'tier') applyQuality(); }
+    if (look() !== looked) { looked = look(); sys.world.lights?.(); if (ctx.warm.stale()) return hold(); }
+    ctx.fps = 1000 / level.mid; const t0 = performance.now(); tick(dt); draw(dt); const busy = performance.now() - t0; if (raw < 1500 && !document.hidden) meter.frame(raw, busy); work.run(raw, busy);
   });
 }
 boot().catch((e) => { console.error(e); const t = document.getElementById('bootText'); if (t) t.textContent = /WebGL/i.test(e.message) ? 'This browser cannot draw 3D graphics. Try Chrome or Edge, and check that "hardware acceleration" is on in its settings.' : 'Could not start the game: ' + e.message; });

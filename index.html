@@ -20,6 +20,7 @@
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#0d1a14;overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 @font-face{font-family:Shrikhand;src:url(assets/fonts/shrikhand-latin.woff2) format('woff2');font-display:block}
 #boot{position:fixed;inset:0;padding:24px;z-index:50;display:grid;place-content:center;justify-items:center;gap:18px;background:radial-gradient(ellipse at 50% 42%,#14523d,#0a3024 62%);color:#e9eede;font:500 16px 'Anek Malayalam',system-ui,sans-serif;text-align:center;transition:opacity .6s}#boot.done{opacity:0;pointer-events:none}
+#hold{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:45;padding:12px 22px;border-radius:4px;background:#0a3024;color:#fdf6e4;font:500 16px 'Anek Malayalam',system-ui,sans-serif;opacity:0;pointer-events:none;transition:opacity .15s}#hold.on{opacity:1}
 #boot strong{font:400 min(84px,17vw)/1 Shrikhand,serif;color:#fdf6e4}#bootText{max-width:440px}
 #boot i{display:block;width:min(340px,70vw);height:14px;border-radius:2px;background:#072219;overflow:hidden}#boot i>b{display:block;height:100%;clip-path:inset(0 100% 0 0);transition:clip-path .3s;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='14'%3E%3Cpath fill='%23c2902f' d='M0 0h24v14H0z'/%3E%3Cpath fill='%23e9c56b' d='M0 1h24v1H0zM0 12h24v1H0zM12 3l5 4-5 4-5-4zM0 5l2.500 2L0 9zM24 5l-2.500 2L24 9z'/%3E%3Cpath fill='%238e6116' d='M12 5.200L14.200 7 12 8.800 9.800 7z'/%3E%3C/svg%3E") 0/24px 14px}</style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
@@ -27,6 +28,7 @@
 <body>
 <canvas id="game" aria-label="Ponmudi driving game"></canvas>
 <div id="ui"></div>
+<div id="hold" role="status">Getting ready</div>
 <div id="boot"><strong>Ponmudi</strong><i><b id="bootBar"></b></i><span id="bootText">Loading</span></div>
 <script type="module" src="src/main.js"></script>
 </body>

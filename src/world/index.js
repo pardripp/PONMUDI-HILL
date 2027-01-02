@@ -47,8 +47,11 @@ export async function create(ctx) {
     /** Height of the ground as drawn; equals terrain.height near the road, use it for anything planted more than 60 m away */
     groundHeight: (x, z) => drawnHeight(ctx.terrain, x, z),
     update(dt) { atmosphere.update(dt); },
+    /** The picture the scene is drawn into before the final touches; null when it goes straight to the screen */ target: () => post.target,
     /** Camera-dependent parts are placed here, after the sim and everyone else have moved */
-    render() { light.update(); night.update(); beams.update(); contact.update(); halos.update(); sky.update(); cullFar(); post.render(); },
+    /** The lamps of the night come and go here: shaders are made for the lights there are */ lights() { light.update(); night.update(); },
+    place() { world.lights(); beams.update(); contact.update(); halos.update(); sky.update(); cullFar(); },
+    render() { world.place(); post.render(); }, warm: (drawn) => post.warm(drawn),
     resize(w, h, pr) { post.resize(w, h, pr); },
     setQuality(k) {
       light.setQuality(k); post.setQuality(k); beams.setQuality(k); contact.setQuality(k); reach = k.drawDist * 0.6;

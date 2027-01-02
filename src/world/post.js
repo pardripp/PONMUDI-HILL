@@ -44,6 +44,9 @@ export function createPost(ctx, atmosphere) {
     if (!complete(main) || !complete(chain[0])) { console.warn('[post] this device cannot draw the HDR picture; drawing straight to the screen'); free(); on = false; }
   };
   return {
+    /** The picture the scene goes into, or null when it goes straight to the screen */ get target() { return on ? main : null; },
+    /** Ask for the shaders of the final touches, and use the sun ray one once: it may not be needed until the sun is in view */
+    warm(drawn = false) { if (!on || !main) return; if (drawn) { ray.uniforms.t.value = chain[1].texture; pass(ray, rays); renderer.setRenderTarget(null); return; } for (const [m, t] of [[down, chain[0]], [up, chain[0]], [ray, rays], [out, null]]) { quad.material = m; renderer.setRenderTarget(t); renderer.compile(sc, cam); } renderer.setRenderTarget(null); },
     setQuality(q) { const n = q.msaa ?? (q.name === 'high' ? 4 : 2), p = !!q.post && canHDR(); if (p !== on || n !== samples) { on = p; samples = n; build(); } },
     resize(W, H, pr) { const a = Math.max(2, Math.floor(W * pr)), b = Math.max(2, Math.floor(H * pr)); if (a === w && b === h && (main || !on)) return; w = a; h = b; build(); },
     render() {

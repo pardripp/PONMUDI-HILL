@@ -9,7 +9,8 @@ import { SEE, LIFT } from '../core/layers.js';
 import { SPECIES } from '../sim/wildlife.js';
 import { grazing } from '../nature/figures.js';
 
-const MAX = 220, CELL = 24;
+const MAX = 320, CELL = 24, PLANTS = 42; // plants: metres from the eye, and from the road, within which trunks and rocks have a patch
+const FOOT = { coconutA: 0.32, coconutB: 0.32, areca: 0.2, broadA: 0.6, broadB: 0.6, rainA: 0.95, rainB: 0.85, banana: 0.35, bamboo: 1.1, sapling: 0.2, silveroak: 0.5, shola: 0.7, pine: 0.5 }; // metres, tree at scale 1
 
 export function createContact(ctx) {
   const { scene, state, route, terrain, camera } = ctx, geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3)); geo.setIndex([0, 2, 1, 0, 3, 2]);
@@ -28,7 +29,13 @@ export function createContact(ctx) {
     P[i] = x; P[i + 1] = y; P[i + 2] = z; P[i + 3] = yaw; S[i] = halfWidth; S[i + 1] = halfLength; S[i + 2] = dark * fade; G[i] = gx; G[i + 1] = gz; G[i + 2] = Math.min(0.55, 0.12 + 0.35 * Math.min(halfWidth, halfLength));
   }
   const slope = (x, z, r, out) => { const H = terrain.height; out.gx = THREE.MathUtils.clamp((H(x + r, z) - H(x - r, z)) / (2 * r), -1.2, 1.2); out.gz = THREE.MathUtils.clamp((H(x, z + r) - H(x, z - r)) / (2 * r), -1.2, 1.2); return out; };
-  function fix(x, y, z, yaw, halfWidth, halfLength, dark = 0.55) { slope(x, z, Math.max(0.3, Math.min(halfWidth, 1)), a); const k = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push([x, y, z, yaw, halfWidth, halfLength, dark, a.gx, a.gz]); dirty = true; }
+  let planted = false, plants = true;
+  function fix(x, y, z, yaw, halfWidth, halfLength, dark = 0.55, plant = false) { slope(x, z, Math.max(0.3, Math.min(halfWidth, 1)), a); const k = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push([x, y, z, yaw, halfWidth, halfLength, dark, a.gx, a.gz, plant]); dirty = true; }
+  /** Every trunk and rock near the road, from the same plan that plants them. Only where all of them are drawn, so no patch lies alone */
+  function root(W) {
+    planted = true; const each = (items, r, dark) => { for (let i = 0; i < items.n; i++) { const q = i * 16, m = items.m, x = m[q + 12], z = m[q + 14]; if (terrain.roadDistance(x, z) > PLANTS) continue; const w = r * Math.hypot(m[q], m[q + 2]); fix(x, terrain.height(x, z), z, 0, w, w, dark, true); } };
+    for (const k in W.trees) each(W.trees[k], FOOT[k] || 0.4, 0.62); if (W.low?.rock) each(W.low.rock, 0.62, 0.5);
+  }
 
   /** A vehicle lies on the road, so its patch follows the road's own tilt */
   function vehicle(v) {
@@ -40,13 +47,14 @@ export function createContact(ctx) {
 
   return {
     put, fix,
-    setQuality(q) { reach = q.name === 'high' ? 75 : q.name === 'medium' ? 55 : 40; dirty = true; },
+    setQuality(q) { reach = q.name === 'high' ? 75 : q.name === 'medium' ? 55 : 40; plants = (q.reach || q.name) === 'high'; dirty = true; },
     /** Called right before the picture is drawn */
     update() {
+      if (!planted && plants && ctx.nature?.plan) root(ctx.nature.plan);
       const sim = ctx.sim, crowd = ctx.nature?.crowd; if (state.player && state.mode !== 'loading') vehicle(state.player); for (const v of state.traffic) if (v.active) vehicle(v);
       for (const w of sim?.core?.wild?.list || []) if (w.active) person(w, w.hw * 0.75, w.hl * 0.8, 0.5); for (const g of grazing) if (g.m?.object.visible) { const k = SPECIES[g.species], m = g.scale || 1; person(g, (k?.wid ?? 0.5) * 0.37 * m, (k?.len ?? 1.4) * 0.4 * m, 0.5); }
       for (const q of crowd?.all || []) if (q.b) person(q, 0.19, q.sit ? 0.30 : 0.17, 0.6);
-      const c = camera.position; if (dirty || eye.distanceToSquared(c) > 16) { dirty = false; eye.copy(c); near.length = 0; const r = Math.ceil(reach / CELL), i0 = Math.floor(c.x / CELL), j0 = Math.floor(c.z / CELL); for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (const f of cells.get(`${i0 + i},${j0 + j}`) || []) { const d = Math.hypot(f[0] - c.x, f[2] - c.z); if (d < reach + 4) near.push([d, f]); } near.sort((x, y) => x[0] - y[0]); }
+      const c = camera.position; if (dirty || eye.distanceToSquared(c) > 16) { dirty = false; eye.copy(c); near.length = 0; const r = Math.ceil(reach / CELL), i0 = Math.floor(c.x / CELL), j0 = Math.floor(c.z / CELL); for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (const f of cells.get(`${i0 + i},${j0 + j}`) || []) { const d = Math.hypot(f[0] - c.x, f[2] - c.z); if (d < (f[9] ? Math.min(reach, PLANTS) : reach) + 4 && (plants || !f[9])) near.push([d, f]); } near.sort((x, y) => x[0] - y[0]); }
       for (const [, f] of near) { if (n >= MAX) break; put(...f); }
       geo.instanceCount = n; mesh.visible = n > 0; if (n) for (const k of [aPos, aSize, aSlope]) { k.clearUpdateRanges(); k.addUpdateRange(0, n * 4); k.needsUpdate = true; } n = 0;
     },

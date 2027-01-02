@@ -4,11 +4,8 @@ import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from '../core/noise.js';
 import { ATM, ATM_GLSL } from './atmosphere.js';
 import { zoneBlend } from './moods.js';
-<<<<<<< HEAD
 import { lookOf } from './daylight.js';
-=======
 import { SEE } from '../core/layers.js';
->>>>>>> origin/all-features
 
 /** How much light falls through the leaves, by biome */
 const WOODS = { highway: 0.12, village: 0.12, river: 0.45, forest: 1, tea: 0.35, mist: 0.9, pine: 1, grassland: 0, summit: 0 };

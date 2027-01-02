@@ -41,12 +41,14 @@ export async function create(ctx) {
   const places = await drawPlaces({ ctx, group, W, material: surfaceMaterial(tex.surface), foliage: mat('low1'), pause }); mark('places'); const crowd = PEOPLE.ready ? createCrowd(ctx, placed, grazing) : null;
   scene.add(group);
 
+  const leaves = new Set(); for (const k in mats) leaves.add(mats[k].material); group.traverse((o) => { if (o.material?.customProgramCacheKey?.() === 'nature-impostor') leaves.add(o.material); });
   function setQuality(q) {
     const k = REACH[q.reach || q.name] || REACH.high, set = (v, a, b, w) => { if (a !== null) { v.x = a - w; v.y = a + w; } v.z = b - w; v.w = b + w; };
     if (k.near) set(R.near, null, k.near, 6); else R.near.set(-2, -1, -1, -0.5); set(R.mid, k.near || -9, k.mid, k.near ? 6 : 6); set(R.far, k.mid, 1e6, 6); R.mid.z = k.mid - 6; R.mid.w = k.mid + 6; if (!k.near) { R.mid.x = -2; R.mid.y = -1; }
     const L = k.low; set(R.low0, null, 26 * L, 4); set(R.low1, 26 * L, 120 * L, 4); R.low1.z = 95 * L; set(R.rock1, 26 * L, 320 * L, 4); set(R.tea0, null, 24 * L, 4); set(R.tea1, 24 * L, 82 * L, 4); set(R.tea2, 82 * L, 700 * L, 5);
     R.grass.z = 46 * (k.grass || 0.01); R.grass.w = 78 * (k.grass || 0.01); for (const g of grass) if (g) g.density = k.grass;
     for (const s of S) if (!grass.includes(s)) s.density = s.name === 'far' || W.trees[s.name] ? Math.min(1, k.foliage + 0.12) : s.name === 'tea' ? 1 : k.foliage;
+    const soft = q.name !== 'low'; for (const m of leaves) if (m.alphaToCoverage !== soft) { m.alphaToCoverage = soft; m.needsUpdate = true; } // smooth leaf edges cost a little
     for (const s of S) s.shadows(!!q.shadows); places.setQuality(q); dirty = true;
   }
   const eye = new THREE.Vector3(1e9, 0, 0), dir = new THREE.Vector3(), d2 = new THREE.Vector3(), pv = new THREE.Matrix4(), fr = new THREE.Frustum(); let dirty = true, fov = 0;
@@ -58,6 +60,6 @@ export async function create(ctx) {
   }
   setQuality(ctx.quality);
   const stats = () => { let calls = 0, tris = 0; const by = {}; group.traverse((o) => { if (!o.isMesh || !o.visible || !o.geometry.index) return; const c = o.isInstancedMesh ? o.count : 1, t = c * Math.min(o.geometry.index.count, o.geometry.drawRange.count) / 3; if (o.isInstancedMesh ? c : fr.intersectsObject(o)) { calls++; tris += t; by[o.name] = [c, Math.round(t)]; } }); return { calls, tris: Math.round(tris), by }; };
-  return { update(dt) { uniforms.uTime.value += dt; uniforms.uWind.value = 0.85 + 0.5 * (ctx.state.env.rain || 0); refill(); places.update(dt); crowd?.update(dt); }, setQuality, group, plan: W, stats, crowd };
+  return { update(dt) { uniforms.uTime.value += dt; uniforms.uNight.value = ctx.state.env.night ? 1 : 0; uniforms.uWind.value = 0.85 + 0.5 * (ctx.state.env.rain || 0); refill(); places.update(dt); crowd?.update(dt); }, setQuality, group, plan: W, stats, crowd };
 }
 function quad() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; }

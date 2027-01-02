@@ -7,7 +7,7 @@ import { FOLIAGE, SURFACE, SOLID, CELLS } from './layers.js';
 
 const A = (f) => new URL('../../assets/nature/' + f, import.meta.url).href;
 /** Shared by every patched shader. `uEye` is the player's camera, also during the shadow pass. */
-export const uniforms = { uTime: { value: 0 }, uEye: { value: new THREE.Vector3() }, uWind: { value: 1 } };
+export const uniforms = { uTime: { value: 0 }, uEye: { value: new THREE.Vector3() }, uWind: { value: 1 }, uNight: { value: 0 } };
 
 async function pixels(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
@@ -60,7 +60,13 @@ vFade = vec2(smoothstep(uRange.x, uRange.y, eyeD), smoothstep(uRange.z, uRange.w
 transformed.y *= 1.0 - vFade.y; if (vFade.y > 0.98) transformed *= 0.0;
 #endif
 vFuv = vec3(uv, aFx.x); vFt = vec4(aFx.y, aFx.w, iFx.x, iFx.y);`;
+// Trees in flower carry a hue of 2 (scarlet gulmohar), 3 (golden konna) or 4 (pink poomaruthu): most leaves turn to petals
+const BLOOM = /* glsl */`vec3 bloom(vec3 leaf, float hue, vec2 p) {
+  if (hue < 1.5) return leaf; float l = dot(leaf, vec3(0.3, 0.6, 0.1)), spot = 0.5 + 0.5 * sin(p.x * 23.0 + 2.0 * sin(p.y * 17.0)) * sin(p.y * 21.0);
+  vec3 petal = hue < 2.5 ? vec3(3.4, 0.42, 0.14) : hue < 3.5 ? vec3(3.5, 2.3, 0.18) : vec3(2.8, 0.95, 1.9); return mix(leaf, petal * l, smoothstep(0.15, 0.45, spot) * 0.92);
+}`;
 const FRAG_DECL = /* glsl */`
+${BLOOM}
 uniform highp sampler2DArray uTex; varying vec3 vFuv; varying vec4 vFt; varying vec2 vFade;
 float ditherF(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`;
 // Alpha is sharpened by mip level so far leaves neither vanish nor turn into solid cards. The two sides of a cross-fade use the same pattern.
@@ -78,8 +84,8 @@ float grow = 0.15;
 #endif
 diffuseColor.a = mix(1.0, ftx.a * (1.0 + flod * grow), step(0.25, vFt.y));`;
 const FRAG_COLOUR = /* glsl */`
-vec3 leafCol = ftx.rgb * vec3(1.0 + vFt.z * 0.34, 1.0 + vFt.z * 0.07, 1.0 - vFt.z * 0.22);
-leafCol = mix(vec3(dot(leafCol, vec3(0.25, 0.62, 0.13))), leafCol, 0.86);
+float hz = vFt.z > 1.5 ? 0.0 : vFt.z; vec3 leafCol = ftx.rgb * vec3(1.0 + hz * 0.34, 1.0 + hz * 0.07, 1.0 - hz * 0.22);
+leafCol = mix(vec3(dot(leafCol, vec3(0.25, 0.62, 0.13))), leafCol, 0.86); leafCol = bloom(leafCol, vFt.z, vFuv.xy);
 diffuseColor.rgb *= mix(ftx.rgb * mix(1.0, vFt.w, 0.5), leafCol * vFt.w, leafy);`;
 
 function patchFoliage(m, tex, range, { depth = false, shrink = false } = {}) {
@@ -99,11 +105,11 @@ function patchFoliage(m, tex, range, { depth = false, shrink = false } = {}) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.93, 0.62, leafy);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0
-          float through = pow(saturate(0.5 - 0.5 * dot(geometryViewDir, directionalLights[0].direction)), 5.0) * leafy * vFt.x;
+          float through = pow(saturate(0.5 - 0.5 * dot(geometryViewDir, directionalLights[0].direction)), 4.0) * leafy * vFt.x;
           #ifdef SHRINK
           through *= 0.25;
           #endif
-          reflectedLight.directDiffuse += through * 0.1 * diffuseColor.rgb * directionalLights[0].color * vec3(1.15, 1.1, 0.45);
+          reflectedLight.directDiffuse += through * 0.19 * diffuseColor.rgb * directionalLights[0].color * vec3(1.15, 1.1, 0.45);
         #endif
         reflectedLight.directDiffuse *= mix(0.45, 1.0, vFt.x); reflectedLight.indirectDiffuse *= vFt.x; reflectedLight.directSpecular *= vFt.x * mix(1.0, 0.55, leafy);
         #ifdef SHRINK
@@ -117,7 +123,7 @@ function patchFoliage(m, tex, range, { depth = false, shrink = false } = {}) {
 }
 /** range = Vector4(fade-in start, fade-in end, fade-out start, fade-out end) in metres from the camera; change it live. */
 export function foliageMaterial(tex, range, opt = {}) {
-  const m = patchFoliage(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, alphaTest: 0.5, roughness: 0.7, metalness: 0 }), tex, range, opt);
+  const m = patchFoliage(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.7, metalness: 0 }), tex, range, opt);
   m.shadowSide = THREE.DoubleSide; const depth = patchFoliage(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide, alphaTest: 0.5, depthPacking: THREE.RGBADepthPacking }), tex, range, { ...opt, depth: true });
   return { material: m, depth };
 }
@@ -125,7 +131,7 @@ export function foliageMaterial(tex, range, opt = {}) {
 // ---------------------------------------------------------------- far trees
 export const GRID = [CELLS.length, 4]; // kinds x views
 export function impostorMaterial(tex, range, sizes) {
-  const m = new THREE.MeshStandardMaterial({ alphaTest: 0.5, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+  const m = new THREE.MeshStandardMaterial({ alphaTest: 0.5, alphaToCoverage: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, { uTex: { value: tex }, uRange: { value: range }, uSize: { value: sizes } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -140,10 +146,11 @@ export function impostorMaterial(tex, range, sizes) {
       vec3 wn = normalize(side * position.x * 1.7 + vec3(0.0, position.y * 1.3 - 0.25, 0.0) + front * 0.65);`)
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvNormal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+${BLOOM}
       uniform sampler2D uTex; varying vec2 vIuv; varying vec3 vIt; varying vec2 vQ; float ditherF(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`)
       .replace('#include <map_fragment>', `vec4 tx = texture2D(uTex, vIuv); vec2 q1 = dFdx(vIuv) * vec2(2048.0, 1024.0), q2 = dFdy(vIuv) * vec2(2048.0, 1024.0); float il = max(0.0, 0.5 * log2(max(dot(q1, q1), dot(q2, q2))));
       if (ditherF(gl_FragCoord.xy) > vIt.z) discard; diffuseColor.a = tx.a * (1.0 + il * 0.3);
-      vec3 lc = tx.rgb * vec3(1.0 + vIt.x * 0.34, 1.0 + vIt.x * 0.07, 1.0 - vIt.x * 0.22); diffuseColor.rgb *= lc * vIt.y;`)
+      float hz = vIt.x > 1.5 ? 0.0 : vIt.x; vec3 lc = bloom(tx.rgb * vec3(1.0 + hz * 0.34, 1.0 + hz * 0.07, 1.0 - hz * 0.22), vQ.y > 0.3 ? vIt.x : 0.0, vQ * 1.5); diffuseColor.rgb *= lc * vIt.y;`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         normal *= faceDirection;
         #if NUM_DIR_LIGHTS > 0
@@ -169,14 +176,14 @@ export function surfaceMaterial(tex) {
       #endif
       transformed.x += aFx.z * (sin(uTime * 1.1 + ph) * 0.03 + sin(uTime * 0.43 + ph * 2.0) * 0.03); transformed.z += aFx.z * sin(uTime * 0.8 + ph * 1.7) * 0.04;
       vSuv = vec3(uv, aFx.x); vSg = vec2(aFx.y, aFx.w);`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uTex; varying vec3 vSuv; varying vec2 vSg;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uTex; uniform float uNight; varying vec3 vSuv; varying vec2 vSg;')
       .replace('#include <map_fragment>', 'vec3 suv = vec3(vSuv.xy, floor(vSuv.z + 0.5)); vec4 stx = texture(uTex, suv); diffuseColor.rgb *= stx.rgb;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSg.x;')
       .replace('#include <normal_fragment_maps>', `
         vec2 bx = dFdx(vSuv.xy), by = dFdy(vSuv.xy); float hx = texture(uTex, vec3(suv.xy + bx, suv.z)).a - stx.a, hy = texture(uTex, vec3(suv.xy + by, suv.z)).a - stx.a;
         vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1) * faceDirection;
         normal = normalize(abs(det) * normal - sign(det) * 0.022 * (hx * r1 + hy * r2));`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vSg.y;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vSg.y < 0.0 ? vec3(1.0, 0.60, 0.24) * uNight * -vSg.y : diffuseColor.rgb * vSg.y;');
   };
   m.customProgramCacheKey = () => 'nature-surface'; return m;
 }

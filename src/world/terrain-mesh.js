@@ -10,6 +10,8 @@ const MAX_TRIS = 15000, SURFACE = /* glsl */`
   gFlat(g, 0, gW0.x); gFlat(g, 1, gW0.y); gFlat(g, 2, gW0.z); gFlat(g, 3, gW0.w); gFlat(g, 4, gW1.x); gFlat(g, 5, gW1.y); gSteep(g, 6, gW1.z * (1.0 - 0.65 * gFar), N); gSteep(g, 7, gW1.w, N);
   C = gMacro(g.c / g.w, n1, n2); R = g.r / g.w; AO = gX.y;
   float bump = 1.15 / (1.0 + dist * 0.012); Nw = normalize(N + g.n / g.w * bump);
+  // Wind running through the hill grass: soft bands of light that travel across the slope
+  float blades = gW0.y * smoothstep(8.0, 40.0, dist); if (blades > 0.02) { vec2 q = gP.xz + (n1.rg - 0.5) * 60.0; float t = uAtm[5].x, gust = sin(dot(q, vec2(0.16, 0.07)) - t * 1.5 + 1.3 * sin(dot(q, vec2(-0.05, 0.11)) + t * 0.3)) * (0.5 + 0.5 * sin(dot(q, vec2(0.021, -0.017)) - t * 0.35)); C *= 1.0 + 0.16 * blades * gust / (1.0 + dist * 0.0025); }
   // Seen from afar, forest is a sea of tree crowns, not a floor of leaves
   float crown = gX.x * smoothstep(70.0, 260.0, dist);
   if (crown > 0.01) {

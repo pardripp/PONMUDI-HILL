@@ -6,7 +6,7 @@ const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(positio
 const LEVELS = 5;
 
 export function createPost(ctx) {
-  const { renderer, scene, camera } = ctx; let main = null, chain = [], on = false, samples = 4, w = 1, h = 1;
+  const { renderer, scene, camera } = ctx; let main = null, rays = null, chain = [], on = false, samples = 4, w = 1, h = 1;
   const quad = new THREE.Mesh(new THREE.BufferGeometry()), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), sc = new THREE.Scene(); quad.frustumCulled = false; sc.add(quad);
   quad.geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); quad.geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
   const mat = (fragmentShader, uniforms, extra = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
@@ -16,22 +16,29 @@ export function createPost(ctx) {
     void main() { gl_FragColor = vec4((g(vec2(0.0)) * 4.0 + g(vec2(1.0)) + g(vec2(-1.0)) + g(vec2(1.0, -1.0)) + g(vec2(-1.0, 1.0))) / 8.0, 1.0); }`, { t: { value: null }, px: { value: new THREE.Vector2() }, first: { value: 0 } });
   const up = mat(`uniform sampler2D t; uniform vec2 px; varying vec2 vUv; vec3 g(float x, float y) { return texture2D(t, vUv + vec2(x, y) * px).rgb; }
     void main() { gl_FragColor = vec4((g(-2.0, 0.0) + g(2.0, 0.0) + g(0.0, 2.0) + g(0.0, -2.0) + 2.0 * (g(-1.0, 1.0) + g(1.0, 1.0) + g(1.0, -1.0) + g(-1.0, -1.0))) / 12.0, 1.0); }`, { t: { value: null }, px: { value: new THREE.Vector2() } }, { blending: THREE.AdditiveBlending, transparent: true });
-  const out = mat(`uniform sampler2D t, b; uniform float aspect; varying vec2 vUv;
-    void main() { vec3 c = texture2D(t, vUv).rgb + texture2D(b, vUv).rgb * 0.050; gl_FragColor = vec4(c, 1.0);
+  // Sun rays: the bright sky around the sun, smeared away from it. Trees and hills in front of it cut the dark gaps. Quarter size, one pass
+  const ray = mat(`uniform sampler2D t; uniform vec2 sun; uniform float aspect; varying vec2 vUv;
+    void main() { vec2 d = (sun - vUv) * 0.9; float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), s = 0.0, k = 1.0, w = 0.0;
+      for (int i = 0; i < 14; i++) { vec2 p = vUv + d * (float(i) + j) / 14.0; vec3 c = texture2D(t, p).rgb; vec2 e = (p - sun) * vec2(aspect, 1.0); s += min(max(c.r, c.g), 1.6) * k * exp(-dot(e, e) * 3.0); w += k; k *= 0.95; }
+      gl_FragColor = vec4(vec3(s / w), 1.0); }`, { t: { value: null }, sun: { value: new THREE.Vector2() }, aspect: { value: 1.6 } });
+  const sunAt = new THREE.Vector3(), fwd = new THREE.Vector3(), sunCol = new THREE.Color(0xffd9a0);
+  const out = mat(`uniform sampler2D t, b, r; uniform vec3 rays; uniform float aspect; varying vec2 vUv;
+    void main() { vec3 c = texture2D(t, vUv).rgb + texture2D(b, vUv).rgb * 0.050 + rays * texture2D(r, vUv).r; gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       vec3 q = gl_FragColor.rgb; float l = dot(q, vec3(0.2126, 0.7152, 0.0722)); // grade: a touch of contrast and colour, warm lights, neutral shadows
-      q = mix(vec3(l), q, 1.04); q = clamp(q, 0.0, 1.0); q = mix(q, q * q * (3.0 - 2.0 * q), 0.08); q *= mix(vec3(0.995, 1.0, 1.005), vec3(1.02, 1.0, 0.97), l);
+      q = mix(vec3(l), q, 1.10); q = clamp(q, 0.0, 1.0); q = mix(q, q * q * (3.0 - 2.0 * q), 0.16); q *= mix(vec3(0.995, 1.0, 1.005), vec3(1.02, 1.0, 0.97), l);
       vec2 v = (vUv - 0.5) * vec2(mix(1.0, aspect, 0.4), 1.0); q *= 1.0 - 0.26 * smoothstep(0.30, 0.95, length(v)); gl_FragColor.rgb = max(q, 0.0);
       #include <colorspace_fragment>
-      gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }`, { t: { value: null }, b: { value: null }, aspect: { value: 1.6 } }, { toneMapped: true });
+      gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }`, { t: { value: null }, b: { value: null }, r: { value: null }, rays: { value: new THREE.Vector3() }, aspect: { value: 1.6 } }, { toneMapped: true });
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(sc, cam); };
-  const free = () => { main?.dispose(); chain.forEach((c) => c.dispose()); main = null; chain = []; };
+  const free = () => { main?.dispose(); rays?.dispose(); rays = null; chain.forEach((c) => c.dispose()); main = null; chain = []; };
   // Some phone chips cannot draw into half-float pictures, or not with multisampling. Then the game draws straight to the screen.
   const ext = (n) => { try { return renderer.extensions.has(n); } catch { return false; } }, full = () => ext('EXT_color_buffer_float'), canHDR = () => full() || ext('EXT_color_buffer_half_float');
   const complete = (t) => { const gl = renderer.getContext(); renderer.setRenderTarget(t); const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; renderer.setRenderTarget(null); return ok; };
   const build = () => {
     free(); if (!on) return; const o = { type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false };
     main = new THREE.WebGLRenderTarget(w, h, { ...o, samples: full() ? samples : 0, depthBuffer: true }); for (let i = 1; i <= LEVELS; i++) chain.push(new THREE.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...o, depthBuffer: false }));
+    rays = new THREE.WebGLRenderTarget(Math.max(2, w >> 2), Math.max(2, h >> 2), { ...o, depthBuffer: false });
     if (!complete(main) || !complete(chain[0])) { console.warn('[post] this device cannot draw the HDR picture; drawing straight to the screen'); free(); on = false; }
   };
   return {
@@ -42,6 +49,9 @@ export function createPost(ctx) {
       renderer.setRenderTarget(main); renderer.render(scene, camera); const ac = renderer.autoClear; renderer.autoClear = false;
       const sm = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; let src = main;
       for (let i = 0; i < LEVELS; i++) { down.uniforms.t.value = src.texture; down.uniforms.px.value.set(1 / src.width, 1 / src.height); down.uniforms.first.value = i === 0 ? 1 : 0; pass(down, chain[i]); src = chain[i]; }
+      // rays fade as the sun leaves the picture, and are strongest in thin mist
+      const e = ctx.state.env, face = camera.getWorldDirection(fwd).dot(e.sunDir), power = e.night ? 0 : THREE.MathUtils.smoothstep(face, 0.25, 0.75) * (0.20 + 0.5 * Math.min(e.mist * 4, 1) * (1 - e.mist)) * (1 - 0.75 * e.mist);
+      out.uniforms.rays.value.set(sunCol.r, sunCol.g, sunCol.b).multiplyScalar(power); if (power > 0.01) { sunAt.copy(camera.position).addScaledVector(e.sunDir, 1000).project(camera); ray.uniforms.sun.value.set(sunAt.x * 0.5 + 0.5, sunAt.y * 0.5 + 0.5); ray.uniforms.aspect.value = w / h; ray.uniforms.t.value = chain[1].texture; pass(ray, rays); } out.uniforms.r.value = rays.texture;
       for (let i = LEVELS - 1; i > 0; i--) { up.uniforms.t.value = chain[i].texture; up.uniforms.px.value.set(0.5 / chain[i].width, 0.5 / chain[i].height); pass(up, chain[i - 1]); }
       out.uniforms.t.value = main.texture; out.uniforms.b.value = chain[0].texture; out.uniforms.aspect.value = w / h; pass(out, null); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sm;
     },

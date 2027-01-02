@@ -29,7 +29,7 @@ export function createNight(ctx) {
       const b = route.pointAt(s, side * (w - 0.6), {}); glowPos.push(b.x, y + 5.2, b.z); posts.push([b.x, b.z]); const c = route.pointAt(s, side * (w - 1.6), {}); q.setFromEuler(e.set(-Math.atan((route.surfaceY(s + 2) - route.surfaceY(s - 2)) / 4), c.h, 0)); m.compose(at.set(c.x, c.y + 0.05, c.z), q, new THREE.Vector3(8.5, 1, 9.5)); ground.setMatrixAt(i, m); });
     for (const k of [post, arm]) k.frustumCulled = false; group.add(post, arm, ground);
     const dots = (pos, color, size, opacity) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const k = new THREE.Points(g, new THREE.PointsMaterial({ map: round, color, size, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, fog: false })); k.frustumCulled = false; k.renderOrder = SEE.lampGlow; group.add(k); return k; };
-    const lamps = dots(glowPos, 0xffc070, 4.6, 1);
+    const lamps = dots(glowPos, 0xffc070, 4.6, 1); lamps.name = 'lamp-glow';
     // fireflies drift in the verge near the camera, and each one blinks in its own time
     const r = rng(41), fl = Array.from({ length: FLIES }, () => ({ s: 0, off: 0, h: 0, ph: r() * 6.28, sp: 0.6 + r() * 0.9, live: false })), flies = dots(new Float32Array(FLIES * 3), 0xffffff, 0.34, 1); flies.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(FLIES * 3), 3)); flies.material.vertexColors = true; flies.material.needsUpdate = true;
     return { group, beam, pools, fl, flies, lamps, r };

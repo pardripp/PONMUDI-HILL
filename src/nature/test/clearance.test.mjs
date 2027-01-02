@@ -17,6 +17,11 @@ function* tiers(x, z) { const a = Math.floor(x / cell), b = Math.floor(z / cell)
 // 2. low plants, rocks and tea: centre plus their own half width
 const half = { fern: 0.9, shrub: 0.75, flower: 0.75, taro: 0.7, grass: 0.8, tall: 0.95, creeper: 1.25, rock: 0.6, tea: 1.36 };
 for (const [k, it] of [...Object.entries(W.low), ['tea', W.tea]]) for (let i = 0; i < it.n; i++) { const q = i * 16, x = it.m[q + 12], y = it.m[q + 13], z = it.m[q + 14], sc = Math.hypot(it.m[q], it.m[q + 2]); checked++; const [d, s] = worst(x, y + 0.3, z); if (d - half[k] * sc * 0.75 < 1.25) say('low plant on verge', k, 's', s, 'gap', d - half[k] * sc); const g = terrain.height(x, z); if (y > g + 0.12) say('floats', k, y - g); }
+// 2b. the forest floor; weeds at the foot of a wall may stand closer, but only beside a barrier and never on the asphalt
+const wide = { litter: 0.75, pebble: 0.6, log: 1.7, treefern: 0.4, wild: 0.45, wallweed: 0 };
+for (const [k, it] of Object.entries(W.floor)) { assert.ok(it.n > 0 && k in wide, k); for (let i = 0; i < it.n; i++) { const q = i * 16, x = it.m[q + 12], y = it.m[q + 13], z = it.m[q + 14], sc = Math.hypot(it.m[q], it.m[q + 2]); checked++; const [d, s] = worst(x, y + 0.3, z);
+  if (k === 'wallweed') { const n = route.nearest(x, z), b = barrierAt(n.s, Math.sign(n.off)) || barrierAt(Math.max(0, n.s - 1), Math.sign(n.off)); if (d < 0.45 || !b) say('weed away from a wall', 's', s, 'gap', d); continue; }
+  if (d - wide[k] * sc * 0.75 < 1.25) say('floor plant on verge', k, 's', s, 'gap', d - wide[k] * sc); if (k === 'treefern') for (const l of tiers(x, z)) if (l[1] + 6 > y + 1.6 * sc && Math.hypot(l[0] - x, l[2] - z) - l[3] < 1.9 * sc) { say('tree fern over road', 's', l[4]); break; } const g = terrain.height(x, z); if (y > g + 0.12) say('floats', k, y - g); } }
 // 3. every corner of every building, board, figure and wire
 let vs = 0; for (const K of [...[...W.sites.cells.values()].flatMap((c) => [c, c.near]), ...[0, 1, 2, 3].flatMap((n) => drawLoose(W.sites, n))]) if (K) for (let i = 0; i < K.p.length; i += 3) { vs++; const [d, s] = worst(K.p[i], K.p[i + 1], K.p[i + 2]); if (d < 1.2) { say('built thing near road', 's', s, 'gap', d, 'y over road', K.p[i + 1] - route.surfaceY(s)); } }
 // 3b. wall and roof colours: every theme is complete, every vertex names a real slot, and seeds only reorder

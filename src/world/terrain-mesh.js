@@ -20,7 +20,22 @@ const MAX_TRIS = 15000, SURFACE = /* glsl */`
     vec3 leaf = mix(vec3(0.020, 0.036, 0.012), vec3(0.082, 0.108, 0.030), lump * (0.55 + 0.6 * t2.r)); leaf = mix(leaf, leaf * vec3(1.35, 1.12, 0.72), smoothstep(0.45, 0.8, t2.g)); leaf = mix(leaf, leaf * vec3(0.72, 0.92, 0.95), smoothstep(0.4, 0.75, t3.r));
     C = mix(C, leaf, crown); Nw = normalize(mix(Nw, normalize(N + vec3(t1.g - 0.5, 0.0, t1.b - 0.5) * 2.6 + vec3(t2.g - 0.5, 0.0, t2.b - 0.5) * 1.2), crown)); AO *= mix(1.0, 0.45 + 0.75 * lump, crown); R = mix(R, 0.9, crown);
   }
-  SP = 0.16 + 0.5 * gW1.w + 0.25 * gW1.x; float wet = uAtm[5].y; C *= 1.0 - 0.30 * wet * (0.35 + 0.65 * max(gW1.x, gW0.w)); R = clamp(R - 0.22 * wet * (gW1.x + gW1.w * 0.8 + gW0.w * 0.6), 0.35, 1.0);
+  float wet = uAtm[5].y, pool = 0.0;
+#ifdef GROUND_FINE
+  if (dist < 45.0) { float close = 1.0 - smoothstep(25.0, 45.0, dist), bare = gW0.w + gW1.x + gW0.z * 0.7; vec3 f1 = texture2D(gNoise, gP.xz * 0.31 + 0.2).rgb;
+    // grit and hollows, seen only from close by
+    C *= mix(1.0, 0.72 + 0.56 * texture2D(gNoise, gP.zx * 1.9).g, 0.8 * (1.0 - smoothstep(4.0, 16.0, dist)));
+    // moss spreads over cut banks and boulders where the hill stays wet
+    float cushion = smoothstep(0.50, 0.66, f1.r * 0.6 + f1.g * 0.25 + 0.16 * wet + 0.10 * N.y) * (gW1.z + gW1.w) * smoothstep(0.42, 0.75, wet) * close * (1.0 - smoothstep(0.55, 0.9, n1.b) * 0.5);
+    if (cushion > 0.01) { C = mix(C, mix(vec3(0.022, 0.040, 0.008), vec3(0.090, 0.125, 0.026), clamp(dot(C, vec3(2.6)) + f1.b * 0.35, 0.0, 1.0)), cushion * 0.85); R = mix(R, 0.95, cushion); }
+    // rain collects in the flat, bare places
+    pool = smoothstep(0.60, 0.68, n2.r * 0.55 + f1.r * 0.30 + 0.14 * wet + 0.05) * smoothstep(0.955, 0.985, N.y) * smoothstep(0.25, 0.6, bare) * smoothstep(0.5, 0.8, wet) * close;
+    if (pool > 0.01) { vec2 c = floor(gP.xz * 3.0), f = fract(gP.xz * 3.0) - 0.5; float h = fract(sin(dot(c, vec2(12.99, 78.23))) * 43758.5), t = fract(uAtm[5].x * 1.4 + h), d = length(f); vec2 rp = f / max(d, 0.01) * sin((d - t * 0.5) * 60.0) * exp(-abs(d - t * 0.5) * 22.0) * (1.0 - t) * uAtm[5].z * 0.5 * step(dist, 25.0);
+      Nw = normalize(mix(Nw, vec3(rp.x, 1.0, rp.y), pool)); C *= mix(1.0, 0.42, pool); }
+  }
+#endif
+  SP = 0.16 + 0.5 * gW1.w + 0.25 * gW1.x; C *= 1.0 - 0.30 * wet * (0.35 + 0.65 * max(gW1.x, gW0.w)); R = clamp(R - 0.22 * wet * (gW1.x + gW1.w * 0.8 + gW0.w * 0.6), 0.35, 1.0);
+  R = mix(R, 0.07, pool); SP = mix(SP, 1.0, pool);
 `;
 
 export async function createTerrain(ctx, tex) {
@@ -50,5 +65,7 @@ export async function createTerrain(ctx, tex) {
     geo.setIndex(m < 65536 ? new THREE.BufferAttribute(Uint16Array.from(ix), 1) : new THREE.BufferAttribute(ix, 1)); geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.renderOrder = SOLID.ground; mesh.name = 'ground'; group.add(mesh); // after the road: most of it is then hidden and cheap
   }
-  ctx.scene.add(group); return { group, material };
+  /** Full: grit, moss on the banks and puddles near the eye. Light leaves them out */
+  const setDetail = (on) => { if (!!material.defines.GROUND_FINE === on) return; if (on) material.defines.GROUND_FINE = 1; else delete material.defines.GROUND_FINE; material.needsUpdate = true; };
+  ctx.scene.add(group); return { group, material, setDetail };
 }

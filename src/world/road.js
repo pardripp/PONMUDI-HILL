@@ -32,6 +32,12 @@ const SURFACE = /* glsl */`
 #endif
     T *= 1.0 - 0.17 * track - 0.10 * oil * q1.b; T = mix(T, T * vec3(0.60, 0.60, 0.62), mk.g * 0.85 * smoothstep(0.35, 0.6, q0.g)); T *= 1.0 - 0.62 * mk.r * mix(0.55, 1.0, near);
     float dust = smoothstep(w - 1.0, w + 0.1, ao) * (0.25 + 0.6 * q1.g) + smoothstep(0.62, 0.85, q0.b) * 0.12; T = mix(T, vec3(0.150, 0.092, 0.060) * (0.7 + 0.6 * q2.r), dust * 0.62);
+#ifndef GROUND_LITE
+    { // weeds and moss rooted in the cracks and along the crumbling edge, where no wheel keeps them down
+      float calm = smoothstep(w - 1.2, w - 0.5, ao) * (1.0 - step(0.5, rK.z)), leaf = smoothstep(0.36, 0.60, q2.g * 0.6 + A.g * 0.9), rim = broken - ao, seam = abs(ao - w + 0.40 + (q1.g - 0.5) * 0.30);
+      float root = max(smoothstep(0.08, 0.30, mk.r), max(smoothstep(0.30, 0.04, rim + (q2.b - 0.5) * 0.35), smoothstep(0.055, 0.015, seam + (q2.r - 0.5) * 0.06))), where = smoothstep(0.44, 0.56, q1.b * 0.5 + q0.g * 0.5);
+      T = mix(T, mix(vec3(0.026, 0.044, 0.010), vec3(0.085, 0.130, 0.030), leaf), calm * root * where * mix(0.55, 0.95, leaf) * near); }
+#endif
     // --- worn paint, box-filtered against the pixel size so far lines neither flicker nor swell
     float fo = max(fwidth(ao), 0.0005), fs = max(fwidth(s), 0.0005);
     #define LINE(x, hw) (clamp((hw + fo * 0.5 - abs(x)) / fo, 0.0, 1.0) * min(1.0, 2.0 * hw / fo))

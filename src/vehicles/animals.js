@@ -71,7 +71,7 @@ function shell(file, K, tint, h, pale = 0) {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float fur; uniform float uH, uLen; varying float vFur;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 lie = vec3(0., -.5, -.86); lie = normalize(lie - normal * dot(lie, normal) + 1e-4); float fl = uLen * fur; vFur = fur; transformed += normal * fl * uH * (1. - .35 * uH) + lie * fl * uH * uH * 1.5;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uH; varying float vFur; float hs(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }')
-      .replace('#include <alphatest_fragment>', 'vec2 fq = vMapUv * 900.; vec2 fc = floor(fq); float fr = hs(fc), fe = length(fract(fq) - .5 - (vec2(hs(fc + 7.), hs(fc + 19.)) - .5) * .5); if (vFur < .05 || fr < uH * .92 || fe > .62 * (1. - uH * .75)) discard;\ndiffuseColor.rgb *= .78 + .32 * uH;'); fade(s, pale); hide(s, L, K, pale, true);
+      .replace('#include <alphatest_fragment>', 'vec2 fq = vMapUv * 900.; vec2 fc = floor(fq); float fr = hs(fc), fe = length(fract(fq) - .5 - (vec2(hs(fc + 7.), hs(fc + 19.)) - .5) * .5); if (vFur < .05 || fr < uH * .92 || fe > .62 * (1. - uH * .75)) discard;\ndiffuseColor.rgb *= .78 + .32 * uH;\n#include <alphatest_fragment>'); fade(s, pale); hide(s, L, K, pale, true);
   };
   m.customProgramCacheKey = () => `fur-${file}-${pale}`; mats.set(key, m); return m;
 }

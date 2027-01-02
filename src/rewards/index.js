@@ -70,7 +70,7 @@ export function createRewards({ bus, state, progress, route }, { now = () => Dat
   // ---------------------------------------------------------------- daily challenge: judged while driving, or at the top for time and hits
   const today = () => dailyChallenge(now());
   function watch(r = null) {
-    const c = today(); if (daily.data.done === c.day || state.rideMode !== c.mode || state.vehicle !== c.vehicle || (!r && !riding()) || (r && c.option && r.option !== c.option)) return;
+    const c = today(); if (daily.data.done === c.day || state.rideMode !== c.mode || state.vehicle !== c.vehicle || state.eased || (!r && !riding()) || (r && c.option && r.option !== c.option)) return;
     const over = r && (!r.failed || c.mode === 'endless'), got = { passengers: r?.bus?.carried, cargo: r?.cargo, distance: r?.distance }[c.key];
     const ok = c.key === 'time' ? over && r.time <= c.goal : c.key === 'hits' ? over && r.hits <= c.goal : c.key in R ? R[c.key] >= c.goal : over && got >= c.goal; if (!ok) return;
     daily.data.done = c.day; daily.save(); progress.count('dailies'); pay(c.coins, 'daily'); bus.emit('daily', c); checkWeek();
@@ -98,7 +98,7 @@ export function createRewards({ bus, state, progress, route }, { now = () => Dat
   function claim() { const g = gift(); if (!g.ready) return 0; if (g.forgive) daily.data.spare = dayOf(now()); daily.data.last = dayOf(now()); daily.data.streak = g.streak; daily.save(); progress.atLeast('bestDays', g.streak); pay(g.coins, 'gift'); progress.save(); return g.coins; }
 
   // ---------------------------------------------------------------- the shop
-  const priceOf = (type, id) => SHOP[type]?.[id]?.price ?? null, has = (type, id) => id === freeOf(type) || progress.owns(`${type}:${id}`);
+  const priceOf = (type, id) => SHOP[type]?.[id]?.price ?? null, has = (type, id) => id === freeOf(type) || priceOf(type, id) === 0 || progress.owns(`${type}:${id}`);
   function buyVehicle(id) { const p = VEHICLES[id]?.price; if (!p || !progress.buy(`vehicle:${id}`, p)) return false; progress.count('bought'); return true; }
   function buyUpgrade(kind, part) { const n = upgradeLevel(progress, kind, part); if (!UPGRADES[part] || !owns(kind) || n >= UPGRADE_PRICE.length || !progress.buy(upgradeId(kind, part, n + 1), UPGRADE_PRICE[n])) return false; progress.count('upgrades'); progress.atLeast('mostUpgrades', upgradeSum(kind)); return true; }
   /** Buys it if needed, then puts it on. False when it is a prize not won yet, or too dear. */

@@ -89,3 +89,11 @@ Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake
 
 ## Tests
 `npm test` drives every vehicle up the whole road, rams every barrier, watches the cameras for jolts, runs traffic for minutes and checks that no plant or building touches the road.
+
+## Scenery options
+`core/options.js` lists what the player can choose on the Scenery board (`ui/around.js`): light, weather, mist, shadows, particles, surface detail, house colours and a shuffle number. To add one, add it there with its default, and a row in `around.js`.
+
+- Read `settings.scene`. It is always complete, also with an old or damaged save. Change it with `settings.setScene(name, value)`, which refuses anything not listed and emits `settings` with `{ key: 'scene', name, value }`.
+- Weather and mist go to `world.setAir` through `airOf`, and wind is `state.env.wind`. They change what you see, never the grip: the tyres read `env.slick`, the road's own water.
+- Particles and surface detail change `ctx.quality.particles` and `ctx.quality.detail` in `tuneQuality`, so a system only has to follow `setQuality`.
+- **Fair play:** less than full traffic, thinner mist, and clear, dusty or breezy weather make a ride easier. `isEased` decides, and `state.eased` stays on for the whole ride once it was true at any moment. The result carries `eased`. Such a ride keeps its coins and stars and has a best time of its own (`ponmudi_v2_eased_<vehicle>`), but never touches the leaderboard, the best time, the ghost, a friend's challenge or the daily challenge. A new option that makes driving easier belongs in `isEased`.

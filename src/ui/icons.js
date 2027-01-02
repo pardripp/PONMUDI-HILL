@@ -7,6 +7,10 @@ const solid = (d) => svg('0 0 24 24', `<g fill="currentColor">${d}</g>`);
 export const ICONS = {
   pause: solid('<rect x="6" y="5" width="4.2" height="14" rx="1"/><rect x="13.8" y="5" width="4.2" height="14" rx="1"/>'),
   play: solid('<path d="M7 4.6v14.8c0 .8.9 1.3 1.6.8l11-7.4c.6-.4.6-1.2 0-1.6l-11-7.4C7.900 3.300 7 3.800 7 4.600z"/>'),
+  fog: line('<path d="M4 8h11M18.500 8H20M4 12.500h3M10.500 12.500H20M4 17h9M16.500 17H20"/>'),
+  shade: svg('0 0 24 24', '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.200"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>'),
+  leaf: line('<path d="M5 19C4 10 9.500 4.500 20 4.500 20 15 14.500 20 7 17M5 19c2.500-5 5.500-7.500 9.500-9"/>'),
+  grid: line('<path d="M4 4.500h16v15H4zM4 9.500h16M4 14.500h16M9.500 4.500v5M14.500 9.500v5M9.500 14.500v5"/>'),
   camera: line('<path d="M3.500 8.500h3.700l1.700-2.700h6.200l1.700 2.700h3.700v10H3.500z"/><circle cx="12" cy="13.200" r="3.200"/>'),
   sound: line('<path d="M4 9.500v5h3.300l4.700 4v-13l-4.700 4z"/><path d="M15.500 9.200a4 4 0 0 1 0 5.600M18 6.800a7.400 7.400 0 0 1 0 10.400"/>'),
   muted: line('<path d="M4 9.500v5h3.300l4.700 4v-13l-4.700 4z"/><path d="M16 9.700l4.600 4.600M20.600 9.700L16 14.300"/>'),

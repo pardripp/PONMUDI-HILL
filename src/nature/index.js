@@ -77,6 +77,6 @@ export async function create(ctx) {
     const back = (p.len || 2) * 0.3 * Math.sign(p.speed || 1); U.set(p.x - Math.sin(p.heading) * back, p.y, p.z - Math.cos(p.heading) * back, stir); uniforms.uPassV.value.set(Math.sin(p.heading), Math.cos(p.heading)).multiplyScalar(Math.sign(p.speed || 1));
   }
   return {
-    update(dt) { uniforms.uTime.value += dt; wake(dt); uniforms.uNight.value = ctx.state.env.night ? 1 : 0; uniforms.uWind.value = 0.85 + 0.5 * (ctx.state.env.rain || 0) + 0.55 * ((ctx.state.env.wind || 1) - 1); refill(); places.update(dt); crowd?.update(dt); }, setQuality, group, plan: W, stats, crowd };
+    update(dt) { uniforms.uTime.value += dt; wake(dt); uniforms.uNight.value = ctx.state.env.lamps || 0; uniforms.uWind.value = 0.85 + 0.5 * (ctx.state.env.rain || 0) + 0.55 * ((ctx.state.env.wind || 1) - 1); refill(); places.update(dt); crowd?.update(dt); }, setQuality, group, plan: W, stats, crowd };
 }
 function quad() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; }

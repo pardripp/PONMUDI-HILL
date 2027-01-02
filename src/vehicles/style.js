@@ -2,7 +2,10 @@
 // Paint works on the finished model: every vertex knows its colour, so painted ones are found by the colour they were
 // built with and moved to the new one, keeping the road dirt that was mixed in.
 import * as THREE from 'three';
-import { FINISH, FINISH_COUNT, decalMaterial, canvasTexture, mine } from './materials.js';
+import { FINISH, FINISH_COUNT, decalMaterial, canvasTexture, mine, headlamps } from './materials.js';
+import { lookOf, isColour } from './look.js';
+import { VEHICLES } from '../core/config.js';
+import { SEE, LIFT } from '../core/layers.js';
 import { PAINTS, STICKERS, OUTFITS, HELMETS } from '../rewards/catalog.js';
 
 const DIRT = ['#6d4a33', '#7a5238', '#7a4a30'].map((c) => new THREE.Color(c)), PAINTED = ['paint', 'metallic', 'enamel'];
@@ -94,21 +97,40 @@ function shirt(mat, person, id) {
 let trying = {};
 export function tryOn(slot = null, id = null) { if (!slot && !Object.keys(trying).length) return; trying = slot ? { [slot]: id } : {}; restyleAll(); }
 
+// ------------------------------------------------------------------ underglow: a soft pool of colour on the road below
+let pool = null;
+function poolTexture() {
+  if (pool) return pool; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), d = g.createImageData(64, 64);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = Math.max(0, Math.abs(x - 31.5) / 32 - 0.42), v = Math.max(0, Math.abs(y - 31.5) / 32 - 0.62), q = Math.max(0, 1 - Math.hypot(u / 0.58, v / 0.38)), k = (y * 64 + x) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = 255 * q * q * (3 - 2 * q); d.data[k + 3] = 255; }
+  g.putImageData(d, 0, 0); return pool = new THREE.CanvasTexture(c);
+}
+function underglow(kind) {
+  const c = VEHICLES[kind], m = new THREE.Mesh(new THREE.PlaneGeometry(c.wid * 2.1 + 0.5, c.len * 1.35 + 0.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ name: 'veh-underglow', map: poolTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: LIFT.lightPool, polygonOffsetUnits: LIFT.lightPool, fog: false }));
+  m.position.y = 0.035; m.renderOrder = SEE.lightPool; return m;
+}
+/** Where stripes run: [twin offset, half width, height of the side line, its half height] */
+const LINE = { ksrtc: [0.42, 0.14, 0.62, 0.07], lorry: [0.4, 0.13, 1.24, 0.07], kaadan: [0.2, 0.08, 0.86, 0.035], jeep: [0.2, 0.08, 0.84, 0.035], pickup: [0.22, 0.08, 0.72, 0.035], auto: [0.16, 0.07, 0.66, 0.035], tractor: [0.13, 0.05, 1.1, 0.03], van: [0.3, 0.11, 0.74, 0.05], bullet: [0.05, 0.016, 0.8, 0.014], splendor: [0.05, 0.016, 0.82, 0.014], scooty: [0.05, 0.016, 0.62, 0.018] };
+
 /** Put the garage's choices on a player vehicle, and keep them up to date. */
 export function dress(kind, v, progress) {
-  if (!progress) return; const body = [], helmet = v.rider?.meshes?.head, person = v.rider?.meshes?.person; let deco = null, now = {};
-  v.object.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && /^veh-uber/.test(m.material.name)) body.push(m); });
+  if (!progress) return; const body = [], helmet = v.rider?.meshes?.head, person = v.rider?.meshes?.person; let deco = null, now = {}, glow = null; const lamps = [], panes = [];
+  v.object.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && /^veh-uber/.test(m.material.name)) body.push(m); if (m.userData.lamp?.k === 'head') lamps.push(m.userData.lamp); if (m.isMesh && /^veh-glass/.test(m.material.name)) { const own = m.material; m.material = own.clone(); panes.push([m.material, own]); } });
   const plain = person?.material, who = plain?.name.replace('person-', ''), shell = helmet && SHELLS[kind];
-  const pick = (on, slot, list, free) => { const id = trying[slot] ?? progress.fitted(slot, free); return on && list[id] && id !== free ? id : null; };
+  const pick = (on, slot, list, free) => { const id = trying[slot] ?? progress.fitted(slot, free); return on && (list[id] || (list === PAINTS && isColour(id))) && id !== free ? id : null; };
   function apply() {
     const paint = pick(true, `paint:${kind}`, PAINTS, 'own'), sticker = pick(SIDE[kind], `sticker:${kind}`, STICKERS, 'none'), outfit = pick(SHIRT[who], 'outfit', OUTFITS, 'own'), hat = pick(shell, 'helmet', HELMETS, 'own');
-    if (paint !== (now.paint ?? null)) { const c = paint && PAINTS[paint].c, map = c && Object.entries(SOURCE[kind]).map(([f, i]) => [f, c[i]]); for (const m of body) recolour(m, map, kind === 'auto' ? [...PAINTED, 'cloth'] : PAINTED); }
+    const L = v.look = lookOf((slot) => trying[slot] ?? progress.fitted(slot), kind), spokes = L.rims.style ?? null, turned = spokes !== (now.spokes ?? null); v.line = LINE[kind];
+    if (turned) { v.rims?.(spokes); for (const m of body) if (m.userData.wheel) delete m.userData.plain; } // other wheels: their colours start afresh
+    if (turned || paint !== (now.paint ?? null)) { const c = paint && (PAINTS[paint]?.c || [paint]), map = c && Object.entries(SOURCE[kind]).filter(([, i]) => c[i]).map(([f, i]) => [f, c[i]]); for (const m of body) if (!(m.userData.wheel && spokes && v.rims)) recolour(m, map, kind === 'auto' ? [...PAINTED, 'cloth'] : PAINTED); }
     if (sticker !== (now.sticker ?? null)) { if (!sticker) { if (deco) deco.visible = false; } else { if (!deco) { deco = new THREE.Mesh(panel(v, kind), sheetOf(sticker)); deco.receiveShadow = true; (v.skin || v.object.children[0]).add(deco); } deco.material = sheetOf(sticker); deco.visible = true; } }
     if (outfit !== (now.outfit ?? null)) person.material = outfit ? shirt(plain, who, outfit) : plain;
     if (hat !== (now.hat ?? null)) recolour(helmet, hat ? shell.map((f, i) => [f, HELMETS[hat].c[i]]) : null, PAINTED);
-    now = { paint, sticker, outfit, hat };
+    if (L.lamps !== (now.lamps ?? null)) for (const q of lamps) q.dye(headlamps(L.lamps)); v.lampColour = L.lamps;
+    for (const [m, own] of panes) { if (L.tint) { m.color.set(L.tint[0]); m.opacity = L.tint[1]; } else { m.color.copy(own.color); m.opacity = own.opacity; } }
+    if (L.glow && !glow) { glow = underglow(kind); v.object.add(glow); } if (glow) { glow.visible = !!L.glow; if (L.glow) glow.material.color.set(L.glow); } v.glow = glow;
+    now = { paint, sticker, outfit, hat, lamps: L.lamps, spokes };
   }
-  apply(); v.restyle = apply; (dress.live ||= new Set()).add(v); const off = v.dispose; v.dispose = () => { dress.live.delete(v); off?.(); };
+  apply(); v.restyle = apply; (dress.live ||= new Set()).add(v); const off = v.dispose; v.dispose = () => { dress.live.delete(v); for (const [m] of panes) m.dispose(); if (glow) { glow.geometry.dispose(); glow.material.dispose(); } off?.(); };
 }
 const SHELLS = { bullet: ['#8f2a1f', '#d9cdb2'], splendor: ['#2f4a5f', '#d98f2f'], scooty: ['#d0d2cf', '#b8402c'] };
 /** Called when something is fitted in the garage */

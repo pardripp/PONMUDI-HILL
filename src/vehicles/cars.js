@@ -108,7 +108,12 @@ export function autoBody(plate) {
   if (glass) autoTrim(m, glass); m.dirt(0.85, 0.75); return { m, art, glass, L, S, exhaust: [-0.42, 0.24, -1.42], head: [0, 0.7, 1.28], tail: [0.47, 0.72, -1.36] };
 }
 
-const cache = new Map();
+const cache = new Map(), rings = new Map();
+/** Wheels of a small four-wheeler with another spoke pattern: left, right and both rear ones together */
+function wheelSet(S, tr, style, lod) {
+  const key = `${S.R}/${S.rim || 0}/${S.ww || 0}/${tr.toFixed(3)}/${style}/${lod}`; if (rings.has(key)) return rings.get(key);
+  const k = detail(lod, () => { const w = new Mesher(), rear = new Mesher(); carWheel(w, { R: S.R, r: S.rim || S.R * 0.62, w: S.ww || 0.17, seg: fine() ? 38 : 20, lugs: fine() ? S.lugs || 0 : 0, style, color: style === 'steel' ? '#b9b8b0' : '#b2b4b6' }); const wm = mirrored(w); append(rear, w, tr); append(rear, wm, -tr); return { wl: w.build(), wr: wm.build(), rear: rear.build() }; }); rings.set(key, k); return k;
+}
 /** Wheels, meshes and light springs shared by every small vehicle (at most 10 draw calls). */
 export function assemble(key, make, { seed = 1, soft = 1, lod = 0.5 } = {}) {
   let B = cache.get(key); if (!B) {
@@ -118,6 +123,9 @@ export function assemble(key, make, { seed = 1, soft = 1, lod = 0.5 } = {}) {
   const { S, g } = B, lib = materials(), object = new THREE.Group(), body = new THREE.Group(); object.add(body); const mesh = (q, mat, p, shadow) => { const o = new THREE.Mesh(q, mat); o.castShadow = shadow; o.receiveShadow = true; p.add(o); return o; };
   mesh(g.m, lib.uber, body, true); mesh(g.art, B.artMat || smallSheet().mat, body, false); for (const [q, mat] of B.more) mesh(q, mat, body, false); if (g.glass) mesh(g.glass, lib.glass, body, false).renderOrder = SEE.glass; const rear = mesh(g.rear, lib.uber, object, false); rear.position.set(0, S.Rr || S.R, S.wr);
   const front = (S.three ? [0] : [1, -1]).map((s) => { const h = new THREE.Group(); h.position.set(s * B.tr, S.R, S.wf); object.add(h); return { h, w: mesh(s < 0 ? g.wr : g.wl, lib.uber, h, false) }; });
+  for (const q of [rear, ...front.map((f) => f.w)]) q.userData.wheel = 1;
+  /** Another spoke pattern, or none for the wheels it came with */
+  const rims = (style) => { if (S.makeWheel) return; const k = style && style !== S.style ? wheelSet(S, B.tr, style, lod) : g; rear.geometry = k.rear; for (const f of front) f.w.geometry = f.h.position.x < 0 ? k.wr : k.wl; };
   const head = new Lamp('head', g.head, g.headHalo, body), tail = new Lamp('tail', g.tail, g.tailHalo, body), heave = new Spring(1.6 / soft, 0.35), pitch = new Spring(1.3 / soft, 0.4), roll = new Spring(1.25 / soft, 0.38); let steer = 0, time = seed * 0.77 % 5;
   const V = (a) => new THREE.Vector3(...a), flip = (a) => V([-a[0], a[1], a[2]]), a = B.a, anchors = { cab: V(S.cabEye || [-0.34, Math.min(1.25, S.roof ? S.roof - 0.25 : 1.4), 0.1]), exhaust: [V(a.exhaust)], headlights: a.head[0] ? [V(a.head), flip(a.head)] : [V(a.head)], tails: [V(a.tail), flip(a.tail)] };
   function update(dt, vs) {
@@ -125,7 +133,7 @@ export function assemble(key, make, { seed = 1, soft = 1, lod = 0.5 } = {}) {
     const h = clamp(heave.step(0, dt, -bump * 0.45), -0.045, 0.045), p = clamp(pitch.step(clamp(-(vs.accLon || 0) * 0.006 * soft, -0.035, 0.045), dt, bump * 0.06), -0.05, 0.06), r = clamp(roll.step(clamp((vs.accLat || 0) * 0.009 * soft, -0.06, 0.06), dt), -0.075, 0.075), sh = Math.sin(time * (70 + 60 * (vs.rpm || 0.2))) * 0.0007 * (S.shake || 1) * (1 - clamp(as / 12) * 0.6);
     body.position.set(-r * 0.2, h + sh, 0); body.rotation.set(p, 0, r + sh); const wa = (vs.wheelAngle || 0) % (Math.PI * 2), fa = steer * lerp(0.6, 0.12, clamp(as / 13)); for (const f of front) { f.h.rotation.y = fa; f.w.rotation.x = wa; } rear.rotation.x = S.Rr ? wa * S.R / S.Rr : wa; head.set(vs.headlights ? 1 : 0, dt); tail.set(vs.brake > 0.08 ? 1 : vs.headlights ? 0.42 : 0, dt);
   }
-  update(1 / 60, { speed: 0 }); return { object, anchors, update, dispose() { object.clear(); } };
+  update(1 / 60, { speed: 0 }); return { object, anchors, update, rims, S, dispose() { object.clear(); } };
 }
 export function createCar(kind, { seed = 1 } = {}) {
   if (kind === 'jeep' && seed % 3 === 0) return createKaadan(kind, { seed: 1 + seed });

@@ -60,7 +60,7 @@ async function boot() {
     if (TEST) console.log(`[boot] ${name} ${(performance.now() - t0).toFixed(0)}ms`);
   }
 
-  createDecor(ctx);
+  const season = createDecor(ctx);
 
   const setMode = (m) => { if (st.mode === m) return; st.prevMode = st.mode; st.mode = m; bus.emit('mode', { mode: m, prev: st.prevMode }); };
   const reset = (o) => { st.rideTime = 0; st.hits = 0; st.topSpeed = 0; st.pinsDone = 0; st.result = null; sys.sim.reset(o); };
@@ -98,7 +98,7 @@ async function boot() {
     if (running()) { acc = Math.min(acc + dt, 0.1); while (acc >= FIXED_DT) { sys.sim.step(FIXED_DT); acc -= FIXED_DT; } }
     sys.sim.update(running() ? dt : 0, acc / FIXED_DT); sys.modes.update(st.photo ? 0 : dt);
   }
-  function draw(dt) { const d = st.mode === 'paused' || st.photo ? 0 : dt; sys.explore.update(dt); sys.world.update(d); sys.nature.update(d); sys.fx.update(d); sys.online.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); sys.explore.drawn?.(); }
+  function draw(dt) { const d = st.mode === 'paused' || st.photo ? 0 : dt; sys.explore.update(dt); sys.world.update(d); sys.nature.update(d); sys.fx.update(d); season.update(d); sys.online.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); sys.explore.drawn?.(); }
 
   bus.emit('cmd:home');
   const api = window.__game = { ctx, sys, ready: false,

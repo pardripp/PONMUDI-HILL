@@ -509,3 +509,11 @@ kbd { display: grid; place-items: center; min-width: 34px; height: 32px; padding
 @media (max-width: 1100px) { #ui:not(.compact) .title .sub { font-size: 16px; } }
 @media (max-height: 380px) { .compact .finish .won:not(:empty) + .beasts { display: none; } }
 @media (max-height: 700px) { .portrait.compact .card .trait { display: none; } }
+/* rewards, second round: try-on, stars in the garage, things collected on the road */
+.which > div { min-width: 0; text-align: center; } .which .score { display: flex; align-items: center; justify-content: center; gap: 2px; margin-top: 2px; font-size: 14px; line-height: 1.25; color: var(--soft); } .score i { display: grid; color: #b9a97e; } .score i.on { color: var(--gold); } .score i .ico { width: 17px; height: 17px; } .score i.on .ico { fill: currentColor; } .score span { margin-left: 6px; }
+.compact .score { display: none; } .garage .wares { height: 306px; } .garage .wares.parts { height: 306px; } .portrait .garage .wares { height: auto; }
+.ware.trying { box-shadow: inset 0 0 0 3px var(--brass); } .ware.trying.prize .sw { filter: none; }
+.found { position: absolute; left: 50%; bottom: calc(var(--b) + 96px); display: flex; align-items: center; gap: 10px; padding: 5px 16px 4px 6px; border-radius: 10px; background: var(--cotton); color: var(--ink); white-space: nowrap; visibility: hidden; opacity: 0; transform: translate(-50%, 10px); transition: opacity .2s, transform .2s, visibility .2s; } .found.on { visibility: visible; opacity: 1; transform: translate(-50%, 0); }
+.found b { display: block; font-size: 17px; line-height: 1.2; } .found small { display: block; font-size: 13px; line-height: 1.2; color: var(--brick); font-weight: 700; } .found .ic { width: 36px; height: 36px; background: var(--green); color: var(--yellow); }
+.compact .found { bottom: auto; top: calc(var(--t) + 168px); padding: 3px 12px 3px 5px; } .compact .found b { font-size: 15px; } .compact .found .ic { width: 28px; height: 28px; } .portrait.compact .found { top: calc(var(--t) + 250px); }
+.garage footer .note { flex: 1; } #ui .garage .leave { min-height: 44px; padding: 0 16px; margin-right: 8px; background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line, #cdbf96); white-space: nowrap; } #ui .garage .leave[hidden] { display: none; }

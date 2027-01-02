@@ -32,7 +32,7 @@ export async function create(ctx) {
   function show() {
     const top = stack[stack.length - 1];
     for (const k in panels) { const e = panels[k].el; if (k === top) { if (!e.parentNode) root.append(e); } else e.remove(); }
-    veil.classList.toggle('on', stack.length > 0); veil.classList.toggle('clear', top === 'garage'); state.garage = top === 'garage';
+    veil.classList.toggle('on', stack.length > 0); veil.classList.toggle('clear', top === 'garage'); state.garage = top === 'garage'; if (!state.garage) panels.garage.rest();
     for (const e of [menu.el, hud.el, touch.el]) e.inert = stack.length > 0;
   }
   let returnTo = null;

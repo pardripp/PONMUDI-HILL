@@ -14,7 +14,7 @@ import { VEHICLES } from '../core/config.js';
 import { clamp } from '../core/noise.js';
 
 const GHOST = 'ponmudi_v2_ghost_'; // its own key: about 110 KB, too big for the shared progress that gets synced
-const COINS = { bus: 40, delivery: 40, downhill: 45, night: 70, endless: 15, story: 20 };
+const COINS = { bus: 80, delivery: 80, downhill: 75, night: 100, endless: 30, story: 30 };
 export const ACHIEVEMENTS = [
   { id: 'busRound', name: 'Ticket, ticket!', line: 'Carry 100 bus passengers', stat: 'busPassengers', goal: 100, coins: 200 },
   { id: 'eggsSafe', name: 'Not one broken', line: 'Deliver a full load without damage', stat: 'perfectLoads', goal: 1, coins: 200 },
@@ -75,7 +75,7 @@ export async function create(ctx) {
     const r = { ...rules.result(base), dir: cfg.dir || 1, ghost: null }, key = keyOf(r), was = box.data.best[key], first = r.mode === 'story' && !r.failed && !saga.data.done[r.option];
     r.best = was ? { ...was } : null; r.isBest = (!r.failed || r.mode === 'endless') && (!was || better(r, was)); if (r.isBest) { box.data.best[key] = { time: r.time, score: r.score, stars: Math.max(r.stars, was?.stars || 0) }; box.save(); }
     if (r.mode === 'story' && !r.failed) { saga.data.done[r.option] = Math.max(r.stars, saga.data.done[r.option] || 0); const i = CHAPTERS.findIndex((c) => c.id === r.option); r.next = CHAPTERS[i + 1]?.id || null; saga.save(); progress.atLeast('storiesDone', Object.keys(saga.data.done).length); }
-    r.coins = Math.round(r.stars * COINS[r.mode] + (r.mode === 'bus' ? r.score * 2 : r.mode === 'endless' ? clamp(r.score / 100, 0, 400) : 0) + (first ? 200 : 0)); progress.earn({ coins: r.coins, xp: r.coins, why: r.mode });
+    r.coins = Math.round(r.stars * COINS[r.mode] + (r.mode === 'bus' ? r.score * 4 : r.mode === 'endless' ? clamp(r.score / 50, 0, 500) : 0) + (first ? 200 : 0)); progress.earn({ coins: r.coins, xp: r.coins, why: r.mode });
     if (r.bus) progress.count('busPassengers', r.bus.carried); if (r.mode === 'delivery' && !r.failed) { progress.count('deliveries'); if (r.cargo >= 99) progress.count('perfectLoads'); } if (r.mode === 'downhill' && r.hottest < 0.55) progress.count('coolDescents'); if (r.mode === 'endless') progress.atLeast('longestEndless', r.distance); if (r.mode === 'night') progress.count('nightRides');
     return r;
   }

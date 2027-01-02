@@ -29,7 +29,7 @@ export const UPGRADE_MAX = 3;
 const level = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(UPGRADE_MAX, Math.floor(v))) : 0);
 function tuned(c, f, up) {
   const e = level(up?.engine), b = level(up?.brakes), t = level(up?.tyres), n = level(up?.boost);
-  return { ...c, ...f, acc: c.acc * (1 + 0.05 * e), vmax: c.vmax * (1 + 0.025 * e), brake: c.brake * (1 + 0.08 * b), grip: c.grip * (1 + 0.03 * t), aSteer: f.aSteer * (1 + 0.03 * t), boost: f.boost + 0.06 * n, boostFor: BOOST_SECONDS * (1 + 0.16 * n) };
+  return { ...c, ...f, acc: c.acc * (1 + 0.1 * e), vmax: c.vmax * (1 + 0.04 * e), brake: c.brake * (1 + 0.1 * b), grip: c.grip * (1 + 0.06 * t), aSteer: f.aSteer * (1 + 0.05 * t), boost: f.boost + 0.12 * n, boostFor: BOOST_SECONDS * (1 + 0.25 * n) };
 }
 
 export function specOf(kind, up = null) {

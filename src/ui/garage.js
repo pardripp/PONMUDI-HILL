@@ -1,9 +1,10 @@
 // The garage: the vehicle stands in the open on one side, and what can be bought or fitted is on the board beside it.
+// A tap on paint, a side panel, clothes or a helmet tries it on. Nothing is paid until the button at the bottom is pressed.
 import { VEHICLES } from '../core/config.js';
 import { UPGRADES, UPGRADE_PRICE, upgradeLevel, SHOP, slotOf, freeOf, tabsFor } from '../rewards/catalog.js';
-import { stickerCanvas } from '../vehicles/style.js';
+import { stickerCanvas, tryOn } from '../vehicles/style.js';
 import { ICONS, GABLE } from './icons.js';
-import { h } from './dom.js';
+import { h, clock } from './dom.js';
 
 export const money = (n) => Math.floor(n).toLocaleString('en-IN');
 export const coin = (n, cls = '') => h(`span.coins${cls}`, null, ICONS.coin, h('b', null, money(n)));
@@ -17,13 +18,19 @@ function swatch(type, id, w) {
 }
 
 export function createGarage({ bus, state, progress, rewards }, close) {
-  const click = () => bus.emit('ui:click'), ids = Object.keys(VEHICLES); let tab = 'upgrade';
-  const purse = h('span.purse'), name = h('b'), list = h('div.wares'), tabs = h('div.seg.tabs', { role: 'tablist' }), say = h('p.note', { role: 'status' }), buy = h('button.btn.go', { type: 'button', onclick: () => { click(); if (rewards.owns(state.vehicle)) return close(); if (!rewards.buyVehicle(state.vehicle)) say.textContent = `${money(VEHICLES[state.vehicle].price - progress.coins)} more coins to go`; sync(); } });
-  const turn = (d) => () => { bus.emit('ui:move'); bus.emit('cmd:vehicle', ids[(ids.indexOf(state.vehicle) + d + ids.length) % ids.length]); say.textContent = ''; sync(); };
+  const click = () => bus.emit('ui:click'), ids = Object.keys(VEHICLES); let tab = 'upgrade', trying = null; // { type, id } while something is only being looked at
+  const drop = () => { trying = null; tryOn(); }, perVehicle = (type) => type === 'paint' || type === 'sticker';
+  const purse = h('span.purse'), name = h('b'), score = h('small.score'), list = h('div.wares'), tabs = h('div.seg.tabs', { role: 'tablist' }), say = h('p.note', { role: 'status' }), buy = h('button.btn.go', { type: 'button', onclick: () => { click(); if (trying && canBuy()) return take(); if (rewards.owns(state.vehicle)) return close(); if (!rewards.buyVehicle(state.vehicle)) say.textContent = `${money(VEHICLES[state.vehicle].price - progress.coins)} more coins to go`; sync(); } });
+  const leave = h('button.btn.leave', { type: 'button', onclick: () => { click(); close(); } }, 'Close'); // beside Buy, so nobody has to buy to get out
+  const ware = () => SHOP[trying.type][trying.id], canBuy = () => ware().price && (!perVehicle(trying.type) || rewards.owns(state.vehicle));
+  function take() { const { type, id } = trying, w = ware(); if (!rewards.wear(type, id, state.vehicle)) { say.textContent = short(w.price); return sync(); } trying = null; tryOn(); say.textContent = `${w.name} is yours`; sync(); }
+  // Something won while shopping, such as the achievement for a first vehicle, is told here: the notes over the road are not showing
+  bus.on('achievement', (a) => { if (state.garage) setTimeout(() => { say.textContent = `${a.name}: +${money(a.coins)} coins`; sync(); }); });
+  const turn = (d) => () => { drop(); bus.emit('ui:move'); bus.emit('cmd:vehicle', ids[(ids.indexOf(state.vehicle) + d + ids.length) % ids.length]); say.textContent = ''; sync(); };
   const el = h('section.board.garage', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'garage-title', tabindex: '-1' }, GABLE,
     h('header', null, h('h2', { id: 'garage-title' }, 'Garage'), purse), h('i.kasavu'),
-    h('div.body', null, h('div.which', null, h('button.btn.round', { type: 'button', 'aria-label': 'Previous vehicle', onclick: turn(-1) }, ICONS.back), name, h('button.btn.round.next-v', { type: 'button', 'aria-label': 'Next vehicle', onclick: turn(1) }, ICONS.back)), tabs, list),
-    h('footer', null, say, buy));
+    h('div.body', null, h('div.which', null, h('button.btn.round', { type: 'button', 'aria-label': 'Previous vehicle', onclick: turn(-1) }, ICONS.back), h('div', null, name, score), h('button.btn.round.next-v', { type: 'button', 'aria-label': 'Next vehicle', onclick: turn(1) }, ICONS.back)), tabs, list),
+    h('footer', null, say, leave, buy));
 
   const short = (p) => `${money(p - progress.coins)} more coins to go`;
   function upgrades(kind) {
@@ -34,19 +41,21 @@ export function createGarage({ bus, state, progress, rewards }, close) {
     });
   }
   function wares(type, kind) {
-    const on = progress.fitted(slotOf(type, kind), freeOf(type));
+    const fitted = progress.fitted(slotOf(type, kind), freeOf(type)), on = trying?.type === type ? trying.id : fitted;
     return Object.entries(SHOP[type]).map(([id, w]) => {
       const has = rewards.has(type, id), worn = on === id, won = !has && w.prize;
-      return h('button.ware', { type: 'button', 'aria-pressed': String(worn), class: `ware${has ? ' has' : ''}${won ? ' prize' : ''}`, onclick: () => { click(); say.textContent = won ? w.prize : rewards.wear(type, id, kind) ? '' : short(w.price); sync(); } },
-        swatch(type, id, w), h('b', null, w.name), worn ? h('small', null, 'On') : has ? h('small', null, 'Yours') : won ? h('small', null, 'Prize') : coin(w.price));
+      return h('button.ware', { type: 'button', 'aria-pressed': String(worn), class: `ware${has ? ' has' : ''}${won ? ' prize' : ''}${worn && !has ? ' trying' : ''}`, onclick: () => { click(); say.textContent = won ? w.prize : ''; if (has) { drop(); rewards.wear(type, id, kind); } else { trying = { type, id }; tryOn(slotOf(type, kind), id); } sync(); } },
+        swatch(type, id, w), h('b', null, w.name), worn && has ? h('small', null, 'On') : has ? h('small', null, 'Yours') : won ? h('small', null, 'Prize') : coin(w.price));
     });
   }
   function sync() {
     const kind = state.vehicle, can = tabsFor(kind), at = list.scrollTop, focus = document.activeElement, inside = focus && list.contains(focus) ? [...list.querySelectorAll('button')].indexOf(focus) : -1; if (!can.includes(tab)) tab = can[0];
     purse.replaceChildren(coin(progress.coins)); name.textContent = VEHICLES[kind].label; tabs.style.setProperty('--n', can.length);
-    tabs.replaceChildren(...can.map((t) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(t === tab), onclick: () => { click(); tab = t; say.textContent = ''; list.scrollTop = 0; sync(); tabs.querySelector('[aria-selected=true]')?.focus({ preventScroll: true }); } }, TABS[t])));
+    tabs.replaceChildren(...can.map((t) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(t === tab), onclick: () => { click(); tab = t; drop(); say.textContent = ''; list.scrollTop = 0; sync(); tabs.querySelector('[aria-selected=true]')?.focus({ preventScroll: true }); } }, TABS[t])));
     list.className = tab === 'upgrade' ? 'wares parts' : 'wares'; list.replaceChildren(...(tab === 'upgrade' ? upgrades(kind) : wares(tab, kind))); list.scrollTop = at; if (inside >= 0) list.querySelectorAll('button')[inside]?.focus({ preventScroll: true });
-    const own = rewards.owns(kind); buy.replaceChildren(...(own ? ['Done'] : ['Buy for ', coin(VEHICLES[kind].price)])); buy.classList.toggle('dear', !own && progress.coins < VEHICLES[kind].price); if (!own && !say.textContent) say.textContent = tab === 'upgrade' ? 'Buy the vehicle to upgrade it' : '';
+    const V = VEHICLES[kind], stars = progress.stat(`stars:${kind}`); score.replaceChildren(...[1, 2, 3].map((i) => h(i <= stars ? 'i.on' : 'i', null, ICONS.star2)), h('span', null, stars < 3 ? `3 stars: the top in ${clock(V.par)} with 3 hits or fewer` : 'All 3 stars won')); score.setAttribute('aria-label', `${stars} of 3 stars`);
+    const own = rewards.owns(kind), price = trying && canBuy() ? ware().price : own ? 0 : V.price; buy.replaceChildren(...(price ? ['Buy for ', coin(price)] : ['Done'])); buy.classList.toggle('dear', price > progress.coins); leave.hidden = !price;
+    if (trying && !say.textContent) say.textContent = ware().prize || (!canBuy() ? 'Buy the vehicle first, then paint it' : progress.coins < ware().price ? short(ware().price) : 'Only trying it on'); if (!own && !say.textContent) say.textContent = tab === 'upgrade' ? 'Buy the vehicle to upgrade it' : '';
   }
-  return { el, sync, fill() { say.textContent = ''; sync(); } };
+  return { el, sync, rest: drop, fill() { say.textContent = ''; sync(); } };
 }

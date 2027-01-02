@@ -8,7 +8,9 @@ import { createTokens } from './tokens.js';
 export function createDecor(ctx) {
   const tokens = createTokens(ctx); let mesh = null, id = null;
   const hang = () => { const f = ctx.rewards.festival; if ((f?.id || null) === id) return; id = f?.id || null; if (mesh) { ctx.scene.remove(mesh); for (const m of mesh.children) m.geometry.dispose(); } mesh = f && garlands(ctx, f); };
-  hang(); ctx.bus.on('season', hang); return { tokens, update: tokens.update };
+  hang(); ctx.bus.on('season', hang); /** Strings far up the road are left out: no one can make them out, and Low draws no shadow for them */
+  const update = (dt) => { if (mesh) { const low = ctx.quality?.name === 'low', far = low ? 230 : 500, c = ctx.camera?.position; if (c) for (const m of mesh.children) { m.visible = m.position.distanceTo(c) < far; m.castShadow = !low; } } return tokens.update(dt); };
+  return { tokens, update };
 }
 /** One mesh per string across the road, so the ones out of sight cost nothing */
 function garlands({ scene, route, terrain }, fest) {

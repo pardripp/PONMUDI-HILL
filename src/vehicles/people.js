@@ -16,7 +16,7 @@ export function loadPeople() {
     await Promise.all(Object.keys(index).map(async (n) => {
       const [bin, map, nrm] = await Promise.all([fetch(new URL(`${n}.bin`, DIR)).then((r) => r.arrayBuffer()), tex(`${n}.webp`, true), tex(`${n}_n.webp`)]);
       const mat = new THREE.MeshStandardMaterial({ name: 'person-' + n, map, normalMap: nrm, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.7, alphaTest: 0.42, side: THREE.DoubleSide }); skinGlow(mat, n);
-      if (LITE) mat.defines.LITE = 1; PEOPLE[n] = { name: n, mat, tile: index[n].tile, lods: index[n].lod.map((m) => geometry(bin, m)) };
+      if (LITE) mat.defines.LITE = 1; PEOPLE[n] = { name: n, mat, tile: index[n].tile, lods: index[n].lod.map((m) => geometry(bin, m)) }; if (LOCKS.has(n)) PEOPLE[n].lods[1] = withHair(PEOPLE[n].lods[1], PEOPLE[n].lods[0]);
     })); PEOPLE.ready = true;
   })().catch((e) => console.error('[people] could not load, using simple figures', e));
 }
@@ -34,6 +34,7 @@ export const WARDROBE = {
   sir: [[null, null], ['#cfe0c8', '#4a4438'], ['#f0d9c0', '#2c3444'], ['#b9a7c8', null]], student: [[null, null], ['#2f5f8a', null], ['#c9c5ba', '#2f3138'], ['#8c2f2a', null], ['#3f6a48', '#5a4f40']], chettan: [[null, null], ['#c07a52', '#2c5a48'], ['#a8ac70', '#5a2c34'], ['#b9b2a6', null]],
   ammavan: [[null, null], ['#e6d8b8', null], ['#c9d6dc', null]], chaya: [[null, null], [null, '#2c4a6c'], [null, '#2f5a3c']],
 };
+const HAIR = { ammumma: '#c9c6bf', ammavan: '#c9c6bf', chaya: '#55524e' }; // the scalp under it, seen where the simpler bodies have fewer locks
 let wardrobe = WARDROBE, LITE = false;
 /** list = { name: [[top, below], ...] }; people who are not in it keep the usual ones. Nothing = the usual ones for all */
 export function setWardrobe(list) { wardrobe = { ...WARDROBE, ...list }; PEOPLE.wardrobe = (PEOPLE.wardrobe || 0) + 1; }
@@ -55,7 +56,7 @@ export function setPeopleQuality(q) { const lite = q?.name === 'low' || q?.detai
 
 /** Skin lets a little red light through where it turns away from the sun. Warm tones only, so cloth stays cloth. */
 function skinGlow(m, name) {
-  const D = DRESS[name] || { cut: [9, 9, 0.95, 0], knit: [0, 0, 0] }, own = { uCut: { value: new THREE.Vector4(...D.cut) }, uKnit: { value: new THREE.Vector3(...D.knit) }, uTop: { value: new THREE.Vector4(0, 0, 0, 0) }, uLow: { value: new THREE.Vector4(0, 0, 0, 0) }, uTopB: { value: new THREE.Vector3(1, 1, 1) }, uLowB: { value: new THREE.Vector3(1, 1, 1) } };
+  const D = DRESS[name] || { cut: [9, 9, 0.95, 0], knit: [0, 0, 0] }, own = { uCut: { value: new THREE.Vector4(...D.cut) }, uKnit: { value: new THREE.Vector3(...D.knit) }, uScalp: { value: new THREE.Color(HAIR[name] || '#15100d') }, uTop: { value: new THREE.Vector4(0, 0, 0, 0) }, uLow: { value: new THREE.Vector4(0, 0, 0, 0) }, uTopB: { value: new THREE.Vector3(1, 1, 1) }, uLowB: { value: new THREE.Vector3(1, 1, 1) } };
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, own); living(s); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float warm = smoothstep(.06, .22, diffuseColor.r - diffuseColor.b) * smoothstep(.9, .5, diffuseColor.r); float rim = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.5);\n#ifdef USE_FOG\n warm *= 1.0 - 0.96 * uAtm[7].x; // blood under the skin needs daylight\n#endif\n reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.20, .06, .035) * warm * (.25 + .7 * rim) * (1. - gCloth);\n' + SHINE); }; m.customProgramCacheKey = () => 'person';
 }
 // light on cloth and hair: the soft bloom of cotton at a glancing angle, the glow along the threads of silk, the bright band across combed hair
@@ -84,7 +85,7 @@ if (part.x > .2 && part.x < .5) { // the shirt fills with air behind the rider a
 }
 #endif`);
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform float uWet; uniform vec4 uCut, uTop, uLow; uniform vec3 uKnit, uTopB, uLowB; varying vec2 vPart; varying vec3 vRest; float gCloth = 0., gHair = 0., gEye = 0., gShoe = 0., gSeam = 0.;
+uniform float uWet; uniform vec4 uCut, uTop, uLow; uniform vec3 uScalp, uKnit, uTopB, uLowB; varying vec2 vPart; varying vec3 vRest; float gCloth = 0., gHair = 0., gEye = 0., gShoe = 0., gSeam = 0.;
 // a dye keeps the light and dark of the weave, and leaves borders and prints of another hue alone
 float hued(vec3 c, vec3 b) { return length(c / (c.r + c.g + c.b + .02) - b / (b.r + b.g + b.b + .02)) + .1 * abs(dot(c - b, vec3(.33))); }
 vec3 dyed(vec3 c, vec4 d, vec3 b) { vec3 p = c / (c.r + c.g + c.b + .02), q = b / (b.r + b.g + b.b + .02); float l = dot(c, vec3(.3, .59, .11)) / max(.02, dot(b, vec3(.3, .59, .11))); return mix(c, d.rgb * pow(clamp(l, .1, 2.6), .8), d.a * (1. - smoothstep(.13, .24, length(p - q)))); }
@@ -95,6 +96,7 @@ float fold(vec3 p) { // narrow creases that run down from the shoulders and gath
 #include <alphatest_fragment>
 { float warmth = smoothstep(.05, .16, diffuseColor.r - diffuseColor.b) * step(diffuseColor.b, diffuseColor.g + .03); bool limb = vPart.x < .2, arm = limb && vPart.y > .25;
   gCloth = limb ? max(1. - warmth, step(diffuseColor.g, .17 * (diffuseColor.r + diffuseColor.g + diffuseColor.b))) : (vPart.x < .5 ? 1. : 0.); gHair = step(.9, vPart.x); gEye = (vPart.x > .5 ? vPart.y : 0.) * (1. - warmth) * (1. - gHair);
+  if (vPart.x > .5 && gHair < .5) diffuseColor.rgb = mix(diffuseColor.rgb, uScalp, smoothstep(-.012, .012, vRest.y - 1.615 - .75 * vRest.z));
   if (limb) { gShoe = arm ? 0. : uKnit.z * step(vRest.y, uCut.y + .015); gCloth = max(gCloth, arm ? step(uCut.x, vRest.y) : step(uCut.y, vRest.y)); gCloth *= 1. - gShoe; }
   if (arm && uTop.a > .5 && abs(vRest.y - uCut.x) < .07 && hued(diffuseColor.rgb, uTopB) < .07) gCloth = 1.;
   if (gCloth > .5) { bool up = arm || vRest.y > uCut.z; if (!arm && abs(vRest.y - uCut.z) < .045 && uTop.a + uLow.a > .5) up = hued(diffuseColor.rgb, uTopB) < hued(diffuseColor.rgb, uLowB); /* the hem is not quite level */ diffuseColor.rgb = dyed(diffuseColor.rgb, up ? uTop : uLow, up ? uTopB : uLowB); }
@@ -133,6 +135,13 @@ function geometry(buf, [off, n, a, b, c, d, nm]) {
   g.setAttribute('part', new THREE.BufferAttribute(part, 2, true)); g.userData = { limbs: a, torso: b, head: c, hair: d }; return g;
 }
 /** Same vertices, own draw range: lets one figure hide its head without touching the others */
+/** Loose hair made of separate locks falls apart in the simpler body, so these three keep the full hair (2,000 triangles more) */
+const LOCKS = new Set(['amma', 'chechi', 'student']);
+function withHair(body, full) {
+  const u = body.userData, w = full.userData, keep = u.limbs + u.torso + u.head, from = w.limbs + w.torso + w.head, src = full.index.array.subarray(from, from + w.hair), ids = [...new Set(src)], n = body.attributes.position.count, to = new Map(ids.map((v, i) => [v, n + i])), g = new THREE.BufferGeometry();
+  for (const k in body.attributes) { const a = body.attributes[k], b = full.attributes[k], z = a.itemSize, out = new a.array.constructor((n + ids.length) * z); out.set(a.array); ids.forEach((v, i) => { for (let q = 0; q < z; q++) out[(n + i) * z + q] = b.array[v * z + q]; }); g.setAttribute(k, new THREE.BufferAttribute(out, z, a.normalized)); }
+  const ix = new Uint16Array(keep + src.length); ix.set(body.index.array.subarray(0, keep)); src.forEach((v, i) => { ix[keep + i] = to.get(v); }); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.userData = { ...u, hair: src.length }; return g;
+}
 function view(g) { const v = new THREE.BufferGeometry(); for (const k in g.attributes) v.setAttribute(k, g.attributes[k]); v.setIndex(g.index); v.morphAttributes = g.morphAttributes; v.morphTargetsRelative = g.morphTargetsRelative; v.userData = g.userData; return v; }
 /** Mesh parts for Rider: [{ geo, mat, name }] */
 export function personParts(look, hi) { const q = PEOPLE[look.person], g = view(q.lods[look.lod ?? (hi ? 0 : 1)]), u = g.userData; if (look.helmet) g.setDrawRange(0, u.limbs + u.torso + u.head); return [{ geo: g, mat: q.mat, name: 'person' }]; }

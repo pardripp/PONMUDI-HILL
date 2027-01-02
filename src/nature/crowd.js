@@ -2,7 +2,7 @@
 // shifts its weight, looks at you, talks with its hands, waves when you sound the horn, or walks along the verge.
 import * as THREE from 'three';
 import { Rider } from '../vehicles/rider.js';
-import { createAnimal, animalsReady } from '../vehicles/animals.js';
+import { createAnimal, animalsReady, setAnimalQuality } from '../vehicles/animals.js';
 import { PEOPLE, dyeable, clothesOf, setPeopleQuality } from '../vehicles/people.js';
 import { CARRY } from '../props/make.js';
 import { propMaterial, setPropQuality } from '../props/kit.js';
@@ -40,7 +40,7 @@ export function createCrowd(ctx, placed, grazing = []) {
   const walkers = []; for (const [s, side, who, dir] of [[150, -1, 'sir', 1], [330, 1, 'amma', -1], [480, 1, 'student', 1], [640, -1, 'chechi', 1], [780, 1, 'chettan', -1], [960, -1, 'ammavan', 1], [2900, -1, 'picker', 1], [3120, 1, 'picker', -1], [5650, 1, 'student', 1], [6380, -1, 'kutty', -1]]) { const w = { who, pose: 'walk', s, home: s, side, dir, seed: r() * 100, x: 0, y: 0, z: 0, yaw: 0, o: {}, gait: 0, pace: who === 'ammavan' ? 0.85 : 1.25 }; place(w); walkers.push(w); all.push(w); }
   function place(w) { const p = spot(w.s, w.side, 0.75), g = route.pointAt(w.s, w.side * (route.halfWidthAt(w.s) + 0.75)); w.x = p.x; w.z = p.z; w.y = Math.max(p.y, g.y - 0.12); w.yaw = p.h + (w.dir > 0 ? 0 : Math.PI); }
 
-  const ware = propMaterial(), at = new THREE.Matrix4(), up = new THREE.Matrix4(), sized = (q) => { setPeopleQuality(q); setPropQuality(q); }; let rain = 0, clothes = PEOPLE.wardrobe; sized(ctx.quality); bus?.on('quality', sized);
+  const ware = propMaterial(), at = new THREE.Matrix4(), up = new THREE.Matrix4(), sized = (q) => { setPeopleQuality(q); setPropQuality(q); setAnimalQuality(q); }; let rain = 0, clothes = PEOPLE.wardrobe; sized(ctx.quality); bus?.on('quality', sized);
   const bodies = new Map(), free = new Map(); // person -> body, spare bodies by name
   let honk = 0; bus?.on('horn', (e) => { if (e.on) honk = 2.6; });
   function dress(p) { const list = free.get(p.who); let b = list?.pop(); if (!b) { b = { near: new Rider({ person: p.who, lod: 0 }, true), far: new Rider({ person: p.who, lod: 1 }, true), object: new THREE.Group() }; for (const k of ['near', 'far']) { b.object.add(b[k].root); for (const n in b[k].meshes) b[k].meshes[n].boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.35); } const [mat, dye] = dyeable(p.who); b.dye = dye; b.things = {}; for (const k of ['near', 'far']) if (b[k].meshes.person) b[k].meshes.person.material = mat; scene.add(b.object); } b.dye(...clothesOf(p.who, Math.floor(p.seed * 13.7))); const h = HEIGHT[p.who] * (0.985 + 0.03 * ((p.seed * 7) % 1)); b.object.scale.setScalar(h); b.object.visible = true; p.b = b; p.mood = p.mood || { look: 0, tilt: 0, wave: 0, talk: 0, shift: 0, notice: 0 }; bodies.set(p, b); }

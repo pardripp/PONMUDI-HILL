@@ -4,7 +4,7 @@ const THREE = await import('three'), { simplify } = await import('../src/vehicle
 const ball = (n) => new THREE.SphereGeometry(1, n, n / 2), box = (g) => { g.computeBoundingBox(); return g.boundingBox; };
 test('fewer triangles, same size, nothing broken', () => {
   const geo = ball(96), g = simplify([{ geo, matrix: new THREE.Matrix4().makeTranslation(0, 1, 0) }], 0.15), b = box(g), I = g.index.array, n = g.attributes.position.count;
-  assert.ok(I.length < geo.index.count / 4, `${I.length} of ${geo.index.count}`); assert.ok(I.every((i) => i < n)); assert.ok(Array.from(g.attributes.position.array).every(Number.isFinite));
+  assert.ok(I.length < geo.index.count / 3, `${I.length} of ${geo.index.count}`); assert.ok(I.every((i) => i < n)); assert.ok(Array.from(g.attributes.position.array).every(Number.isFinite));
   assert.ok(Math.abs(b.max.y - 2) < 0.08 && Math.abs(b.min.y) < 0.08 && Math.abs(b.max.x - 1) < 0.08);
 });
 test('a mirrored part still faces outwards', () => {

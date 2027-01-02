@@ -22,7 +22,7 @@ export function createScene({ state, input, camera, route, terrain }) {
     for (const k in o) if (p[k] !== undefined) o[k] = p[k]; o.kind = p.kind || state.vehicle; o.horn = driving && !!(p.horn || input.horn || input.touch.horn); o.rpm = clamp(p.rpm || 0, 0, 1.1); o.slip = clamp(p.slip || 0, 0, 1);
     if (state.mode === 'countdown') o.throttle = Math.max(o.throttle, input.throttle || 0);
     s.ear.x = e[12]; s.ear.y = e[13]; s.ear.z = e[14]; const L = Math.hypot(e[0], e[2]) || 1; s.ear.rx = e[0] / L; s.ear.rz = e[2] / L;
-    const [day, song, wind, list] = PLACES[zoneAt(p.s)], night = state.env.night, ins = night ? Math.min(1, day + 0.45) : day, birds = night ? 0 : song, k = 1 - Math.exp(-dt * 0.5), z = s.zones; z.insects += (ins - z.insects) * k; z.birds += (birds - z.birds) * k; z.wind += (wind - z.wind) * k; s.bird = list;
+    const [day, song, wind, list] = PLACES[zoneAt(p.s)], night = state.env.dark, ins = night ? Math.min(1, day + 0.45) : day, birds = night ? 0 : song, k = 1 - Math.exp(-dt * 0.5), z = s.zones; z.insects += (ins - z.insects) * k; z.birds += (birds - z.birds) * k; z.wind += (wind - z.wind) * k; s.bird = list;
     const q = terrain.river.query(p.x, p.z); z.river = q ? smoothstep(85, 6, q.d) * smoothstep(40, 8, Math.abs(p.y - q.y)) : 0;
     s.echoPoint = smoothstep(90, 20, Math.abs(p.s - route.pinMid[15])); return s;
   };

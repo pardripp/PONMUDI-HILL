@@ -235,7 +235,7 @@ export function createTraffic(road, { state, seed = 7 }) {
     v.throttle = clamp(v.acc / 1.6 + 0.2, 0, 1) * (v.speed > 0.1 || v.acc > 0 ? 1 : 0); v.brake = v.acc < -0.35 || v.speed < 0.05 ? clamp(-v.acc / 4, 0.25, 1) : 0; v.reverse = v.speed < -0.2;
     v.wheelAngle += v.speed * dt / (big(v) ? 0.48 : 0.3); v.bump = (noise2(v.s * 0.9, v.id * 9.1) - 0.5) * 0.8 * clamp(v.speed / 9, 0, 1.3); v.slip = v.brake > 0.9 && v.speed > 4 ? 0.4 : 0;
     const g = clamp(Math.floor(v.speed / v.cruise * 4.5) + 1, 1, 5), r0 = (g - 1) / 4.5 * v.cruise; v.gear = g; v.rpm = damp(v.rpm, 0.18 + 0.4 * clamp((v.speed - r0) / (v.cruise / 4.5), 0, 1) + 0.25 * v.throttle, 6, dt);
-    v.lean = v.bikeKind ? damp(v.lean, clamp(Math.atan(v.accLat / 9.81) * 1.1 - v.dir * v.lat * 0.07, -0.6, 0.6), 7, dt) : 0; v.headlights = v.bikeKind || !!state.env.night || state.env.mist > 0.3 || state.env.rain > 0.4;
+    v.lean = v.bikeKind ? damp(v.lean, clamp(Math.atan(v.accLat / 9.81) * 1.1 - v.dir * v.lat * 0.07, -0.6, 0.6), 7, dt) : 0; v.headlights = v.bikeKind || !!state.env.night || state.env.lamps > 0.5 || state.env.mist > 0.3 || state.env.rain > 0.4;
   }
 
   const api = {

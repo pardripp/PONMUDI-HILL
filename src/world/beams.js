@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from '../core/noise.js';
 import { ATM, ATM_GLSL } from './atmosphere.js';
 import { zoneBlend } from './moods.js';
+import { lookOf } from './daylight.js';
 
 /** How much light falls through the leaves, by biome */
 const WOODS = { highway: 0.12, village: 0.12, river: 0.45, forest: 1, tea: 0.35, mist: 0.9, pine: 1, grassland: 0, summit: 0 };
@@ -70,8 +71,8 @@ export function createBeams(ctx, atmosphere) {
     get parts() { return parts; },
     setQuality(q) { on = q.name !== 'low' && !!q.post; const k = q.name === 'high' ? 1 : q.reach === 'phone' ? 0.5 : 0.7; most = k === 1 ? CONES : 4; steps.value = k === 1 ? 9 : 6; if (k !== share) { share = k; if (parts) parts.slot = null; } if (!on && parts) parts.group.visible = false; },
     update() {
-      if (!on) return; const P = parts ||= build(), env = state.env, me = state.player, s = atmosphere.s, night = !!env.night, sun = atmosphere.cur.sun; P.group.visible = true;
-      const thin = 0.45 + 0.9 * smoothstep(0.02, 0.25, env.mist), wood = zoneBlend(s, WOODS); uSun.value.setRGB(1.0, 0.80, 0.52).multiplyScalar(night ? 0 : 0.34 * sun * thin * (1 - 0.7 * env.rain) * (1 - smoothstep(0.5, 0.75, env.mist))); // thick mist hides the beams
+      if (!on) return; const P = parts ||= build(), env = state.env, me = state.player, s = atmosphere.s, night = !!env.dark, sun = atmosphere.cur.sun; P.group.visible = true;
+      const look = lookOf(env), dust = env.dust || 0, thin = 0.45 + 0.9 * smoothstep(0.02, 0.25, env.mist), wood = zoneBlend(s, WOODS); uSun.value.set(look.rays).multiplyScalar(night ? 0 : look.beam * 0.34 * sun * thin * (1 - 0.7 * env.rain) * (1 - smoothstep(0.5, 0.75, env.mist))); // thick mist hides the beams
       P.shafts.visible = !night && uSun.value.r > 0.01; if (P.shafts.visible) { place(P, s); P.shafts.visible = P.shafts.geometry.instanceCount > 0; }
       // headlamps show in the air at night, and by day once the mist is thick enough to switch them on
       const lamps = me && (night ? lerp(0.35, 1, smoothstep(0, 0.35, env.mist)) : 1.7 * smoothstep(0.3, 0.7, env.mist)); let n = 0;
@@ -83,7 +84,7 @@ export function createBeams(ctx, atmosphere) {
         P.cFrom.needsUpdate = P.cDir.needsUpdate = true;
       }
       P.cones.geometry.instanceCount = n; P.cones.visible = n > 0;
-      const o = P.own; o.uDay.value = night ? 0 : wood * (1 - env.rain) * 2.4; o.uLamp.value = night && me ? 0.9 * (1 - env.rain) : 0; P.motes.visible = o.uDay.value + o.uLamp.value > 0.03; o.uPx.value = ctx.renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+      const o = P.own; o.uDay.value = night ? 0 : Math.max(wood, dust * 1.3) * (1 - env.rain) * 2.4; o.uLamp.value = night && me ? 0.9 * (1 - env.rain) : 0; P.motes.visible = o.uDay.value + o.uLamp.value > 0.03; o.uPx.value = ctx.renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
       if (me && night) { f.set(Math.sin(me.heading), Math.sin(me.pitch || 0) - 0.03, Math.cos(me.heading)).normalize(); o.uDir.value.copy(f); o.uFrom.value.set(me.x, me.y + 0.9, me.z).addScaledVector(f, (me.len || 2) / 2); }
       P.motes.geometry.setDrawRange(0, Math.round(MOTES * clamp(ctx.quality.particles ?? 1, 0.3, 1)));
     },

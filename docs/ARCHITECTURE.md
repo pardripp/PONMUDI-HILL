@@ -77,6 +77,7 @@ Everything small that stands, hangs, is carried or is collected is in `src/props
 
 - To add a prop, write it in `make.js` inside `once()`, which keeps the shape for the next time. `src/props/test/props.test.mjs` checks it for bad numbers, size and triangles.
 - `node tools/props.mjs out.png "token onam,load milk"` draws a sheet of props.
+- For small village things, `either(K, plain, full)` and `extra(K, full)` in `nature/lean.js` give Low a simpler shape without another draw.
 - Village things use the nature kit, which knows some of the same surfaces by name (`tex: 'brass'`, see `nature/layers.js`).
 
 ## Photos, album and replays

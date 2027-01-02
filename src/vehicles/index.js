@@ -1,6 +1,6 @@
 // Vehicles: createVehicle(kind, { player, seed }) builds a ready-to-drive model, update(dt, vs) animates it.
 // Geometry and textures are built once per variant and shared; only the scene nodes are per vehicle.
-import { materials, setMaterialQuality, setWetness, mine, showDirt } from './materials.js';
+import { materials, setMaterialQuality, setWetness, mine, showDirt, showLook } from './materials.js';
 import { createDirt, cleanUp, getDirty } from './dirt.js';
 import { loadFonts } from './art.js';
 import { createBike } from './bikes.js';
@@ -40,9 +40,9 @@ export function createVehicle(kind, { player = false, seed = 1 } = {}) {
   const make = player && OWNED.has(kind) ? createOwned : BUILD[kind]; if (!make) return standIn(kind);
   try {
     const v = make(kind, { player, seed: Math.abs(seed | 0), ctx }); if (!player) return v; dress(kind, v, ctx?.progress);
-    v.object.updateMatrixWorld(true); const floor = v.object.matrixWorld.elements[13]; v.object.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && !Array.isArray(m.material)) m.material = mine(m.material, m.matrixWorld.elements[13] - floor); });
+    v.object.updateMatrixWorld(true); const floor = v.object.matrixWorld.elements[13]; v.object.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && !Array.isArray(m.material)) m.material = mine(m.material, m.matrixWorld.elements[13] - floor, m.userData.wheel || 0); });
     const st = ctx?.state; if (st?.env) { const move = v.update; v.update = (dt, vs) => {
-      setWetness(st.env.wet || 0); if (vs === st.player && !st.replay) { if (st.mode !== 'menu') getDirty(dirt, dt, { speed: vs.speed, surface: vs.surface, rain: st.env.rain, wet: st.env.wet }); showDirt(dirt); } // a ghost or a replay shows the dirt, it does not add any
+      setWetness(st.env.wet || 0); if (vs === st.player && !st.replay) { if (st.mode !== 'menu') getDirty(dirt, dt, { speed: vs.speed, surface: vs.surface, rain: st.env.rain, wet: st.env.wet }); const L = v.look, n = st.env.night ? 1 : Math.min(0.7, st.env.mist || 0), k = L?.dirt; showDirt(k == null ? dirt : { dust: k, mud: Math.max(0, k - 0.4) / 0.6, wet: dirt.wet, wash: 0 }); if (L) { showLook(L, v.line, n); if (L.glow) v.glow.material.opacity = 0.3 + 0.7 * n; } } // a ghost or a replay shows the dirt, it does not add any
       move(dt, vs);
     }; }
     return v;

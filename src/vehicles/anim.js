@@ -20,7 +20,10 @@ export class Lamp {
     const M = materials(); this.k = kind; this.v = 0; this.n = -1; this.mats = M.lamp[kind]; this.glows = M.glow[kind];
     this.mesh = lens ? new THREE.Mesh(lens, this.mats[0]) : null; if (this.mesh) { this.mesh.castShadow = false; this.mesh.receiveShadow = false; parent.add(this.mesh); }
     this.halo = halo ? new THREE.Mesh(halo, this.glows[0]) : null; if (this.halo) { this.halo.castShadow = false; this.halo.receiveShadow = false; this.halo.renderOrder = 5; this.halo.visible = false; haloParent.add(this.halo); }
+    (this.mesh || this.halo || {}).userData && ((this.mesh || this.halo).userData.lamp = this);
   }
+  /** Other materials for the same steps: coloured headlamps */
+  dye({ lamp, glow }) { this.mats = lamp; this.glows = glow; const n = Math.max(0, this.n); if (this.mesh) this.mesh.material = lamp[n]; if (this.halo) this.halo.material = glow[n]; }
   set(target, dt) {
     this.v = follow(this.v, target, target > this.v ? 28 : 11, dt); const n = Math.round(clamp(this.v) * (this.mats.length - 1)); if (n === this.n) return; this.n = n;
     if (this.mesh) this.mesh.material = this.mats[n]; if (this.halo) { this.halo.visible = n > 0; this.halo.material = this.glows[n]; }

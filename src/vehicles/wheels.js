@@ -52,8 +52,9 @@ export function truckWheel(m, { R = 0.5, r = 0.285, w = 0.25, seg = 36, dish = 0
 }
 
 /** Car wheel: steel with cap, or alloy. */
-export function carWheel(m, { R = 0.29, r = 0.185, w = 0.17, seg = 22, style = 'cap', x = 0, color = '#a7a9ab' }) {
-  tyre(m, R, r, w, { seg, x }); const o = x + w / 2;
+export function carWheel(m, { R = 0.29, r = 0.185, w = 0.17, seg = 22, style = 'cap', x = 0, color = '#a7a9ab', lugs = 0 }) {
+  tyre(m, R, r, w, { seg, x, blocks: lugs }); const o = x + w / 2;
+  if (seg > 24) { m.ink('#161617', 'tread'); for (const g of lugs ? [0] : [-0.26, 0, 0.26]) m.add(latheX([[R + 0.0012, -0.005], [R + 0.0012, 0.005]], seg), { at: [x + g * w, 0, 0] }); m.ink('#3a393a', 'rubber').add(latheX([[r + (R - r) * 0.62, 0], [r + (R - r) * 0.58, 0.002], [r + (R - r) * 0.54, 0]], seg), { at: [o + 0.0005, 0, 0] }); m.ink('#9a9b98', 'steel'); for (let k = 0; k < 5; k++) m.add(peg(0.009, 0.014, 6), { at: [o - 0.002, Math.cos(k / 5 * TAU) * r * 0.5, Math.sin(k / 5 * TAU) * r * 0.5] }); m.ink('#1c1c1d', 'rubber').add(rod([o - 0.02, r * 0.84, 0], [o + 0.012, r * 0.82, 0], 0.005, 5)); }
   m.ink('#303133', 'matt').add(latheX([[r, 0], [0, 0]], 14), { at: [o - 0.07, 0, 0] });
   m.ink(color, style === 'steel' ? 'enamel' : 'alloy').add(latheX([[r + 0.004, o - 0.02], [r, o - 0.006], [r - 0.012, o - 0.01], [r - 0.02, o - 0.04]], seg));
   if (style === 'alloy') { for (let k = 0; k < 5; k++) m.add(spin(rbox(0.018, r - 0.03, 0.042, 0.006), 0), { at: [o - 0.022, Math.cos(k / 5 * TAU) * r * 0.52, Math.sin(k / 5 * TAU) * r * 0.52], rot: [k / 5 * TAU, 0, 0] }); m.add(cyl(0.04, 0.03, 12, 0.006), { at: [o - 0.02, 0, 0], rot: [0, 0, -Math.PI / 2] }); }

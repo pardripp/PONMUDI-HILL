@@ -4,7 +4,7 @@ import { createVehicle, preload } from '../index.js';
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(innerWidth, innerHeight, false); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.setScissorTest(true);
-const scene = new THREE.Scene(); scene.background = new THREE.Color('#b9c6cc'); scene.fog = new THREE.Fog('#b9c6cc', 40, 220);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#b9c6cc');
 { // hazy morning sky with a bright horizon and green-brown ground, as the reflection source
   const s = new THREE.Scene(), g = new THREE.SphereGeometry(50, 32, 20), c = new Float32Array(g.attributes.position.count * 3), k = new THREE.Color();
   for (let i = 0; i < c.length / 3; i++) { const y = g.attributes.position.getY(i) / 50, x = g.attributes.position.getX(i) / 50; if (y > 0) k.set('#dfe3dc').lerp(new THREE.Color('#7fa3c4'), Math.min(1, y * 1.6)).multiplyScalar(1.1 + 0.5 * Math.max(0, x)); else k.set('#5b5f4c').lerp(new THREE.Color('#2b2d2a'), Math.min(1, -y * 2)); k.toArray(c, i * 3); }

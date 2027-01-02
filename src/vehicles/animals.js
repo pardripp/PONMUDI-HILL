@@ -3,17 +3,18 @@
 // shells of strands over the coat. createAnimal(species, index) -> { object, update(dt, state) }; state is sim/wildlife.js'.
 import * as THREE from 'three';
 import { PHONE, RICH, smallBitmap } from '../core/device.js';
+import { ROAD } from './materials.js';
 
 const DIR = new URL('../../assets/wild/', import.meta.url), clamp = (x, a, b) => (x < a ? a : x > b ? b : x), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const LIB = { quality: 'high' }; let loading = null;
 
-/** stride: metres per full step cycle at a walk. fur: strand length in metres. fold: how far the lower leg folds back in the swing */
+/** stride: metres per full step cycle at a walk. fur: strand length in metres. fold: how far the lower leg folds back in the swing. tone: takes the edge off a bright coat */
 const KIND = {
   elephant: { stride: 2.5, duty: 0.70, lift: 0.16, fold: 0.55, fur: 0, eye: ['#2a1608', '#6b4018'], rough: 0.86, bump: 1 },
-  tiger: { stride: 1.45, duty: 0.63, lift: 0.10, fold: 0.85, fur: 0.008, eye: ['#8c5a16', '#bd8a34'], rough: 0.8, bump: 1, stalk: 0.22 },
+  tiger: { stride: 1.45, duty: 0.63, lift: 0.10, fold: 0.85, fur: 0.008, eye: ['#8c5a16', '#bd8a34'], rough: 0.8, bump: 1, stalk: 0.22, tone: [0.84, 0.70, 0.60] },
   gaur: { stride: 1.75, duty: 0.64, lift: 0.14, fold: 0.9, fur: 0, eye: ['#1c0f07', '#3a2412'], rough: 0.66, bump: 1 },
   cow: { stride: 1.4, duty: 0.65, lift: 0.11, fold: 0.85, fur: 0.0035, eye: ['#1c0f07', '#3a2412'], rough: 0.78, bump: 1 },
-  deer: { stride: 1.15, duty: 0.6, lift: 0.12, fold: 1.1, fur: 0.0045, eye: ['#160b05', '#331d0c'], rough: 0.76, bump: 1 },
+  deer: { stride: 1.15, duty: 0.6, lift: 0.12, fold: 1.1, fur: 0.0045, eye: ['#160b05', '#331d0c'], rough: 0.76, bump: 1, tone: [0.74, 0.68, 0.64] },
   tahr: { stride: 1.0, duty: 0.62, lift: 0.10, fold: 0.95, fur: 0.013, eye: ['#4a2c10', '#8a5a24'], rough: 0.84, bump: 1 },
   boar: { stride: 0.85, duty: 0.6, lift: 0.08, fold: 0.9, fur: 0.022, eye: ['#160b05', '#2c1a0c'], rough: 0.88, bump: 1 },
   goat: { stride: 1.0, duty: 0.62, lift: 0.10, fold: 0.95, fur: 0.006, eye: ['#8a6a2c', '#c09a4a'], rough: 0.84, bump: 1 },
@@ -44,9 +45,23 @@ export const animalsReady = () => !!LIB.ready;
 const mats = new Map();
 /** Nearly white animals: the same coat with its colour taken out and lifted */
 const fade = (s, pale) => { if (pale) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n{ float lum = dot(diffuseColor.rgb, vec3(.3, .6, .1)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.97, .95, .91) * (.34 + .6 * pow(lum, .36)), ${pale.toFixed(2)}); }`); };
+/** Ribs that move with the breath, a darker belly, wet hide in the rain, and for elephants the red earth they dust themselves with */
+const LIFE = { uBreath: { value: 0 } };
+function hide(s, L, K, pale, shellOnly = false) {
+  s.uniforms.uBreath = LIFE.uBreath; s.uniforms.uWet = ROAD.uWet; const [lo, hi] = L.box ||= (() => { const g = L.geo[0]; g.computeBoundingBox(); return [g.boundingBox.min, g.boundingBox.max]; })(), h = hi.y - lo.y, ele = K === KIND.elephant, len = hi.z - lo.z;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uBreath; varying vec3 vHide, vHideN;').replace('#include <begin_vertex>', `#include <begin_vertex>
+vHide = position; vHideN = normal; { float ribs = smoothstep(${(len * 0.3).toFixed(3)}, ${(len * 0.06).toFixed(3)}, abs(position.z)) * smoothstep(${(h * 0.28).toFixed(3)}, ${(h * 0.42).toFixed(3)}, position.y); transformed += normal * vec3(1., .3, .2) * ribs * ${(h * 0.0075).toFixed(4)} * sin(uBreath + modelMatrix[3].x * 1.7); }`);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+uniform float uWet; varying vec3 vHide, vHideN; float hv(vec3 p) { return .5 + .25 * sin(p.x * 3.1 + 2. * sin(p.z * 1.7)) + .25 * sin(p.z * 4.3 + p.y * 2.9 + 1.5 * sin(p.x * 2.3)); }`)
+    .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+{ vec3 n = normalize(vHideN); float under = smoothstep(.1, -.9, n.y) * smoothstep(${(h * 0.16).toFixed(3)}, ${(h * 0.34).toFixed(3)}, vHide.y); diffuseColor.rgb *= 1. - .45 * under;
+  ${ele && !pale ? `float dust = smoothstep(.15, .95, n.y) * smoothstep(.35, .8, hv(vHide * 1.6)) * .62 + smoothstep(${(h * 0.3).toFixed(2)}, 0., vHide.y) * .45 * hv(vHide * 3.); diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.60, .60, .63), vec3(.23, .115, .065), clamp(dust, 0., .7) * (1. - .7 * uWet));` : `${K === KIND.deer ? 'float spot = smoothstep(.22, .42, diffuseColor.g) * step(.5, vHide.y) * step(vHide.y, 1.05) * step(-.35, n.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .125, .05), spot * smoothstep(.35, .6, .5 + .5 * sin(vHide.z * 37. + 3. * sin(vHide.y * 23.)) * sin(vHide.y * 31. + 2. * sin(vHide.z * 19.))));' : ''}${K.tone && !pale ? `diffuseColor.rgb *= vec3(${K.tone.map((x) => x.toFixed(2))});` : ''}diffuseColor.rgb *= .9 + .2 * hv(vHide * 2.2); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, .5, .42), smoothstep(${(h * 0.14).toFixed(3)}, 0., vHide.y) * .7);`}
+  diffuseColor.rgb *= 1. - .35 * uWet; }`);
+  if (!shellOnly) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= (1. - .45 * uWet) * (.9 + .2 * hv(vHide * 5.));');
+}
 function coat(file, K, tint, pale = 0) {
   const key = file + tint + (pale || ''); let m = mats.get(key); if (m) return m; const L = LIB[file];
-  m = new THREE.MeshStandardMaterial({ name: 'coat-' + file, map: L.map, normalMap: L.normal, normalScale: new THREE.Vector2(K.bump, K.bump), roughness: K.rough, metalness: pale ? 0 : K.metal || 0, color: tint }); if (pale) { m.onBeforeCompile = (s) => fade(s, pale); m.customProgramCacheKey = () => `pale${pale}`; } mats.set(key, m); return m;
+  m = new THREE.MeshStandardMaterial({ name: 'coat-' + file, map: L.map, normalMap: L.normal, normalScale: new THREE.Vector2(K.bump, K.bump), roughness: K.rough, metalness: pale ? 0 : K.metal || 0, color: tint }); m.onBeforeCompile = (s) => { if (pale) fade(s, pale); hide(s, L, K, pale); }; m.customProgramCacheKey = () => `hide-${file}-${pale}`; mats.set(key, m); return m;
 }
 /** One layer of fur, h = 0..1 from skin to tip. Strands lie back along the body and thin out towards the tip. */
 function shell(file, K, tint, h, pale = 0) {
@@ -56,9 +71,9 @@ function shell(file, K, tint, h, pale = 0) {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float fur; uniform float uH, uLen; varying float vFur;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 lie = vec3(0., -.5, -.86); lie = normalize(lie - normal * dot(lie, normal) + 1e-4); float fl = uLen * fur; vFur = fur; transformed += normal * fl * uH * (1. - .35 * uH) + lie * fl * uH * uH * 1.5;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uH; varying float vFur; float hs(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }')
-      .replace('#include <alphatest_fragment>', 'vec2 fq = vMapUv * 900.; vec2 fc = floor(fq); float fr = hs(fc), fe = length(fract(fq) - .5 - (vec2(hs(fc + 7.), hs(fc + 19.)) - .5) * .5); if (vFur < .05 || fr < uH * .92 || fe > .62 * (1. - uH * .75)) discard;\ndiffuseColor.rgb *= .62 + .56 * uH;'); fade(s, pale);
+      .replace('#include <alphatest_fragment>', 'vec2 fq = vMapUv * 900.; vec2 fc = floor(fq); float fr = hs(fc), fe = length(fract(fq) - .5 - (vec2(hs(fc + 7.), hs(fc + 19.)) - .5) * .5); if (vFur < .05 || fr < uH * .92 || fe > .62 * (1. - uH * .75)) discard;\ndiffuseColor.rgb *= .78 + .32 * uH;\n#include <alphatest_fragment>'); fade(s, pale); hide(s, L, K, pale, true);
   };
-  m.customProgramCacheKey = () => 'fur' + (pale || ''); mats.set(key, m); return m;
+  m.customProgramCacheKey = () => `fur-${file}-${pale}`; mats.set(key, m); return m;
 }
 const eyeGeo = new Map();
 function eyeball(K) { // dark rim, iris and pupil painted on the ball
@@ -105,14 +120,14 @@ export function createAnimal(species, i = 0, special = null) {
   const [file, size, usual] = pick(species, i), tint = special?.tint || usual, pale = special?.pale || 0, K = KIND[species], L = LIB[file], rig = new Rig(L), B = rig.b, inner = new THREE.Group(); object.add(inner); inner.scale.setScalar(size); inner.add(rig.root); const sphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3.4);
   const layers = [], put = (g, mat, cast) => { const m = new THREE.SkinnedMesh(g, mat); m.bind(rig.skeleton, new THREE.Matrix4()); m.boundingSphere = sphere; m.castShadow = cast; m.receiveShadow = true; inner.add(m); return m; }, base = L.geo.map((g) => put(g, coat(file, K, tint, pale), true));
   const hi = LIB.quality === 'high' ? (PHONE && !RICH.ultra ? 4 : 9) : LIB.quality === 'medium' ? (PHONE ? 0 : 5) : 0; if (K.fur) for (const [lod, n] of [[0, hi], [1, Math.min(4, hi)]]) for (let k = 1; k <= n; k++) { const m = put(L.geo[lod], shell(file, K, tint, +(k / n).toFixed(3), pale), false); m.userData.lod = lod; layers.push(m); }
-  for (const [e, r] of L.eyes) for (const s of [1, -1]) { const m = new THREE.Mesh(eyeball(K), eyeMat); m.scale.setScalar(r); m.position.set(e[0] * s, e[1], e[2]).sub(rig.a.head); m.rotation.set(0, s > 0 ? -0.75 : Math.PI + 0.75, 0); if (species === 'tiger') m.rotation.y = s > 0 ? -1.15 : Math.PI + 1.15; B.head.add(m); }
+  const eyes = []; for (const [e, r] of L.eyes) for (const s of [1, -1]) { const m = new THREE.Mesh(eyeball(K), eyeMat); m.scale.setScalar(r); m.position.set(e[0] * s, e[1], e[2]).sub(rig.a.head); m.rotation.set(0, s > 0 ? -0.75 : Math.PI + 0.75, 0); if (species === 'tiger') m.rotation.y = s > 0 ? -1.15 : Math.PI + 1.15; B.head.add(m); m.userData.r = r; eyes.push(m); }
   // the peacock's train: folded behind it, opened as a fan
   let fan = null; if (species === 'peacock') { const g = new THREE.PlaneGeometry(1, 1, 24, 12), P = g.attributes.position; for (let k = 0; k < P.count; k++) { const x = P.getX(k) * 2, y = P.getY(k) + 0.5; g.attributes.uv.setY(k, 1 - g.attributes.uv.getY(k)); P.setXYZ(k, x * 1.12, y * 1.22 - 0.055, 0.26 * (x * x * 0.6 + y * y * 0.5)); } g.computeVertexNormals(); fan = new THREE.Group(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: LIB.fan, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.55, metalness: pale ? 0 : 0.15 })); if (pale) { m.material.onBeforeCompile = (s) => fade(s, pale); m.material.customProgramCacheKey = () => `pale${pale}`; } m.castShadow = m.receiveShadow = true; fan.add(m); fan.position.set(0, 0.03, -0.13); B.spine.add(fan); if (i) fan.visible = false; }
 
   let t = i * 1.9, amp = 0, run = 0, call = 0, look = 0, hold = 0, open = 0, blink = 0, lodNow = -1, px = 0; const st = [0, 0, 0, 0], legLen = rig.legs[0].reach + rig.legs[0].C, ele = species === 'elephant', tails = rig.list.filter((b) => b.name.startsWith('tail')), trunk = rig.list.filter((b) => b.name.startsWith('trunk')), wp = new THREE.Vector3();
   function lod(d) { const lite = PHONE && !RICH.ultra, k = d < (lite ? 9 : 17) ? 0 : d < (lite ? 30 : 48) ? 1 : 2; if (k === lodNow) return; lodNow = k; base.forEach((m, j) => { m.visible = j === k; }); for (const m of layers) m.visible = m.userData.lod === k; }
   function update(dt, v, cam) {
-    t += dt; const sp = v.speed / size; amp = damp(amp, clamp(sp / 0.35, 0, 1), 5, dt); run = damp(run, ss(3.2, 5.2, sp), 4, dt); call = damp(call, v.call > 0 ? 1 : 0, 4.5, dt); look = damp(look, v.look || 0, 3, dt); hold = damp(hold, v.act === 'hold' ? 1 : 0, 2, dt);
+    t += dt; LIFE.uBreath.value = (performance.now() / 1000 * 1.9) % (Math.PI * 2); blink = (t * 0.19 + i * 0.37) % 1; const lid = blink < 0.03 ? 1 - 0.92 * Math.sin(blink / 0.03 * Math.PI) : 1; for (const e of eyes) e.scale.y = e.userData.r * lid; const sp = v.speed / size; amp = damp(amp, clamp(sp / 0.35, 0, 1), 5, dt); run = damp(run, ss(3.2, 5.2, sp), 4, dt); call = damp(call, v.call > 0 ? 1 : 0, 4.5, dt); look = damp(look, v.look || 0, 3, dt); hold = damp(hold, v.act === 'hold' ? 1 : 0, 2, dt);
     const S = K.stride * (1 + 1.5 * run), duty = K.duty - 0.24 * run, ph = v.gait / size / S, w2 = Math.PI * 2, breathe = Math.sin(t * 1.7);
     // the body rises over each planted pair, dips when it runs, sinks a little when stalking
     const bob = amp * ((ele ? 0.022 : 0.012) * legLen * Math.cos(ph * 2 * w2 + 0.6) + run * 0.10 * legLen * Math.sin(ph * w2)) - legLen * (0.012 * amp + (K.stalk ? 0.05 * amp * (1 - run) : 0)) + breathe * 0.0018 * legLen;

@@ -48,6 +48,13 @@ Each model is a compact binary file with three levels of detail and one texture 
 ## Screens
 Menus are kasavu cloth under a tiled roof; what you read while driving is painted road furniture. `ui/style.css` has the colours and shapes, `ui/modes.css` the ways to play, and `ui/screens.css` the finish: cloth weave, the row of vehicles, garage meters, goals, pause and finish boards. Class names are shared by every style sheet, so give a new one a name of its own. `ui/scenes.js` draws the small paintings on the mode tiles; a new mode needs an entry there. After a change run `node src/ui/dev/check.mjs`, which opens every screen at nine sizes and reports anything cut off or touching.
 
+## Look of vehicles, people and animals
+- `vehicles/shade.js` works out once per model how closed-in each vertex is (attribute `shade`). The shared vehicle paint in `materials.js` uses it for dark corners, and adds road dust, old rain marks and rain beads. Low quality keeps the shade and drops the rest.
+- `vehicles/trim.js` holds what only your own vehicle gets: cabins behind clear glass, wipers, curtains, tassels, tools. Ask `fine()` in `parts.js` before adding more, so traffic stays light. Put cabin parts inside `m.indoors(...)` so no rain falls on them.
+- `vehicles/people.js` marks limbs, clothes, head, hair and eyes (attribute `part`), so cloth creases, hair has strands and eyes shine. `windy()` gives a rider's shirt its flutter.
+- `vehicles/animals.js`, `hide()`: breathing, belly shade, wet coats, and red earth on the elephants.
+- After changing a model, run `node tools/portraits.mjs van,tiger` to take its menu picture again.
+
 ## Photos, album and replays
 `src/explore/` only reads the game. It stops the world with `state.photo` or `state.replay` and takes the camera with `state.freeCam`.
 

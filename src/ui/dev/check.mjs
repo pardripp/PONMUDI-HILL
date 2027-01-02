@@ -13,7 +13,7 @@ const SIZES = [[1366, 768], [1920, 1080], [844, 390, 1], [390, 844, 1], [667, 37
 const LONGEST = 11, WIDEST = 16; // Ponmudi Tea Factory; Horseshoe Incline has the longest Malayalam
 const ride = 'b.emit("cmd:start"); g.ctx.state.countdown=0; g.setMode("ride");';
 const STATES = {
-  menu: 'b.emit("cmd:home")',
+  menu: 'b.emit("cmd:home"); g.advance(1); g.draw()',
   countdown: 'b.emit("cmd:start"); g.goto(20)',
   ride: `${ride} g.goto(3000); g.advance(2); g.ctx.state.rideTime=3725; pose(118,.93)`,
   start: `${ride} g.goto(14); pose(0,.1); ui.update(1)`,
@@ -37,12 +37,17 @@ const STATES = {
   album4: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click(); document.getElementById('al-photos').click()`,
   garage: `shut(); b.emit("cmd:home"); g.ctx.progress.earn({coins:5200}); b.emit('cmd:vehicle','lorry'); g.ctx.rewards.buyUpgrade('ksrtc','engine'); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Garage")).click()`,
   garagepaint: `shut(); b.emit("cmd:home"); b.emit('cmd:vehicle','ksrtc'); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Garage")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="Paint").click()`,
-  goals: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="Today").click()`,
-  goalsweek: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="This week").click()`,
-  achievements: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="Achievements").click()`,
+  goals: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent.startsWith("Today")).click()`,
+  goalsweek: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent.startsWith("This week")).click()`,
+  achievements: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent.startsWith("Achievements")).click()`,
   locked: `shut(); b.emit("cmd:home"); b.emit('cmd:vehicle','tractor')`,
   toast: `b.emit('cmd:vehicle','ksrtc'); ${ride} g.goto(3000); pose(64,.6); for(let i=0;i<400;i++) ui.update(.05); b.emit('achievement',{name:'Part of the hill',coins:2000}); b.emit('overtake',{streak:4}); ui.update(.01)`,
-  finished: `${ride} g.ctx.state.result={coins:623,earned:[['On the road',223],['Reached the top',100],['Stars',100],['Goals and levels',200]],time:512.4,best:498.1,isBest:false,hits:2,overtakes:14,wild:{elephant:1,deer:2},topSpeed:19.4,stars:2}; g.setMode("finished")`,
+  menufull: `shut(); b.emit("cmd:home"); g.advance(1); g.draw(); { const c=document.querySelector('.corner'); if(!c.querySelector('.extra6')) { const o=c.firstChild.cloneNode(true); o.classList.add('extra6'); o.childNodes[1].data='Online'; o.lastChild.remove(); c.prepend(o); } g.ctx.progress.earn({coins:20000}); }`, // the button that appears when the online part is switched on
+  modes: `document.querySelector('.extra6')?.remove(); shut(); b.emit("cmd:home"); document.querySelector('.modebtn')?.click()`,
+  modesload: `shut(); b.emit("cmd:home"); if (g.ctx.modes?.story) { g.ctx.modes.select('delivery'); document.querySelector('.modebtn').click(); g.ctx.modes.select('climb'); }`,
+  story: `shut(); b.emit("cmd:home"); const M=g.ctx.modes; if (M?.story) { M.select('story', M.story.chapters[0].id); document.querySelector('.modebtn').click(); document.querySelector('.modes .go').click(); }`,
+  modeend: `const M=g.ctx.modes; if (M?.story) { M.select('delivery'); ${ride} g.ctx.state.result={mode:'delivery',vehicle:'ksrtc',earned:[['This ride',310],['On the road',100]],option:'eggs',load:'eggs',cargo:84,score:84,coins:410,time:512.4,best:null,isBest:true,hits:2,overtakes:14,topSpeed:19.4,stars:2}; g.setMode("finished"); M.select('climb'); }`,
+  finished: `${ride} g.ctx.state.result={mode:'climb',vehicle:'ksrtc',coins:623,earned:[['On the road',223],['Reached the top',100],['Stars',100],['Goals and levels',200]],time:752.4,best:738.1,isBest:false,hits:2,overtakes:14,wild:{elephant:1,deer:2},topSpeed:19.4,stars:2}; g.setMode("finished")`,
 };
 const only = arg('states')?.split(',');
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -65,7 +70,7 @@ for (const touch of [0, 1]) {
         await new Promise((r) => setTimeout(r, 1300)); // let the entrances finish
         const W = innerWidth, H = innerHeight, vis = (e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.visibility === 'visible' && s.opacity > 0.05 && r.width > 0 && r.height > 0; };
         const boxes = {}, issues = [];
-        for (const q of ['.stone', '.rail', '.at', '.flag', '.tray', '.time', '.topright > .btn', '.speed', '.pinboard', '.message', '.steer', '.pedal.brake', '.pedal.gas', '.pedal.horn', '.title', '.corner', '.cloth', '.boost', '.cheer', '.wildcard', '.toast', '.pedal.nitro', '.pedal.hand', '.arrows', '.level', '.board', '.count b']) {
+        for (const q of ['.stone', '.rail', '.at', '.flag', '.tray', '.time', '.topright > .btn', '.speed', '.pinboard', '.message', '.steer', '.pedal.brake', '.pedal.gas', '.pedal.horn', '.title', '.corner', '.cloth', '.boost', '.cheer', '.wildcard', '.toast', '.picked', '.pedal.nitro', '.pedal.hand', '.arrows', '.level', '.board', '.count b']) {
           const e = document.querySelector(q); if (e && vis(e)) { const r = e.getBoundingClientRect(); boxes[q] = [r.left, r.top, r.right, r.bottom].map((v) => +v.toFixed(1)); }
         }
         const own = new Set(['.rail|.at', '.rail|.flag']); const k = Object.keys(boxes);
@@ -74,8 +79,8 @@ for (const touch of [0, 1]) {
         // clipped or scrolling text and boxes, and tap targets that are too small
         for (const e of document.querySelectorAll('#ui *')) {
           if (!vis(e) || e.closest('svg')) continue; const s = getComputedStyle(e);
-          if (!e.matches('.cards, .wares, .goals .body, .album .body') && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) && s.overflow !== 'visible' && s.display !== 'inline') issues.push(`CLIPPED ${e.className || e.tagName} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`);
-          if (e.matches('button, .pinboard strong, .pinboard .ml, .message span') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) issues.push(`TEXT CUT ${e.textContent.slice(0, 30)}`);
+          if (!e.matches('.cards, .wares, .goals .body, .goals-list, .album .body, .scene, .scene svg') && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) && s.overflow !== 'visible' && s.display !== 'inline') issues.push(`CLIPPED ${e.className || e.tagName} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`);
+          if (e.matches('button:not(.face), .pinboard strong, .pinboard .ml, .message span') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) issues.push(`TEXT CUT ${e.textContent.slice(0, 30)}`);
           if (e.matches('button, .seg label') && (e.getBoundingClientRect().height < 39.5)) issues.push(`SMALL TARGET ${e.textContent.slice(0, 20)} ${e.getBoundingClientRect().height}`);
           if (e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && parseFloat(s.fontSize) < 12 && parseFloat(s.fontSize) > 0) issues.push(`TINY TEXT ${e.textContent.slice(0, 20)} ${s.fontSize}`);
         }

@@ -45,6 +45,9 @@ Each model is a compact binary file with three levels of detail and one texture 
 - `vehicles/animals.js` plants every hoof on the ground and lets the body pass over it. Fur is drawn as thin shells of strands.
 - `nature/crowd.js` brings the people nearest to you to life. Bus passengers are baked into one mesh, so a full bus costs one or two draw calls.
 
+## Screens
+Menus are kasavu cloth under a tiled roof; what you read while driving is painted road furniture. `ui/style.css` has the colours and shapes, `ui/modes.css` the ways to play, and `ui/screens.css` the finish: cloth weave, the row of vehicles, garage meters, goals, pause and finish boards. Class names are shared by every style sheet, so give a new one a name of its own. `ui/scenes.js` draws the small paintings on the mode tiles; a new mode needs an entry there. After a change run `node src/ui/dev/check.mjs`, which opens every screen at nine sizes and reports anything cut off or touching.
+
 ## Photos, album and replays
 `src/explore/` only reads the game. It stops the world with `state.photo` or `state.replay` and takes the camera with `state.freeCam`.
 

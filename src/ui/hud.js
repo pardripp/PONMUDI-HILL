@@ -8,6 +8,9 @@ import { h, liveText, liveVar, liveClass, clock, kmh } from './dom.js';
 
 const REV_LEN = 100; // the rev arc uses pathLength=100 so fill is just a percentage
 
+/** Kilometres left of this ride, up or down; on the endless road, kilometres driven */
+export function toGo({ state, route, sim }) { const R = state.rules, core = sim?.core, goal = core?.goal ?? R?.stops.at(-1)?.s ?? route.finishS; return (R?.cfg.endless ? R.distance : Math.max(0, (goal - state.player.s) * (core?.way || 1))) / 1000; }
+
 export function createHud(ctx) {
   const { bus, state, route } = ctx;
   const btn = (icon, label, cmd) => h('button.btn.round', { type: 'button', 'aria-label': label, title: label, onclick: (e) => { bus.emit('ui:click'); cmd(); if (e.detail) e.currentTarget.blur(); } }, icon);
@@ -34,6 +37,10 @@ export function createHud(ctx) {
   // --- Boost: a brass bar beside the dial
   const boost = h('div.boost', { role: 'img', 'aria-label': 'Boost' }, h('span', null, ICONS.boost, 'Boost', h('kbd', null, 'Shift')), h('i.gauge'));
 
+  // --- Coins picked up on this ride
+  const coins = h('b'), purse = h('div.picked', { role: 'img', 'aria-label': 'Coins this ride' }, ICONS.coin, coins); let coinsNow = -1;
+  function paintCoins() { const n = state.mode === 'demo' ? 0 : ctx.rewards?.ride?.coins || 0; if (n === coinsNow) return; const up = n > coinsNow; coinsNow = n; coins.textContent = n.toLocaleString('en-IN'); purse.classList.toggle('on', n > 0); if (up && n) { purse.classList.remove('bump'); void purse.offsetWidth; purse.classList.add('bump'); } }
+
   // --- Short praise for a good move, and a card for whoever is standing on the road
   const cheerEn = h('b'), cheerMl = h('span.ml', { lang: 'ml' }), cheer = h('div.cheer', { role: 'status' }, cheerMl, cheerEn);
   const wPic = h('img', { alt: '' }), wName = h('strong'), wMal = h('span.ml', { lang: 'ml' }), wLine = h('p'), wNew = h('span.new', null, 'New'), wild = h('div.wildcard', { role: 'status' }, h('span.shot', null, wPic), h('div', null, h('div.names', null, wName, wMal, wNew), wLine));
@@ -55,11 +62,11 @@ export function createHud(ctx) {
   const fps = h('span.fps', { 'aria-hidden': 'true' });
   const count = h('div.count', { role: 'status', 'aria-live': 'assertive' }, h('b'));
 
-  const el = h('section.hud', { 'aria-label': 'Ride display' }, routeEl, top, boost, dial, pinCard, cheer, wild, msg, fps);
+  const el = h('section.hud', { 'aria-label': 'Ride display' }, routeEl, top, boost, purse, dial, pinCard, cheer, wild, msg, fps);
 
   const set = {
     place: liveText(place), km: liveText(km), alt: liveText(alt), next: liveText(next), time: liveText(time), speed: liveText(speed), gear: liveText(gear), fps: liveText(fps),
-    p: liveVar(rail, '--p'), nextAt: liveVar(rail, '--n'), rev: liveVar(dial, '--rev'), fuel: liveVar(boost, '--f'), boosting: liveClass(boost, 'burn'), empty: liveClass(boost, 'empty'), rush: liveClass(el, 'rush'), hot: liveClass(dial, 'hot'), idle: liveClass(el, 'idle'), last: liveClass(rail, 'last'),
+    p: liveVar(rail, '--p'), nextAt: liveVar(rail, '--n'), rev: liveVar(dial, '--rev'), fuel: liveVar(boost, '--f'), boosting: liveClass(boost, 'burn'), empty: liveClass(boost, 'dry'), rush: liveClass(el, 'rush'), hot: liveClass(dial, 'hot'), idle: liveClass(el, 'idle'), last: liveClass(rail, 'last'),
   };
   let passed = -1;
 
@@ -96,7 +103,7 @@ export function createHud(ctx) {
       const p = state.player; if (!p) return;
       const core = ctx.sim?.core, way = core?.way || 1, R = state.rules, goal = core?.goal ?? R?.stops.at(-1)?.s ?? route.finishS; // up or down, and where this ride ends
       const f = frac(p.s), up = route.nextPin(p.s), n = way > 0 ? up : up - 1;
-      set.p(f.toFixed(3)); set.km((R?.cfg.endless ? R.distance / 1000 : Math.max(0, (goal - p.s) * way) / 1000).toFixed(1));
+      set.p(f.toFixed(3)); set.km(toGo(ctx).toFixed(1)); paintCoins();
       set.place(R?.cfg.endless ? 'Driven' : goal > route.finishS - 60 ? 'Ponmudi' : 'To go');
       set.alt(`${Math.round(route.altitudeAt(p.s) / 5) * 5} m`);
       const none = n > 22 || n < 1 || (way < 0 && route.pinMid[n] < goal) || (way > 0 && goal < route.pinStart[n]); set.last(none); if (!none) { set.next(String(n)); set.nextAt(frac(route.pinMid[n]).toFixed(4)); }

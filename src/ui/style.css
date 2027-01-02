@@ -139,7 +139,7 @@
 .boost kbd { margin-left: auto; min-width: 0; height: 22px; padding: 2px 7px 0; font-size: 13px; background: #28503f; color: var(--white); box-shadow: none; border-radius: 4px; }
 .gauge { display: block; height: 10px; margin-top: 9px; border-radius: 5px; background: #28503f; overflow: hidden; }
 .gauge::before { content: ''; display: block; height: 100%; border-radius: 5px; background: var(--yellow); transform: scaleX(var(--f, 1)); transform-origin: 0 50%; }
-.boost.burn .gauge::before { background: #ff7a2e; } .boost.burn .ico { color: #ff7a2e; } .boost.empty .gauge::before { background: #d2452f; }
+.boost.burn .gauge::before { background: #ff7a2e; } .boost.burn .ico { color: #ff7a2e; } .boost.dry .gauge::before { background: #d2452f; }
 /* Rushing air at the edges of the picture while boosting */
 .hud::before { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity .3s; background: radial-gradient(ellipse at 50% 56%, rgb(255 255 255 / 0) 56%, rgb(255 214 140 / .2) 100%); }
 .rush.hud::before { opacity: 1; } .calm .rush.hud::before { opacity: .4; }
@@ -259,16 +259,15 @@ kbd { display: grid; place-items: center; min-width: 34px; height: 32px; padding
 .finish header { padding: 18px 28px 14px; }
 .finish h2 { font-size: 48px; line-height: 1; }
 .finish h2 .ml { display: block; margin-top: 6px; font: 700 22px/1.2 'Anek Malayalam', sans-serif; color: var(--brass); }
-.finish .zero { display: none; }
 .finish .body { padding: 18px 28px 16px; }
 .finish .big { display: block; font-size: 66px; font-weight: 800; line-height: .95; font-variant-numeric: tabular-nums; }
 .flagline { font-weight: 600; font-size: 17px; }
 .record .flagline { color: var(--brick); font-weight: 700; }
-.stars { display: flex; justify-content: center; gap: 8px; margin: 10px 0 14px; }
+.stars { display: flex; justify-content: center; gap: 8px; }
 .star { width: 50px; height: 50px; fill: none; stroke: #a89b78; stroke-width: 2.4; stroke-linejoin: round; }
 .star.won { fill: var(--brass); stroke: #7a5414; animation: star .5s calc(.25s + var(--i, 0) * .22s) cubic-bezier(.2, 1.5, .4, 1) backwards; }
 @keyframes star { from { transform: scale(.2) rotate(-30deg); opacity: 0; } }
-.facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; border-top: 1px solid #ddd0ae; padding-top: 12px; }
+.facts { display: flex; justify-content: space-between; border-top: 1px solid #ddd0ae; padding-top: 12px; }
 .facts dt { font-size: 15px; color: var(--soft); }
 .facts dd { font-size: 22px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .beasts { margin-top: 10px; font-size: 15px; color: var(--soft); } .beasts:empty { display: none; }
@@ -361,7 +360,6 @@ kbd { display: grid; place-items: center; min-width: 34px; height: 32px; padding
 .compact .title { top: calc(var(--t) + 2px); left: var(--l); }
 .compact .title .ml { font-size: 18px; } .compact .title h1 { font-size: 56px; margin: 2px 0 8px -2px; } .compact .title .kasavu { height: 10px; background-size: 17px 10px; }
 .compact .title .sub { font-size: 14px; margin-top: 6px; }
-.compact .corner { gap: 6px; }
 .compact .cloth { grid-template-columns: minmax(0, 1fr) 150px; gap: 0 12px; padding: 0 var(--r) var(--b) var(--l); }
 .compact .cloth > .kasavu { height: 10px; background-size: 17px 10px; box-shadow: 0 2px 0 var(--cotton), 0 3px 0 var(--brass); }
 .compact .cards { gap: 8px; margin-top: 12px; }
@@ -391,7 +389,7 @@ kbd { display: grid; place-items: center; min-width: 34px; height: 32px; padding
   #ui .finish { --w: 660px; display: grid; grid-template-columns: 200px minmax(0, 1fr); } .finish > .kasavu, .finish .gable { display: none; }
   .finish header { grid-row: 1 / 3; display: grid; align-content: center; padding: 12px !important; }
   #ui .finish h2 { font-size: 36px; }
-  .finish .big { font-size: 46px; } .star { width: 38px; height: 38px; } .stars { margin: 5px 0 8px; } .facts { padding-top: 8px; }
+  .finish .big { font-size: 46px; } .facts { padding-top: 8px; }
   .finish .facts dd { font-size: 18px; } .facts dt { font-size: 14px; }
 }
 
@@ -412,10 +410,9 @@ kbd { display: grid; place-items: center; min-width: 34px; height: 32px; padding
 .portrait.compact .cards { grid-template-columns: 1fr 1fr; }
 .portrait.compact .actions { flex-direction: row; } .portrait.compact .actions .btn { flex: 1; min-height: 54px; }
 .portrait.compact .title h1 { font-size: min(50px, 10.6vw); } .portrait.compact .title .sub { display: none; }
-.portrait.compact .corner { flex-direction: column; } .portrait.compact .corner .btn { justify-content: flex-start; }
 .portrait.compact .cheer { top: calc(var(--t) + 200px); }
 .portrait.compact .wildcard { top: calc(var(--t) + 160px); } .portrait.compact .pinboard { right: auto; left: 50%; transform: translate(-50%, -18px); } .portrait.compact .pinboard.on { transform: translate(-50%, 0); }
-.portrait.compact .wildgrid { grid-template-columns: 1fr 1fr; } .portrait.compact .facts { grid-template-columns: 1fr 1fr; gap: 8px; }
+.portrait.compact .wildgrid { grid-template-columns: 1fr 1fr; }
 .portrait.compact .board footer { flex-wrap: wrap; } .portrait.compact .pedal.nitro { width: 76px; }
 .portrait.compact .pedal.hand { right: auto; left: calc(var(--l) + 4px); bottom: calc(var(--b) + 92px); width: 60px; height: 60px; } .portrait.compact .touch[data-steer=arrows] .pedal.hand { bottom: calc(var(--b) + 108px); }
 .portrait.compact .arrows { width: min(168px, calc(100vw - 198px)); height: 96px; } .portrait.compact .arrows i { width: calc(50% - 4px); height: 96px; }
@@ -485,7 +482,6 @@ kbd { display: grid; place-items: center; min-width: 34px; height: 32px; padding
 .ic { justify-self: center; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--fold); color: var(--gold); } .ic .ico { width: 26px; height: 26px; } .hot .ic { background: var(--brick); color: #ffe3a3; } .fest .ic { background: var(--green); color: var(--yellow); } .fest .ml { color: var(--brick); font-size: 15px; }
 .goal .end { display: grid; justify-items: end; gap: 6px; } .goal .btn { color: #fdf6e4; } .tick2 { display: inline-flex; align-items: center; gap: 4px; color: var(--green); font-weight: 700; } .goal.done .ic { background: var(--green); color: var(--yellow); }
 .week { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; } .week i { min-width: 38px; padding: 3px 5px 0; border-radius: 4px; background: #e6dbbd; text-align: center; font-style: normal; font-size: 13px; font-weight: 700; color: var(--soft); } .week .got { background: var(--green); color: #fdf6e4; } .week .now { background: var(--brass); color: var(--ink); }
-.won { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; text-align: left; font-size: 14px; line-height: 1.25; color: var(--soft); } .won:empty { display: none; } .won b { display: inline-flex; align-items: center; gap: 6px; font-size: 24px; font-weight: 800; color: var(--ink); } .won .ico { width: 24px; height: 24px; margin-top: -4px; }
 .toast { position: absolute; left: 50%; top: 36%; display: flex; align-items: center; gap: 12px; padding: 7px 18px 7px 8px; border-radius: 10px; background: var(--cotton); color: var(--ink); box-shadow: inset 0 0 0 3px var(--cotton), inset 0 0 0 4px var(--brass); white-space: nowrap; visibility: hidden; opacity: 0; transform: translate(-50%, 10px); transition: opacity .2s, transform .2s, visibility .2s; } .toast.on { visibility: visible; opacity: 1; transform: translate(-50%, 0); }
 .toast small { display: block; font-size: 13px; line-height: 1.2; color: var(--brick); font-weight: 700; } .toast b { font-size: 18px; line-height: 1.15; } .toast .plus { font-size: 18px; } .toast .ic { width: 40px; height: 40px; background: var(--green); color: var(--yellow); }
 .hud:has(.wildcard.on) .toast { z-index: 1; }
@@ -497,15 +493,10 @@ kbd { display: grid; place-items: center; min-width: 34px; height: 32px; padding
 .compact .rank { margin-bottom: 8px; gap: 10px; } .compact .rank b { font-size: 16px; } .compact .rank .ml { font-size: 14px; } .compact .lv { width: 40px; height: 44px; font-size: 21px; } .compact .goal { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 0 10px; min-height: 58px; padding: 6px 0; } .compact .goal b { font-size: 15px; } .compact .goal small, .compact .rank small { font-size: 13px; } .compact .goal img { max-width: 52px; max-height: 40px; } .compact .ic { width: 38px; height: 38px; } .compact .goal .btn { padding-inline: 10px; }
 .compact .toast { top: calc(var(--t) + 118px); padding: 4px 12px 4px 6px; gap: 8px; } .compact .toast b { font-size: 15px; } .compact .toast .plus { font-size: 15px; } .compact .toast .ic { width: 32px; height: 32px; } .hud:has(.toast.on) .cheer { visibility: hidden; transition: none; }
 .compact .hud:has(.toast.on) .wildcard { visibility: hidden; transition: none; } .portrait.compact .toast { top: calc(var(--t) + 200px); }
-.compact .won { margin-top: 6px; } .compact .won span { display: none; } .compact .won b { font-size: 18px; }
 .which .btn { color: #fdf6e4; } .portrait .fest .ml { display: none; }
-.compact:not(.portrait) .corner .slim { font-size: 0; gap: 0; width: 42px; padding: 0; }
 .compact:not(.portrait) .garage h2 { visibility: hidden; } .compact:not(.portrait) .garage .which { position: absolute; top: 2px; left: 10px; right: 104px; height: 38px; margin: 0; color: #fdf6e4; } .compact:not(.portrait) .which .btn { background: rgb(255 255 255 / .12); }
-.portrait.compact .won { flex-direction: column; gap: 2px; text-align: center; } .portrait.compact .won span { display: block; }
-@media (max-width: 720px) { .compact:not(.portrait) .title h1 { font-size: 36px; } .compact:not(.portrait) .corner .btn { padding-inline: 9px; gap: 6px; } .compact:not(.portrait) .corner .slim { padding: 0; } }
-@media (max-width: 1240px) { #ui:not(.compact) .corner .slim { font-size: 0; gap: 0; width: 44px; padding: 0; } }
+@media (max-width: 720px) { .compact:not(.portrait) .title h1 { font-size: 36px; } }
 @media (max-width: 1100px) { #ui:not(.compact) .cards { grid-auto-columns: calc((100% - 28px) / 3); } #ui:not(.compact) .title h1 { font-size: 72px; } }
 @media (max-width: 1100px) and (max-height: 640px) { #ui:not(.compact) .title h1 { font-size: 60px; } }
 @media (max-width: 1100px) { #ui:not(.compact) .title .sub { font-size: 16px; } }
-@media (max-height: 380px) { .compact .finish .won:not(:empty) + .beasts { display: none; } }
 @media (max-height: 700px) { .portrait.compact .card .trait { display: none; } }

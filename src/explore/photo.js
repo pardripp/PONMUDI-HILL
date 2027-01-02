@@ -145,5 +145,5 @@ export function createPhoto(ctx, viewer) {
     else if (e.code === 'Tab') { const f = [...(viewer.open ? viewer.el : el).querySelectorAll('button, input')].filter((x) => !x.disabled && x.offsetParent), i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0]?.focus(); } }
   }, true);
 
-  return { el, enter, leave, shoot, get on() { return on; }, /** once per drawn frame */ update(dt) { if (!on) return; renderer.toneMappingExposure = glow * light * (st.env.night ? 1.9 : 1); place3(Math.min(dt, 0.1)); onScreen(); }, debug: { goal, now, aim, turn, nearer, rect: () => rect } };
+  return { el, enter, leave, shoot, get on() { return on; }, /** once per drawn frame */ update(dt) { if (!on) return; renderer.toneMappingExposure = glow * light * (st.env.dark ? 1.9 : 1); place3(Math.min(dt, 0.1)); onScreen(); }, debug: { goal, now, aim, turn, nearer, rect: () => rect } };
 }

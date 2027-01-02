@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from '../core/noise.js';
 import { nightMist } from '../modes/rules.js';
+import { lookOf } from './daylight.js';
 
 /** Shared uniform, eight vec4s, handed to every material by reference:
  *  0 cool horizon colour | 1 colour toward the sun | 2 mist colour, w = height of the mist layer (m)
@@ -79,8 +80,8 @@ const keys = (route) => { const P = route.pinStart, E = route.pinEnd; return [
 export function createAtmosphere(ctx) {
   const { scene, route, state } = ctx, env = state.env, K = keys(route), fields = ['haze', 'mist', 'layer', 'level', 'k', 'rain', 'wet', 'sun', 'cover'];
   scene.fog = new THREE.Fog(0xb4c4cc, 1, 6000); // only switches USE_FOG on; all numbers come from ATM
-  const cur = {}, want = {}, api = { cur, s: 0, clear: false }; let s = -1e9, time = 0, first = true;
-  const clearCool = col('#a9bfcf'), clearWarm = col('#ffcb8c'), mistClear = col('#dbe4e8'), mistDense = col('#b9c4c8'), greyCool = col('#aebabf'), greyWarm = col('#d9d6c8'), a = new THREE.Color(), sunCol = col('#ffdcab'), moonCol = col('#b8ccff');
+  const cur = {}, base = {}, want = {}, AIR = { fog: 1, mist: 0, clear: 0, rain: 0, cover: 0, dust: 0 }, air = { ...AIR }, api = { cur, s: 0, clear: false, air, setAir(o = {}) { Object.assign(air, Object.keys(o).length ? o : AIR); } }; let s = -1e9, time = 0, first = true;
+  const tones = {}, tone = (hex) => tones[hex] ||= col(hex), dusty = col('#d8b98c'), mistClear = col('#dbe4e8'), mistDense = col('#b9c4c8'), greyCool = col('#aebabf'), greyWarm = col('#d9d6c8'), a = new THREE.Color(), moonCol = col('#b8ccff');
   const sample = (q) => {
     let i = 0; while (i < K.length - 2 && K[i + 1].s <= q) i++; const A = K[i], B = K[i + 1], t = smoothstep(A.s, B.s, q), y = route.surfaceY(clamp(q, 0, route.length));
     for (const f of fields) want[f] = f === 'level' ? lerp(A.abs ?? y + A.level, B.abs ?? y + B.level, t) : lerp(A[f], B[f], t);
@@ -91,24 +92,29 @@ export function createAtmosphere(ctx) {
   const put = (o, c, k = 1) => { ATM[o] = c.r * k; ATM[o + 1] = c.g * k; ATM[o + 2] = c.b * k; };
   /** api.clear = true switches mist off: only for inspecting the scenery from far away */
   return Object.assign(api, {
-    update(dt) {
+    /** at: a place on the road to show instead of the player's own */
+    update(dt, at) {
       time += dt; let q = state.player ? state.player.s : 0;
-      if (state.freeCam) { const c = ctx.camera.position, n = route.nearest(c.x, c.z); if (n) q = n.s; }
+      if (state.freeCam) { const c = ctx.camera.position, n = route.nearest(c.x, c.z); if (n) q = n.s; } if (at !== undefined) q = at;
       sample(q); const jump = first || Math.abs(q - s) > 60 || dt === 0, k = jump ? 1 : 1 - Math.exp(-dt * 0.9); s = api.s = q; first = false;
-      for (const f of fields) cur[f] = jump ? want[f] : cur[f] + (want[f] - cur[f]) * k;
+      for (const f of fields) base[f] = jump ? want[f] : base[f] + (want[f] - base[f]) * k;
+      if (env.night) { const fog = nightMist(q) * smoothstep(40, 400, q); base.mist = Math.max(base.mist * 0.55, base.mist + (fog - base.mist) * k); } // night rides: fog that comes and goes in patches
+      // The player's own weather lies on top of the hill's. A night ride keeps at least the fog it was designed with
+      const L = lookOf(env), thick = env.night ? Math.max(1, air.fog) : air.fog, less = env.night ? 0 : air.clear; Object.assign(cur, base);
+      cur.haze = base.haze * thick * (1 - 0.35 * less) + 9e-4 * air.dust; cur.mist = (base.mist * (1 - 0.95 * less) + 0.011 * air.mist) * thick; cur.layer = base.layer * thick * (1 - 0.6 * less); cur.rain = Math.max(base.rain * (1 - less), air.rain);
+      cur.wet = Math.max(base.wet * (1 - 0.6 * less), air.rain > 0.05 ? 0.9 : 0); cur.sun = lerp(base.sun, 1, less) * (1 - 0.55 * Math.max(air.rain, air.mist * 0.8)); cur.cover = clamp(Math.max(lerp(base.cover, 0.34, less) + L.cover, air.cover, air.rain * 0.9), 0, 0.95);
       if (api.clear) { cur.mist = 1e-5; cur.layer = 0; cur.rain = 0; cur.sun = 1; cur.cover = 0.4; }
-      const m = clamp(cur.mist / 0.018, 0, 1), veil = Math.sqrt(m);
-      env.mist = m; env.rain = cur.rain; env.wet = cur.wet;
-      put(0, a.copy(clearCool).lerp(greyCool, veil), lerp(0.80, 1.15, m)); ATM[3] = 1; put(4, a.copy(clearWarm).lerp(greyWarm, veil), lerp(2.7, 1.45, m));
-      put(8, a.copy(mistClear).lerp(mistDense, veil), lerp(1.02, 1.28, m)); ATM[11] = cur.level;
+      const m = clamp(cur.mist / 0.018, 0, 1), veil = Math.sqrt(m), T = L.mist, dust = air.dust * 0.5;
+      env.mist = m; env.rain = cur.rain * (env.dark ? 0.5 : 1); env.wet = base.wet; env.dust = air.dust; // the tyres only ever feel the hill's own water
+      put(0, a.copy(tone(L.cool)).lerp(greyCool, veil * (L.warmth < 1 ? 0.5 : 1)).lerp(dusty, dust), lerp(0.80, 1.15, m)); ATM[3] = 1; put(4, a.copy(tone(L.warm)).lerp(greyWarm, veil).lerp(dusty, dust), lerp(2.7 * L.warmth, 1.45 * Math.min(1, L.warmth + 0.3), m));
+      put(8, a.copy(mistClear).lerp(mistDense, veil), lerp(1.02, 1.28, m)); ATM[8] *= T[0]; ATM[9] *= T[1]; ATM[10] *= T[2]; if (L.warmth < 1) { const d = lerp(1, (T[0] + T[1] + T[2]) / 3, veil); ATM[0] *= d; ATM[1] *= d; ATM[2] *= d; ATM[4] *= d; ATM[5] *= d; ATM[6] *= d; } ATM[11] = cur.level;
       ATM[12] = cur.haze; ATM[13] = 1 / 230; ATM[14] = cur.layer; ATM[15] = cur.k;
       ATM[16] = env.sunDir.x; ATM[17] = env.sunDir.y; ATM[18] = env.sunDir.z; ATM[19] = cur.mist;
       ATM[20] = time % 3600; ATM[21] = cur.wet; ATM[22] = cur.rain; ATM[23] = smoothstep(route.pinEnd[17] + 20, route.pinStart[19], q);
-      put(24, sunCol, cur.sun); ATM[27] = cur.cover;
-      const lite = ctx.quality.name === 'low'; ATM[29] = env.night || lite ? 0 : 0.62 * smoothstep(0.5, 0.9, cur.sun) * (1 - m); ATM[30] = lite ? 0 : 0.5 * smoothstep(0.02, 0.35, m);
-      if (env.night) { // moonlight: the same air, a small part of the light, and fog that comes and goes in patches
-        const fog = nightMist(q) * smoothstep(40, 400, q); cur.mist = Math.max(cur.mist * 0.55, cur.mist + (fog - cur.mist) * k); ATM[19] = cur.mist; ATM[28] = 1; env.mist = clamp(cur.mist / 0.018, 0, 1); env.rain = cur.rain * 0.5;
-        ATM[0] = 0.019; ATM[1] = 0.030; ATM[2] = 0.056; ATM[4] = 0.064; ATM[5] = 0.082; ATM[6] = 0.120; ATM[8] = 0.044; ATM[9] = 0.058; ATM[10] = 0.082; put(24, moonCol, 0.14); ATM[27] = Math.min(cur.cover, 0.5); } else ATM[28] = 0;
+      put(24, tone(L.sun), cur.sun * Math.min(1, L.power / 5)); ATM[27] = cur.cover;
+      const lite = ctx.quality.name === 'low'; ATM[29] = lite ? 0 : 0.62 * L.clouds * smoothstep(0.5, 0.9, cur.sun) * (1 - m); ATM[30] = lite ? 0 : 0.5 * smoothstep(0.02, 0.35, m); ATM[28] = 0;
+      if (env.dark) { // moonlight: the same air, a small part of the light
+        ATM[28] = 1; ATM[0] = 0.019; ATM[1] = 0.030; ATM[2] = 0.056; ATM[4] = 0.064; ATM[5] = 0.082; ATM[6] = 0.120; ATM[8] = 0.044; ATM[9] = 0.058; ATM[10] = 0.082; put(24, moonCol, 0.14); ATM[27] = Math.min(cur.cover, 0.5); }
       scene.fog.color.setRGB(ATM[8], ATM[9], ATM[10]);
     },
   });

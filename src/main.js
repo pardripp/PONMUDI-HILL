@@ -43,7 +43,7 @@ async function boot() {
       mode: 'loading', prevMode: 'menu', vehicle: qs.get('veh') || 'ksrtc', cameraMode: 'chase', countdown: 0,
       rideTime: 0, hits: 0, topSpeed: 0, pinsDone: 0, result: null, rideMode: 'climb', time: 0,
       player: null, traffic: [],
-      env: { mist: 0, rain: 0, wet: 0, sunDir: new THREE.Vector3(0.45, 0.55, 0.35).normalize() },
+      env: { mist: 0, rain: 0, wet: 0, time: 'own', lamps: 0, dark: false, shadows: 'normal', night: false, sunDir: new THREE.Vector3(0.45, 0.55, 0.35).normalize() },
     },
   };
   const st = ctx.state, when = /^(localhost|127\.)/.test(location.hostname) && Date.parse(qs.get('date')); // dev: ?date=2027-07-10 shows another day

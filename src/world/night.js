@@ -1,5 +1,5 @@
 // Lights of the night drive: the player's headlamps, a pool of light in front of every other vehicle, street lamps at the bus
-// stops and fireflies. Nothing here exists by day. The dark itself is in atmosphere.js, sky.js and lighting.js (state.env.night).
+// stops and fireflies. Nothing here exists by day. The dark itself is in atmosphere.js, sky.js and lighting.js (state.env.dark).
 import * as THREE from 'three';
 import { rng, clamp } from '../core/noise.js';
 
@@ -38,7 +38,7 @@ export function createNight(ctx) {
   return {
     get parts() { return parts; },
     update() {
-      const on = !!state.env.night; if (!on) { if (parts) { parts.group.visible = false; parts.beam.visible = false; } return; } parts ||= build(); parts.group.visible = parts.beam.visible = true;
+      const on = state.env.lamps > 0.5; if (!on) { if (parts) { parts.group.visible = false; parts.beam.visible = false; } return; } parts ||= build(); parts.group.visible = parts.beam.visible = true;
       const me = state.player, { beam, pools, fl, flies, r } = parts, t = state.time; if (!me) return; const sh = Math.sin(me.heading), ch = Math.cos(me.heading), L = (me.len || 2) / 2, cab = me.len > 6;
       beam.position.set(me.x + sh * (L + 0.1), me.y + (cab ? 1.35 : 1.0), me.z + ch * (L + 0.1)); beam.target.position.set(me.x + sh * (L + 22) - ch * Math.sin(me.steer || 0) * 3, me.y + 22 * Math.sin(me.pitch) + 0.55, me.z + ch * (L + 22) + sh * Math.sin(me.steer || 0) * 3); beam.target.updateMatrixWorld();
       let n = 0; const c = camera.position; for (const v of state.traffic) { if (n >= CARS || !v.active || Math.abs(v.x - c.x) + Math.abs(v.z - c.z) > 260) continue; const h = v.heading ?? v.h, wide = v.wid < 1.2 ? 2.6 : 4.4; e.set(-(v.pitch || 0), h, 0); q.setFromEuler(e); m.compose(at.set(v.x + Math.sin(h) * v.hl, v.y + 0.06, v.z + Math.cos(h) * v.hl), q, p.s ||= new THREE.Vector3()); p.s.set(wide, 1, 13); m.compose(at, q, p.s); pools.setMatrixAt(n++, m); }

@@ -2,6 +2,7 @@
 // Low draws straight to the screen.
 import * as THREE from 'three';
 import { moodAt } from './moods.js';
+import { lookOf } from './daylight.js';
 
 const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const LEVELS = 5;
@@ -22,7 +23,7 @@ export function createPost(ctx, atmosphere) {
     void main() { vec2 d = (sun - vUv) * 0.9; float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), s = 0.0, k = 1.0, w = 0.0;
       for (int i = 0; i < 14; i++) { vec2 p = vUv + d * (float(i) + j) / 14.0; vec3 c = texture2D(t, p).rgb; vec2 e = (p - sun) * vec2(aspect, 1.0); s += min(max(c.r, c.g), 1.6) * k * exp(-dot(e, e) * 3.0); w += k; k *= 0.95; }
       gl_FragColor = vec4(vec3(s / w), 1.0); }`, { t: { value: null }, sun: { value: new THREE.Vector2() }, aspect: { value: 1.6 } });
-  const sunAt = new THREE.Vector3(), fwd = new THREE.Vector3(), mood = new Array(9).fill(0), sunCol = new THREE.Color(0xffd9a0);
+  const sunAt = new THREE.Vector3(), fwd = new THREE.Vector3(), mood = new Array(9).fill(0), sunCol = new THREE.Color();
   const out = mat(`uniform sampler2D t, b, r; uniform vec3 rays; uniform vec3 shade, light, tune; uniform float aspect; varying vec2 vUv;
     void main() { vec3 c = texture2D(t, vUv).rgb + texture2D(b, vUv).rgb * tune.z + rays * texture2D(r, vUv).r; gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
@@ -51,8 +52,8 @@ export function createPost(ctx, atmosphere) {
       const sm = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; let src = main;
       for (let i = 0; i < LEVELS; i++) { down.uniforms.t.value = src.texture; down.uniforms.px.value.set(1 / src.width, 1 / src.height); down.uniforms.first.value = i === 0 ? 1 : 0; pass(down, chain[i]); src = chain[i]; }
       // rays fade as the sun leaves the picture, and are strongest in thin mist
-      const e = ctx.state.env, face = camera.getWorldDirection(fwd).dot(e.sunDir), power = e.night ? 0 : THREE.MathUtils.smoothstep(face, 0.25, 0.75) * (0.20 + 0.5 * Math.min(e.mist * 4, 1) * (1 - e.mist)) * (1 - 0.75 * e.mist);
-      out.uniforms.rays.value.set(sunCol.r, sunCol.g, sunCol.b).multiplyScalar(power); if (power > 0.01) { sunAt.copy(camera.position).addScaledVector(e.sunDir, 1000).project(camera); ray.uniforms.sun.value.set(sunAt.x * 0.5 + 0.5, sunAt.y * 0.5 + 0.5); ray.uniforms.aspect.value = w / h; ray.uniforms.t.value = chain[1].texture; pass(ray, rays); } out.uniforms.r.value = rays.texture;
+      const e = ctx.state.env, face = camera.getWorldDirection(fwd).dot(e.sunDir), power = e.dark ? 0 : THREE.MathUtils.smoothstep(face, 0.25, 0.75) * (0.20 + 0.5 * Math.min(e.mist * 4, 1) * (1 - e.mist)) * (1 - 0.75 * e.mist);
+      sunCol.set(lookOf(e).rays); out.uniforms.rays.value.set(sunCol.r, sunCol.g, sunCol.b).multiplyScalar(power * Math.min(1, 0.4 + lookOf(e).beam)); if (power > 0.01) { sunAt.copy(camera.position).addScaledVector(e.sunDir, 1000).project(camera); ray.uniforms.sun.value.set(sunAt.x * 0.5 + 0.5, sunAt.y * 0.5 + 0.5); ray.uniforms.aspect.value = w / h; ray.uniforms.t.value = chain[1].texture; pass(ray, rays); } out.uniforms.r.value = rays.texture;
       moodAt(atmosphere.s, e, mood); out.uniforms.shade.value.fromArray(mood, 0); out.uniforms.light.value.fromArray(mood, 3); out.uniforms.tune.value.fromArray(mood, 6);
       for (let i = LEVELS - 1; i > 0; i--) { up.uniforms.t.value = chain[i].texture; up.uniforms.px.value.set(0.5 / chain[i].width, 0.5 / chain[i].height); pass(up, chain[i - 1]); }
       out.uniforms.t.value = main.texture; out.uniforms.b.value = chain[0].texture; out.uniforms.aspect.value = w / h; pass(out, null); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sm;

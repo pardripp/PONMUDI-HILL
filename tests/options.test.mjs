@@ -11,7 +11,7 @@ test('a change is checked, saved and announced once', () => {
   const { bus, s, m } = fresh(), got = []; bus.on('settings', (e) => got.push(e)); s.setScene('time', 'dusk'); s.setScene('time', 'dusk'); s.setScene('time', 'noon'); s.setScene('fog', 3); s.setScene('nope', 1);
   assert.deepEqual(got, [{ key: 'scene', name: 'time', value: 'dusk' }]); assert.equal(JSON.parse(m.get(KEY)).scene.time, 'dusk'); s.reset(); assert.deepEqual(s.scene, { ...SCENE_DEF });
 });
-test('every listed value is allowed, and each default is the first', () => { for (const k in SCENE) { assert.equal(SCENE_DEF[k], Object.keys(SCENE[k])[0]); for (const v in SCENE[k]) assert.ok(sceneOk(k, v)); } });
+test('every listed value is allowed, and every option has a default', () => { for (const k in SCENE) { assert.ok(sceneOk(k, SCENE_DEF[k]), k); for (const v in SCENE[k]) assert.ok(sceneOk(k, v)); } });
 test('only what makes the road easier marks a ride as eased', () => {
   const on = (o = {}, traffic = 'full') => isEased({ traffic, scene: { ...SCENE_DEF, ...o } }); assert.equal(on(), false);
   for (const o of [{ time: 'night' }, { weather: 'rain' }, { weather: 'mist' }, { fog: 1.4 }, { shadows: 'soft' }, { particles: 'few' }, { texture: 'light' }, { homes: 'bright' }, { seed: 7 }]) assert.equal(on(o), false, JSON.stringify(o));
@@ -21,4 +21,11 @@ test('the designed scene leaves every graphics level as it was', () => { for (co
 test('weather picked for its looks does not change the grip', () => {
   const run = (env) => { const g = makeGame({ traffic: null }); Object.assign(g.state.env, env); g.input.throttle = 1; g.input.steer = 0.3; g.run(4); return [g.b.x, g.b.z]; };
   assert.deepEqual(run({ wet: 1, slick: 0.4 }), run({ wet: 0, slick: 0.4 })); assert.notDeepEqual(run({ wet: 0, slick: 1 }), run({ wet: 0, slick: 0 }));
+});
+
+test('the garage sells every detail the vehicles can show, and no more', async () => {
+  const { SHOP, LOOKS, looksFor, freeOf, slotOf } = await import('../src/rewards/catalog.js'), { PARTS, lookOf } = await import('../src/vehicles/look.js'), { VEHICLES } = await import('../src/core/config.js');
+  assert.deepEqual(Object.keys(LOOKS).sort(), Object.keys(PARTS).filter((p) => PARTS[p].list).sort());
+  for (const t in LOOKS) { assert.deepEqual(Object.keys(SHOP[t]), Object.keys(PARTS[t].list)); assert.equal(freeOf(t), PARTS[t].def); for (const id in SHOP[t]) { const w = SHOP[t][id]; assert.ok(w.name, id); if (id !== freeOf(t)) assert.ok(Number.isFinite(w.price), `${t}:${id}`); } }
+  for (const k in VEHICLES) assert.ok(looksFor(k).length >= 6); assert.equal(slotOf('rims', 'van'), 'rims:van'); assert.equal(lookOf((s) => ({ 'glow:van': 'blue' })[s], 'van').glow, SHOP.glow.blue.c);
 });

@@ -1,4 +1,4 @@
-// The settings, saved in this browser.
+// The settings, saved in this browser. traffic: 'light', 'medium', 'full' or a number 0..1 (share of the full amount).
 import { GRAPHICS } from './config.js';
 import { SCENE_DEF, sceneOk, tidyScene } from './options.js';
 const KEY = 'ponmudi_v2_settings', DEF = { volume: 0.8, steer: 1, graphics: 'auto', traffic: 'full', thumb: 'slide', swap: false };
@@ -7,7 +7,7 @@ export function createSettings(bus) {
   if (typeof v.volume !== 'number' || !(v.volume >= 0 && v.volume <= 1)) v.volume = DEF.volume;
   if (typeof v.steer !== 'number' || !(v.steer >= 0.5 && v.steer <= 2)) v.steer = DEF.steer;
   if (!GRAPHICS.includes(v.graphics)) v.graphics = DEF.graphics;
-  if (!['light', 'medium', 'full'].includes(v.traffic)) v.traffic = DEF.traffic;
+  if (!['light', 'medium', 'full'].includes(v.traffic) && !(typeof v.traffic === 'number' && v.traffic >= 0 && v.traffic <= 1)) v.traffic = DEF.traffic;
   if (!['slide', 'arrows', 'tilt'].includes(v.thumb)) v.thumb = DEF.thumb;
   v.swap = v.swap === true; v.scene = tidyScene(v.scene);
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* storage blocked */ } };

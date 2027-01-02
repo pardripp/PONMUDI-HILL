@@ -16,16 +16,17 @@ export const POOL_SIZE = { low: 12, medium: 19, high: 26 };
 const big = (v) => v.len > 6;
 
 export function createTraffic(road, { state, seed = 7 }) {
-  const { route } = road, LEN = road.length, rand = rng(seed), list = state.traffic, me = { s: -999, off: 0, x: 1e6, z: 1e6, h: 0, hl: 1, hw: 0.5, len: 2, wid: 1, dir: 1, speed: 0, sdot: 0, on: false, isPlayer: true, big: false, still: 0, id: -1, lo: 0, hi: 0, active: true };
+  const { route } = road, LEN = road.length, list = state.traffic, me = { s: -999, off: 0, x: 1e6, z: 1e6, h: 0, hl: 1, hw: 0.5, len: 2, wid: 1, dir: 1, speed: 0, sdot: 0, on: false, isPlayer: true, big: false, still: 0, id: -1, lo: 0, hi: 0, active: true };
   const tables = { big: road.speedTable(2.3, 1.8, 40), mid: road.speedTable(3.3, 2.4, 40), bike: road.speedTable(3.9, 2.8, 40) };
   const pins = Array.from({ length: 23 }, () => ({ dir: 0, n: 0 })); // which way long vehicles are moving through each hairpin
   const extras = []; // anything else standing in the road (a herd of elephants)
   let AHEAD = 600, BEHIND = 300, SAME = 0.42; // metres of road kept populated around the player, and the share going the player's way
+  let rand = rng(seed), mix = 0, trip = 0; // mix = the seed the player chose, 0 = the usual traffic
   let want = 0, clock = 0, spawnT = 0, view = null; const stats = { spawns: 0, recycled: 0, blockedMoves: 0 };
 
   function makeVehicle(kind, id) {
-    const c = TRAFFIC_KINDS[kind], r = rng(1000 + id * 77);
-    return { id, kind, active: false, dir: 1, len: c.len, wid: c.wid, hl: c.len / 2, hw: c.wid / 2, mass: TRAFFIC_MASS[kind], cruise: c.vmax * (0.86 + 0.2 * r()), nerve: 0.8 + 0.5 * r(), bikeKind: c.bike, wb: c.len * 0.58, table: c.bike ? tables.bike : c.len > 6 ? tables.big : tables.mid,
+    const c = TRAFFIC_KINDS[kind], r = rng(1000 + id * 77 + mix * 9973);
+    return { id, kind, look: 0, active: false, dir: 1, len: c.len, wid: c.wid, hl: c.len / 2, hw: c.wid / 2, mass: TRAFFIC_MASS[kind], cruise: c.vmax * (0.86 + 0.2 * r()), nerve: 0.8 + 0.5 * r(), bikeKind: c.bike, wb: c.len * 0.58, table: c.bike ? tables.bike : c.len > 6 ? tables.big : tables.mid,
       s: 0, off: 0, x: 0, y: 0, z: 0, h: 0, heading: 0, pitch: 0, roll: 0, lean: 0, speed: 0, sdot: 0, accLon: 0, accLat: 0, steer: 0, throttle: 0, brake: 0, reverse: false, rpm: 0.2, gear: 1, wheelAngle: 0, slip: 0, bump: 0, airborne: false, crashed: false, surface: 'road', headlights: false, horn: false, model: null,
       acc: 0, accWant: 0, aim: 0, lat: 0, yaw: 0, pause: 0, still: 0, impatient: 0, hornT: 0, hornGap: 0, giveWay: 0, pass: null, passT: 0, pin: 0, wait: null, thinkT: 0, squeeze: 0, back: 0, knock: 0, tail: 0, calm: 0, lo: 0, hi: 0, px: 0, py: 0, pz: 0, ph: 0, pp: 0, pr: 0, pl: 0 };
   }
@@ -71,7 +72,7 @@ export function createTraffic(road, { state, seed = 7 }) {
   function put(v, s, dir) {
     v.dir = dir; v.s = s; v.off = v.aim = road.laneOff(s, dir, v.len); v.yaw = v.lat = v.knock = 0; v.speed = Math.min(v.cruise, v.table.at(s, dir)); v.sdot = dir * v.speed; v.acc = v.accWant = 0;
     v.pause = v.still = v.impatient = v.hornT = v.giveWay = v.passT = v.squeeze = v.back = v.tail = v.calm = 0; v.hornGap = 2; v.pass = null; v.wait = null; v.pin = 0; v.lean = v.accLon = v.accLat = 0; v.thinkT = rand() * 0.03;
-    writePose(v); snap(v);
+    v.look = Math.floor(rng(mix * 7919 + v.id * 131 + ++trip * 17)() * 16777215); writePose(v); snap(v); // look: this trip's paint, dirt and load, for the model
   }
   function snap(v) { v.px = v.x; v.py = v.y; v.pz = v.z; v.ph = v.h; v.pp = v.pitch; v.pr = v.roll; v.pl = v.lean; }
   function freeAt(s, dir, len, gap) {
@@ -238,10 +239,14 @@ export function createTraffic(road, { state, seed = 7 }) {
     v.lean = v.bikeKind ? damp(v.lean, clamp(Math.atan(v.accLat / 9.81) * 1.1 - v.dir * v.lat * 0.07, -0.6, 0.6), 7, dt) : 0; v.headlights = v.bikeKind || !!state.env.night || state.env.lamps > 0.5 || state.env.mist > 0.3 || state.env.rain > 0.4;
   }
 
+  /** Which kind sits in a slot. Another seed shuffles the list eight at a time, so any first N is still a believable mix */
+  const slotKind = (id) => { if (!mix) return POOL[id]; const a = id - id % 8, k = POOL.slice(a, a + 8), r = rng(mix * 31 + a); for (let i = k.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [k[i], k[j]] = [k[j], k[i]]; } return k[id - a]; };
   const api = {
+    /** Other traffic: a whole number, 0 = the usual. drop(v) gets every old vehicle, so its model can be removed. Call setCount() and populate() after it */
+    reseed(n, drop) { for (const v of list) { retire(v); drop?.(v); } list.length = 0; mix = Math.max(0, n | 0); rand = rng(seed + mix * 101); trip = 0; }, get seed() { return mix; },
     list, me, stats, extras, addExtra(o) { extras.push(o); }, visible, chainToPlayer, clearToPass, passLine, span, idm, each, blocker,
     /** Grow the pool; makeModel(kind, id) may attach a model */
-    setCount(n, makeModel) { want = Math.min(n, POOL.length); while (list.length < want) { const v = makeVehicle(POOL[list.length], list.length); if (makeModel) v.model = makeModel(v); list.push(v); } for (const v of list) if (v.id >= want && v.active && !seen(v)) retire(v); },
+    setCount(n, makeModel) { want = Math.min(n, POOL.length); while (list.length < want) { const v = makeVehicle(slotKind(list.length), list.length); if (makeModel) v.model = makeModel(v); list.push(v); } for (const v of list) if (v.id >= want && v.active && !seen(v)) retire(v); },
     /** Busier or quieter: the same vehicles on a shorter or longer stretch. Call before populate(). No argument = normal */
     tune({ ahead = 600, behind = 300, same = 0.42 } = {}) { AHEAD = ahead; BEHIND = behind; SAME = same; },
     /** Tell traffic where the player is. Call every step before step(). */

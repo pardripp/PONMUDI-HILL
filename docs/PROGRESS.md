@@ -53,4 +53,6 @@ mine.data.seen.tiger = 3; mine.save();
 - While a season is on, twelve things wait along every ride. Driving through one emits `token {season, n, total, one, many}`, which pays 10 coins and counts in `tok:<season>`. What they win is in `SEASONS` in `catalog.js`. To add a season, add it there, a shape in `tokens.js` and a garland in `decor.js`.
 - `LEVEL_PRIZES` in `catalog.js` says what each level wins.
 - In the garage, `tryOn(slot, id)` from `vehicles/style.js` shows a thing without saving it. Only the Buy button pays.
+- The Details page sells `finish`, `stripes`, `rims`, `tint`, `lamps` and `glow`, each fitted per vehicle as `<type>:<kind>`. `dirt:<kind>` is free: 0 to 1, or null for the dirt the road gives. `looksFor(kind)` says what a vehicle can have.
+- An eased ride (see Scenery options in ARCHITECTURE.md) pays coins and stars as usual, but never the daily challenge or the best-time bonus.
 - One missed day a week does not break the gift streak.

@@ -1,6 +1,7 @@
 // Everything the garage sells: prices, colours and names. Plain data, no DOM, so the node tests can read it too.
 // A thing is free, bought with coins, or a prize (`prize` says how to win it; its id is unlocked by rewards/index.js).
 import { rng } from '../core/noise.js';
+import { PARTS, partsFor, partSlot } from '../vehicles/look.js';
 
 /** Garage upgrades. Each vehicle has its own, three levels each. What they do is in sim/specs.js. */
 export const UPGRADES = {
@@ -51,7 +52,19 @@ export const HELMETS = {
   rain: { name: 'Umbrella', c: ['#22303f', '#8fb9c4'], prize: 'Collect 20 paper boats in the monsoon' }, republic: { name: 'Pinwheel', c: ['#e07a1f', '#f4f1ea'], prize: 'Collect 20 pinwheels around Republic Day' }, clouds: { name: 'Cloud', c: ['#b9c7cf', '#f4f6f6'], prize: 'Reach level 17' },
   legend: { name: 'Gold', c: ['#b98a2c', '#121316'], prize: 'Reach level 10' },
 };
-export const SHOP = { paint: PAINTS, sticker: STICKERS, outfit: OUTFITS, helmet: HELMETS };
+/** The finer looks of a vehicle, each kept per vehicle. What they are and how they look is in vehicles/look.js; here are only the prices. 0 = free. */
+const PRICES = {
+  finish: { gloss: 250, satin: 300, matte: 300, metallic: 400, pearl: 600, chrome: 900 }, stripes: { centre: 200, side: 250, twin: 250, slash: 300, rally: 300, checks: 350, kasavu: 350 }, stripeColour: {},
+  rims: { steel: 200, white: 250, silver: 300, black: 300, red: 300, chrome: 500, gold: 500 }, tint: { clear: 150, smoke: 200, bronze: 250, blue: 250, dark: 250 }, lamps: { white: 200, warm: 200, yellow: 250, blue: 250, green: 250 }, glow: {},
+};
+const ware = (part, [id, v]) => { const w = typeof v === 'string' ? { name: id[0].toUpperCase() + id.slice(1), c: v } : { ...v, c: v.c || v.glass?.[0] }; return [id, id === PARTS[part].def ? w : { ...w, price: PRICES[part][id] ?? (part === 'glow' ? 400 : 0) }]; };
+const DETAILS = Object.fromEntries(Object.keys(PRICES).map((part) => [part, Object.fromEntries(Object.entries(PARTS[part].list).map((e) => ware(part, e)))]));
+export const SHOP = { paint: PAINTS, sticker: STICKERS, outfit: OUTFITS, helmet: HELMETS, ...DETAILS };
+/** The Details page of the garage, top to bottom, and what cannot have it */
+export const LOOKS = { finish: 'Paint finish', stripes: 'Stripes', stripeColour: 'Stripe colour', rims: 'Wheels', tint: 'Glass', lamps: 'Headlamps', glow: 'Light underneath' };
+export const looksFor = (kind) => partsFor(kind).filter((p) => LOOKS[p]);
+/** How dirty the vehicle looks: 0 to 1, or null for whatever the road does to it */
+export const dirtSlot = (kind) => partSlot('dirt', kind);
 /** Won by reaching a level */
 export const LEVEL_PRIZES = { 3: ['helmet:cherry'], 5: ['sticker:hairpins'], 7: ['paint:copper'], 9: ['outfit:hill'], 10: ['paint:legend', 'outfit:legend', 'helmet:legend'], 13: ['paint:night'], 15: ['outfit:ashaan'], 17: ['helmet:clouds'], 20: ['paint:kasavu'] };
 /** Each season: what waits on the road, and what is won. rides and tokens are [how many, prize, ...] and count over the years */
@@ -66,12 +79,13 @@ export const SEASONS = {
 export const TOKENS_A_RIDE = 12;
 /** 'paint:onam' -> its entry in the shop */
 export const wareOf = (id) => { const [type, name] = id.split(':'); return SHOP[type]?.[name]; };
-/** Paint and stickers are fitted per vehicle; clothes go with the driver */
-export const slotOf = (type, kind) => (type === 'paint' || type === 'sticker' ? `${type}:${kind}` : type);
-export const freeOf = (type) => (type === 'sticker' ? 'none' : 'own');
+/** Everything on the vehicle is fitted per vehicle; clothes go with the driver */
+export const perVehicle = (type) => type !== 'outfit' && type !== 'helmet';
+export const slotOf = (type, kind) => (perVehicle(type) ? `${type}:${kind}` : type);
+export const freeOf = (type) => PARTS[type]?.def ?? ('none' in SHOP[type] ? 'none' : 'own');
 export const TWO_WHEELS = new Set(['bullet', 'splendor', 'scooty']), HIDDEN_DRIVER = new Set();
 /** Which tabs make sense for a vehicle */
-export const tabsFor = (kind) => ['upgrade', 'paint', !TWO_WHEELS.has(kind) && 'sticker', !HIDDEN_DRIVER.has(kind) && 'outfit', TWO_WHEELS.has(kind) && 'helmet'].filter(Boolean);
+export const tabsFor = (kind) => ['upgrade', 'paint', 'look', !TWO_WHEELS.has(kind) && 'sticker', !HIDDEN_DRIVER.has(kind) && 'outfit', TWO_WHEELS.has(kind) && 'helmet'].filter(Boolean);
 
 /** Where they wait on one ride. Two in three in your own lane, the rest over the middle: worth a look, never in the far lane */
 export function layTokens(route, seed, way = 1, from = route.startS + 140, to = route.finishS - 120) {

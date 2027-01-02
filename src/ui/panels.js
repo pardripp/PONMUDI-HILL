@@ -41,7 +41,7 @@ export function createSettingsPanel({ bus, settings }, open, close, phone) {
   vol.input.addEventListener('change', () => bus.emit('ui:click')); // hear the new level
   const steer = range('set-steer', 0.5, 2, 0.05, () => settings.steer, (v) => `${v.toFixed(2)}×`, (v) => settings.set('steer', v));
   const pick = (key, short, values) => { const radios = values.map((g) => h('input', { type: 'radio', name: `set-${short}`, id: `${short}-${g}`, value: g, onchange: () => { settings.set(key, g); bus.emit('ui:click'); } })); return { radios, sync() { radios.forEach((r) => { r.checked = r.value === settings[key]; }); }, el: h('div.seg', { style: `--n:${values.length}` }, radios.map((r) => [r, h('label', { for: r.id }, r.value[0].toUpperCase() + r.value.slice(1))])) }; };
-  const gfx = pick('graphics', 'gfx', PHONE ? GRAPHICS : GRAPHICS.filter((g) => g !== 'ultra')), cars = pick('traffic', 'cars', ['light', 'medium', 'full']);
+  const gfx = pick('graphics', 'gfx', PHONE ? GRAPHICS : GRAPHICS.filter((g) => g !== 'ultra'));
   // Only on phones: how the left thumb steers
   const NAMES = { slide: 'Slide', arrows: 'Arrows', tilt: 'Tilt' }, note = h('small', null, 'Slide, press or tilt'), thumbs = phone?.tilt && ['slide', 'arrows', 'tilt'].map((v) => h('input', { type: 'radio', name: 'set-thumb', id: `thumb-${v}`, value: v, onchange: async () => { bus.emit('ui:click'); if (v !== 'tilt') { phone.tilt.stop(); note.textContent = 'Slide, press or tilt'; return settings.set('thumb', v); } note.textContent = 'Checking the sensor'; const ok = await phone.tilt.start(); note.textContent = ok ? 'Turn the phone like a wheel' : 'This phone or page has no tilt sensor'; settings.set('thumb', ok ? 'tilt' : 'slide'); paintThumb(); } }));
   const swap = thumbs && h('button.swapbtn', { type: 'button', role: 'switch', 'aria-label': 'Swap sides: pedals on the left, steering on the right', onclick: () => { bus.emit('ui:click'); settings.set('swap', !settings.swap); paintThumb(); } }, ICONS.swap, 'Swap sides');
@@ -49,13 +49,13 @@ export function createSettingsPanel({ bus, settings }, open, close, phone) {
   // Only in the Windows program: full screen or a window
   const screens = window.desktop && ['full', 'window'].map((v) => h('input', { type: 'radio', name: 'set-scr', id: `scr-${v}`, value: v, onchange: () => { window.desktop.setFullscreen(v === 'full'); bus.emit('ui:click'); } })), paintScreen = (on) => screens.forEach((r) => { r.checked = (r.value === 'full') === on; });
   window.desktop?.onFullscreen(paintScreen);
-  const sync = () => { window.desktop?.isFullscreen().then(paintScreen); paintThumb(); vol.sync(); steer.sync(); gfx.sync(); cars.sync(); };
+  const sync = () => { window.desktop?.isFullscreen().then(paintScreen); paintThumb(); vol.sync(); steer.sync(); gfx.sync(); };
   const name = (icon, text, note, id) => h(id ? 'label.label' : 'span.label', id && { for: id }, icon, h('span', null, text, h('small', null, note)));
   const el = board('settings', 'Settings', [
     h('div.row', null, name(ICONS.sound, 'Volume', 'Engine, horn and hills', 'set-vol'), vol.input, vol.out),
     h('div.row', null, name(ICONS.wheel, 'Steering', 'Higher turns quicker', 'set-steer'), steer.input, steer.out),
     thumbs && h('div.row.thumbs', { role: 'radiogroup', 'aria-label': 'Steer with' }, h('span.label', null, ICONS.wheel, h('span', null, 'Steer with', note)), h('div.seg', { style: '--n:3' }, thumbs.map((r) => [r, h('label', { for: r.id }, NAMES[r.value])])), swap),
-    h('div.row', { role: 'radiogroup', 'aria-label': 'Traffic' }, name(ICONS.road, 'Traffic', 'How busy the road is'), cars.el),
+    h('div.row.toaround', null, name(ICONS.rain, 'Scenery', 'Light, weather, traffic'), btn('.line', null, 'Change the scenery', () => open('around'))),
     h('div.row', { role: 'radiogroup', 'aria-label': 'Graphics quality' }, name(ICONS.picture, 'Graphics', 'Auto keeps it smooth'), gfx.el),
     screens && h('div.row', { role: 'radiogroup', 'aria-label': 'Screen' }, name(ICONS.screen, 'Screen', 'F11 switches any time'), h('div.seg', { style: '--n:2' }, screens.map((r) => [r, h('label', { for: r.id }, r.value === 'full' ? 'Full screen' : 'Window')]))),
   ], [btn('.text', null, 'Reset to defaults', () => { bus.emit('ui:click'); settings.reset(); sync(); }), btn('.line', ICONS.help, 'Show controls', () => open('help')), btn('.go', null, 'Done', close)]);

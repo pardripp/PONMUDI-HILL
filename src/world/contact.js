@@ -51,7 +51,7 @@ export function createContact(ctx) {
     /** Called right before the picture is drawn */
     update() {
       if (!planted && plants && ctx.nature?.plan) root(ctx.nature.plan);
-      const sim = ctx.sim, crowd = ctx.nature?.crowd; if (state.player && state.mode !== 'loading') vehicle(state.player); for (const v of state.traffic) if (v.active) vehicle(v);
+      const sim = ctx.sim, crowd = ctx.nature?.crowd; if (state.player && state.mode !== 'loading') vehicle(state.player); for (const v of state.traffic) if (v.active && v.model?.object.visible !== false) vehicle(v);
       for (const w of sim?.core?.wild?.list || []) if (w.active) person(w, w.hw * 0.75, w.hl * 0.8, 0.5); for (const g of grazing) if (g.m?.object.visible) { const k = SPECIES[g.species], m = g.scale || 1; person(g, (k?.wid ?? 0.5) * 0.37 * m, (k?.len ?? 1.4) * 0.4 * m, 0.5); }
       for (const q of crowd?.all || []) if (q.b) person(q, 0.19, q.sit ? 0.30 : 0.17, 0.6);
       const c = camera.position; if (dirty || eye.distanceToSquared(c) > 16) { dirty = false; eye.copy(c); near.length = 0; const r = Math.ceil(reach / CELL), i0 = Math.floor(c.x / CELL), j0 = Math.floor(c.z / CELL); for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (const f of cells.get(`${i0 + i},${j0 + j}`) || []) { const d = Math.hypot(f[0] - c.x, f[2] - c.z); if (d < (f[9] ? Math.min(reach, PLANTS) : reach) + 4 && (plants || !f[9])) near.push([d, f]); } near.sort((x, y) => x[0] - y[0]); }

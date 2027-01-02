@@ -23,8 +23,8 @@ const SURFACE = /* glsl */`
     vec2 ua = gP.xz * 0.95; vec3 A = texture2D(rCol, ua).rgb, An = texture2D(rNrm, ua).rgb, A2 = texture2D(rCol, mat2(0.8, 0.6, -0.6, 0.8) * ua * 0.23).rgb; vec3 mk = texture2D(rMask, rd / 9.2 + vec2(0.13, 0.0)).rgb; float mk2 = texture2D(rMask, vec2(o + 3.1, s) / 23.0).b;
     vec3 T = mix(A, mix(A2, textureLod(rCol, ua, 8.0).rgb, 0.7), 0.25 + 0.5 * gFar) * vec3(0.58, 0.61, 0.65); T *= mix(0.80, 1.22, q0.r) * mix(0.90, 1.10, mk2);
     float near = 1.0 / (1.0 + dist * 0.035), track = exp(-pow((ao - 1.10) / 0.30, 2.0)) + exp(-pow((ao - 2.62) / 0.30, 2.0)), oil = exp(-pow((ao - 1.86) / 0.22, 2.0));
-    T *= mix(0.80, 1.16, smoothstep(0.25, 0.75, q2.b * 0.6 + A.g * 0.5)); // stones polished pale among the tar
 #ifndef GROUND_LITE
+    T *= mix(0.80, 1.16, smoothstep(0.25, 0.75, q2.b * 0.6 + A.g * 0.5)); // stones polished pale among the tar
     { // tar poured into long cracks, rubber scrubbed off in the bends, and joints where one day's laying met the next
       vec2 sv = vec2(o * 0.11, s * 0.019); float sn = texture2D(gNoise, sv + 0.55).r - 0.5 + (q2.r - 0.5) * 0.03, sw = 0.0055 + fwidth(sn) * 0.5, seal = (1.0 - smoothstep(sw * 0.6, sw, abs(sn))) * smoothstep(0.50, 0.62, q0.r) * near;
       T = mix(T, vec3(0.018), seal * 0.85); tarShine = seal; float scrub = smoothstep(0.010, 0.040, rK.w) * smoothstep(0.50, 0.72, texture2D(gNoise, vec2(o * 0.42, s * 0.011) + 0.2).g); T *= 1.0 - 0.5 * scrub;
@@ -46,16 +46,17 @@ const SURFACE = /* glsl */`
     float line = max(edgeL * 0.8, mix(one * dash, dbl, step(0.5, rL))), wear = smoothstep(0.24, 0.60, q2.r * 0.55 + q1.g * 0.35 + An.b * 0.35) * (1.0 - 0.7 * mk.r);
     T = mix(T, vec3(0.56, 0.55, 0.50) * (0.78 + 0.5 * A.g), line * wear * mix(0.86, 0.72, wet));
     // --- crossings, strips and words, thick paint that wears off first under the wheels
-    vec2 wu = vec2(sign(o) * (abs(o) - 1.95), rK.y) * (o < 0.0 ? 1.0 : -1.0), wd = vec2(0.0), we = vec2(0.0); // x to the driver's right, y ahead
-    wu = vec2(o < 0.0 ? wu.x : 1.95 - ao, wu.y); wd = vec2(fwidth(o), 0.0); we = vec2(0.0, fwidth(rK.y));
-    if (rK.x > 0.5) { float t = rK.y, paint = 0.0; vec3 pc = vec3(0.60, 0.59, 0.54);
+    if (rK.x > 0.5) { vec2 wu = (vec2(o, rK.y) + vec2(o < 0.0 ? 1.95 : -1.95, 0.0)) * (o < 0.0 ? 1.0 : -1.0), wd = vec2(fo, 0.0), we = vec2(0.0, fs); // x to the driver's right, y ahead
+      float t = rK.y, paint = 0.0; vec3 pc = vec3(0.60, 0.59, 0.54);
       if (rK.x < 1.5) { float bar = abs(fract(o + 0.5) - 0.5); paint = clamp((0.27 - bar) / fo + 0.5, 0.0, 1.0) * LINE(t, 1.5) * step(ao, w - 0.35); paint = max(paint, LINE(wu.y + 3.2, 0.15) * step(ao, w - 0.3) * step(0.15, ao)); }
       else if (rK.x < 2.5) { float g = abs(mod(t + 0.3, 0.6) - 0.3); paint = clamp((0.09 - g) / fs + 0.5, 0.0, 1.0) * step(min(abs(t), abs(abs(t) - 4.5)), 1.2) * step(ao, w - 0.35); paint = mix(paint, 0.3, smoothstep(0.3, 1.0, fs) * step(0.01, paint)); }
       else { vec2 cell = vec2(wu.x / 2.5 + 0.5, wu.y / 6.4 + 0.5); if (cell.x > 0.0 && cell.x < 1.0 && cell.y > 0.0 && cell.y < 1.0) paint = textureGrad(rPaint, vec2((cell.x + rK.x - 3.0) / 3.0, cell.y), wd / vec2(7.5, 1.0), we / vec2(1.0, 6.4)).r; }
       line *= rK.x < 1.5 ? step(6.0, abs(t)) : 1.0; float keep = smoothstep(0.16, 0.50, q2.r * 0.5 + q1.b * 0.3 + An.b * 0.4 - 0.10 * track) * (1.0 - 0.6 * mk.r); T = mix(T, pc * (0.72 + 0.5 * A.g), paint * keep * mix(0.90, 0.74, wet)); }
     // --- reflector studs: a small bright block by day, lit by your own lamps at night
+#ifndef GROUND_LITE
     { float sp = abs(mod(s, 9.0) - 6.0), hs = max(0.05, fs * 0.5), ho = max(0.055, fo * 0.5), mid = step(ao, 0.6), edge = ao - (w - 0.42), box = step(sp, hs) * max(step(abs(rL > 0.5 ? ao : o), ho) * mid, step(abs(edge), ho)) * (1.0 - pav * mid) * smoothstep(150.0, 90.0, dist);
       if (box > 0.5) { float face = step(0.3, fract((mod(s, 9.0) - 5.95) / 0.1)); T = mix(vec3(0.34, 0.33, 0.30), mid > 0.5 ? vec3(0.50, 0.50, 0.46) : vec3(0.55, 0.20, 0.03), face) * min(1.0, 0.05 / hs + 0.35); studGlow = (mid > 0.5 ? vec3(1.0, 0.94, 0.78) : vec3(1.0, 0.42, 0.06)) * uAtm[7].x * smoothstep(95.0, 55.0, dist) * (1.0 + 4.0 * smoothstep(4.0, 16.0, dist)); } }
+#endif
     // --- water: a damp film everywhere, puddles only in the hollows and wheel ruts
     vec3 q3 = texture2D(gNoise, vec2(o * 0.040, s * 0.017) + 0.15, 2.5 * gFar).rgb; float low = q3.r * 0.74 + q3.g * 0.10 + q1.r * 0.13 / (1.0 + dist * 0.03) + 0.065 * gFar + track * 0.055 - An.b * 0.05 * near, pud = smoothstep(0.725 - 0.085 * wet, 0.80 - 0.085 * wet + 0.11 * gFar, low) * smoothstep(0.35, 0.65, wet) * (1.0 - 0.5 * gFar);
     float damp = wet * clamp(0.50 + 0.6 * (q1.b - 0.35) + smoothstep(0.50, 0.68, low) * 0.6, 0.0, 1.0), r = 0.93 - 0.10 * track - (0.56 + 0.10 * uAtm[5].z) * damp; T *= 1.0 - 0.46 * damp;

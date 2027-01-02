@@ -39,11 +39,11 @@ if (bPane > 0.5) { // --- a window: curtain, then a small room drawn by followin
   float up = clamp(vBn.y, 0.0, 1.0), flat1 = step(0.75, up); vec2 bp = mix(vec2(vBw.x + vBw.z * 0.83, vBw.y), vBw.xz, flat1);
   vec3 k1 = texture2D(uNoise, bp * 0.13).rgb; vec3 B = diffuseColor.rgb;
 #ifdef BUILDING_LITE
-  vec3 k2 = k1.brg; float near = 0.0;
+  vec3 k2 = k1.brg; float near = 0.0, run = k1.g * (1.0 - flat1);
 #else
   vec3 k2 = texture2D(uNoise, bp * 0.71 + 0.3).rgb; float near = 1.0 / (1.0 + length(vViewPosition) * 0.03);
-#endif
   float run = texture2D(uNoise, vec2(bp.x * 0.33, bp.y * 0.03)).g * (1.0 - flat1); // where rain runs down
+#endif
   if (lay == 1.0) { // plaster: chalky, patched, flaking down to the older coat and the cement
     float age = texture2D(uNoise, floor(vBw.xz / 9.0) * 0.137).g; B *= mix(0.88, 1.08, k1.r); float flake = k1.b * 0.62 + k2.r * 0.42 - 0.10 + 0.13 * age + 0.06 * smoothstep(0.9, 0.1, bH), old = smoothstep(0.665, 0.685, flake), bare = smoothstep(0.715, 0.735, flake);
     B = mix(B, mix(B, vec3(0.62, 0.60, 0.52), 0.6), old); B = mix(B, vec3(0.30, 0.28, 0.25) * (0.7 + 0.6 * k2.g), bare); B *= 1.0 - 0.35 * near * smoothstep(0.648, 0.668, flake) * (1.0 - old); // the lifted edge

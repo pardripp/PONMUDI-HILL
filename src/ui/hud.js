@@ -53,7 +53,7 @@ export function createHud(ctx) {
   bus.on('wild', (e) => { if (state.mode === 'menu') return; const first = mine() && remember(e.kind); wPic.src = pic(e.kind); wName.textContent = e.name; wMal.textContent = e.mal; wLine.textContent = e.line; wNew.textContent = e.rare ? 'Rare' : 'New'; wNew.hidden = !first && !e.rare; wild.classList.add('on'); wildLeft = 5.5; });
   bus.on('wild:horn', () => { if (mine()) say('മിണ്ടാതിരി!', 'Quiet, you upset them', 'near', 2); });
 
-  bus.on('collect', (e) => say('മഞ്ചാടി!', `${e.count} of ${e.total} bowls found`, 'good', 2.4)); bus.on('viewpoint:near', () => say('കാഴ്ച!', 'Viewpoint ahead. Stop for a moment', 'good', 3.2)); bus.on('viewpoint', (e) => say('കിടിലൻ!', `${e.name} found`, 'good', 3));
+  bus.on('collect', (e) => say('മഞ്ചാടി!', `${e.count} of ${e.total} bowls found`, 'good', 2.4)); bus.on('golden', (e) => say('സ്വർണ്ണം!', `Golden bowl of the day, +${e.coins}`, 'good', 3)); bus.on('viewpoint:near', () => say('കാഴ്ച!', 'Viewpoint ahead. Stop for a moment', 'good', 3.2)); bus.on('viewpoint', (e) => say('കിടിലൻ!', `${e.name} found`, 'good', 3));
 
   // --- Hairpin board and the one message slot at the bottom
   const pinNo = h('b'), pinName = h('strong'), pinMal = h('span.ml', { lang: 'ml' }), pinArrow = h('span.turn', null, ICONS.hairpin);

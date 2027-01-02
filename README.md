@@ -24,9 +24,9 @@ Ponmudi is a real hill station near Thiruvananthapuram, known for the 22 hairpin
 - **Something new every day:** a daily challenge and gift, weekly missions, more than 40 achievements, 20 driver levels, things to collect on the road at Onam, Vishu, Christmas, Kerala Piravi and Republic Day, and paper boats in the monsoon rain
 - **Kerala traffic:** autos, lorries, jeeps, buses and tractors that queue, overtake and use their horns
 - **Wildlife that owns the road:** elephants, tiger, gaur, spotted deer, boar, Nilgiri tahr, peacocks and cows walk out, stop the traffic and get saved in your album. About one group in fourteen is a rare one, such as a lone tusker
-- **Photo mode:** stop the world, move the camera, and share the picture in a kasavu, mural, pookalam or lorry-art frame
-- **Things to find:** 22 brass bowls of red manjadi seeds and 10 viewpoints hidden along the road
-- **Replays:** watch a ride again with film cameras and share a 12-second clip
+- **Photo mode:** stop the world, move the camera, and share the picture in a kasavu, mural, pookalam or lorry-art frame. Fourteen photo tasks pay coins
+- **Things to find:** 22 brass bowls of red manjadi seeds and 10 viewpoints hidden along the road, and a golden bowl in a new place every day
+- **Replays:** watch a ride again with film cameras slow it down, take photos in it and share a 12-second clip
 - **People with some life in them:** they chat, look at you as you pass and wave when you sound the horn
 - **Friends:** sign in with Google if you like, to keep your progress on every device, climb the leaderboards, race up to three friends live and score for your club. Send anyone a link to beat your time, no account needed
 - **Boost and handbrake:** boost past slow lorries, and swing the tail round in a hairpin

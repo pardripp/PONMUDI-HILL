@@ -62,16 +62,17 @@ Menus are kasavu cloth under a tiled roof; what you read while driving is painte
 |---|---|
 | `photo.js`, `frames.js`, `looks.js` | Photo mode. The picture is drawn again at full size, then coloured and framed in a 2D canvas |
 | `sight.js`, `score.js` | Finds a camera spot with nothing in the way, checks which animals really show, and gives the stars |
-| `photos.js` | The photo shelf: IndexedDB `ponmudi_photos`, 80 pictures at most |
+| `photos.js` | The photo shelf: IndexedDB `ponmudi_photos`, 80 pictures and 6 clips at most |
+| `tasks.js`, `sight.js` | What each photo task needs, and whether a camera can see its subject past hills, leaves and vehicles |
 | `places.js`, `finds.js`, `rare.js` | Where bowls and viewpoints are, how they are found, and the rare animals |
 | `album.js`, `viewer.js`, `share.js` | The album, one large picture or clip, and getting it out: web share, download or the Android app's `PonmudiFiles` |
 | `replay.js`, `witness.js`, `clip.js` | Plays `modes.recorder.last` again through `sim.play()`. The witness remembers the traffic and animals near you; clips come from `MediaRecorder` |
 
-What was found is kept in `progress.box('explore')`. New bowls, viewpoints and rare animals are announced as facts, and the rewards pay for them.
+What was found is kept in `progress.box('explore')`. New bowls, viewpoints and rare animals are announced as facts, and the rewards pay for them. Photo tasks and the golden bowl of the day (`goldenFor(day)`, the same for everyone) are paid by `explore/index.js`.
 
 ## Events
 Commands: `cmd:start` `cmd:restart` `cmd:demo` `cmd:pause` `cmd:resume` `cmd:home` `cmd:vehicle` `cmd:camera` `cmd:respawn` `cmd:reverse`
-Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake` `wild` `animal` `footfall` `result` `night` `mode:select` `mode:stop` `mode:doors` `mode:missed` `mode:cargo` `mode:hot` `mode:life` `mode:lap` `mode:lamp` `mode:check` `mode:ask` `mode:answer` `collect` `viewpoint` `viewpoint:near` `rare` `photo` `photo:taken` `replay`
+Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake` `wild` `animal` `footfall` `result` `night` `mode:select` `mode:stop` `mode:doors` `mode:missed` `mode:cargo` `mode:hot` `mode:life` `mode:lap` `mode:lamp` `mode:check` `mode:ask` `mode:answer` `collect` `golden` `viewpoint` `viewpoint:near` `rare` `photo` `photo:taken` `replay`
 
 ## Speed
 On High, a frame stays around 1 million triangles and 400 draw calls. Medium and Low cut distances, shadows, fur and the number of people. Auto picks a level and changes it if the frame rate drops.

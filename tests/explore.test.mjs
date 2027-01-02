@@ -3,11 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeGame, route } from '../src/sim/tests/harness.mjs';
 import { VEHICLES } from '../src/core/config.js';
-import { BOWLS, VIEWPOINTS, VIEW_REACH, reaches, placeAt } from '../src/explore/places.js';
+import { BOWLS, VIEWPOINTS, VIEW_REACH, reaches, placeAt, goldenFor } from '../src/explore/places.js';
 import { RARE } from '../src/explore/rare.js';
 import { SPECIES } from '../src/sim/wildlife.js';
 import { judge } from '../src/explore/score.js';
-import { showing } from '../src/explore/sight.js';
+import { showing, carBetween } from '../src/explore/sight.js';
+import { TASKS, finished } from '../src/explore/tasks.js';
 import { LOOKS, applyLook } from '../src/explore/looks.js';
 import { createWitness } from '../src/explore/witness.js';
 
@@ -58,4 +59,24 @@ test('a replay shows the traffic and the animals where they were', () => {
   w.mark(5, 'hit', 'x'); w.mark(7, 'hit', 'x'); w.mark(12, 'hit', 'x'); const tape = w.stop(); assert.equal(tape.moments.length, 2); assert.ok(tape.duration > 24.8); let cars = 0, beasts = 0;
   for (const [at, L, A] of [...kept.slice(2), ...kept.slice(0, 2)]) { const C = new Map(), B = new Map(); tape.at(at, (id, o) => C.set(id, { ...o }), (id, o) => B.set(id, { ...o })); for (const [id, x, z] of L) { const c = C.get(id); assert.ok(c && Math.hypot(c.x - x, c.z - z) < 1.5, `vehicle ${id} at ${at}`); cars++; } for (const [id, x, z] of A) { const c = B.get(id); assert.ok(c && Math.hypot(c.x - x, c.z - z) < 1 && c.species === 'elephant' && c.rare, `animal ${id}`); beasts++; } }
   assert.ok(cars > 8 && beasts > 0);
+});
+
+test('the golden bowl moves every day, is the same for everyone and can always be reached', () => {
+  const g = makeGame({ traffic: null }), q = {}, seen = new Set();
+  for (let day = 20800; day < 21200; day++) {
+    const b = goldenFor(day); assert.deepEqual(goldenFor(day), b); seen.add(b.s); assert.ok(b.s > 150 && b.s < route.finishS - 80 && !route.onBridge(b.s, 10)); const at = route.pointAt(b.s, b.off, {}), side = Math.sign(b.off);
+    for (const kind in VEHICLES) { const c = VEHICLES[kind], lim = Math.abs(g.core.road.limit(b.s, side)) - c.wid / 2 - 0.1; route.pointAt(b.s, side * Math.min(lim, Math.abs(b.off) - c.wid / 2), q); assert.ok(reaches({ x: q.x, z: q.z, heading: q.h, len: c.len, wid: c.wid }, at.x, at.z), `${kind} on day ${day} at ${b.s} m`); }
+  }
+  assert.ok(seen.size > 300);
+});
+
+test('photo tasks: each can be done, pays once, and an empty road finishes none', () => {
+  const none = { kinds: [], herd: 0, rare: null, stars: 0, best: null, me: 0, cars: 0, zone: 'forest', pin: null, view: null, night: false, above: 2, vehicle: 'ksrtc', frame: 'kasavu' }; assert.equal(finished(none).length, 0);
+  const all = [{ me: 0.4, view: 'bridge', zone: 'tea', cars: 5, kinds: ['elephant'], herd: 3, pin: 4, above: 9, night: true, frame: 'postcard', rare: 'tusker' }, { kinds: ['peacock'], best: 'peacock', stars: 3 }, { kinds: ['tiger'], best: 'tiger', stars: 3 }, { me: 0.2, zone: 'summit' }, { me: 0.2, vehicle: 'lorry', frame: 'lorry' }], done = {};
+  for (const o of all) for (const t of finished({ ...none, ...o }, done)) { assert.ok(!done[t.id]); done[t.id] = 1; } assert.equal(Object.keys(done).length, TASKS.length); assert.equal(finished({ ...none, ...all[0] }, done).length, 0);
+});
+
+test('a camera knows when another vehicle is in the way', () => {
+  const van = { active: true, x: 0, y: 0, z: 10, heading: 0, hl: 2.2, hw: 0.9 }, c = { x: 0, y: 1.5, z: 0 }, p = { x: 0, y: 1.2, z: 20 };
+  assert.ok(carBetween(c, p, [van])); assert.ok(!carBetween(c, p, [{ ...van, x: 4 }])); assert.ok(!carBetween({ ...c, y: 14 }, p, [van])); assert.ok(!carBetween(c, p, [{ ...van, active: false }])); assert.ok(!carBetween(c, p, [{ ...van, z: 30 }])); assert.ok(carBetween(c, p, [{ ...van, x: 2, heading: Math.PI / 2 }]));
 });

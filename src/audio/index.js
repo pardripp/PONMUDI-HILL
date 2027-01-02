@@ -53,7 +53,7 @@ export async function create(ctx) {
   const from = (q) => { const e = scene(0).ear, dx = q.x - e.x, dz = q.z - e.z, d = Math.hypot(dx, dz) || 1; return { d, pan: clamp((dx * e.rx + dz * e.rz) / Math.max(d, 5), -0.8, 0.8) }; };
   bus.on('animal', (a) => { if (!mix || state.mode === 'menu') return; const { d, pan } = from(a), near = smoothstep(170, 10, d); if (near > 0.02) mix.call(a.species, { vol: 0.12 + 0.6 * near, pan, far: 1 - near }); });
   bus.on('footfall', (e) => { if (!mix || state.mode === 'menu') return; const { d, pan } = from(e); if (d < 45) mix.step({ power: e.force * (1 - d / 45) ** 1.5, pan }); });
-  bus.on('overtake', (e) => mix?.reward(e.streak || 1)); bus.on('collect', () => mix?.reward(5)); bus.on('viewpoint', () => mix?.reward(3)); bus.on('token', (e) => mix?.reward(1 + Math.min(5, Math.floor(e.n / 2)))); bus.on('rare', () => mix?.reward(8)); bus.on('photo:click', () => { mix?.ui('move'); setTimeout(() => mix?.ui('click'), 70); });
+  bus.on('overtake', (e) => mix?.reward(e.streak || 1)); bus.on('collect', () => mix?.reward(5)); bus.on('golden', () => mix?.reward(8)); bus.on('viewpoint', () => mix?.reward(3)); bus.on('token', (e) => mix?.reward(1 + Math.min(5, Math.floor(e.n / 2)))); bus.on('rare', () => mix?.reward(8)); bus.on('photo:click', () => { mix?.ui('move'); setTimeout(() => mix?.ui('click'), 70); });
   let boosting = false, sirenT = 0;
   function extras(dt) {
     const b = !!state.player.boosting; if (b && !boosting) mix.boost(); boosting = b;

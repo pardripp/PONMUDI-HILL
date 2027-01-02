@@ -68,7 +68,7 @@ export async function create(ctx) {
     play(me, cars, beasts, dt) {
       const put = (o, v) => { o.position.set(v.x, v.y, v.z); o.rotation.set(-v.pitch, v.heading, v.roll, 'YXZ'); }; put(model.object, me); model.update(dt, me); for (const v of pool) if (v.model) v.model.object.visible = false; clearHerds();
       for (const v of cars) if (v.active && v.model) { v.model.object.visible = true; put(v.model.object, v); v.model.update(dt, v); }
-      for (const v of beasts) { const m = herdOf(v.species, v.rare ? RARE[v.species] : null)[v.id]; if (!m) continue; m.object.visible = true; m.object.position.set(v.x, v.y, v.z); m.object.rotation.y = v.heading; m.object.scale.setScalar(v.scale); m.update(dt, v, camera.position); }
+      for (const v of beasts) { const m = herdOf(v.species, v.rare ? RARE[v.species] : null)[v.id]; if (!m) continue; v.model = m; m.object.visible = true; m.object.position.set(v.x, v.y, v.z); m.object.rotation.y = v.heading; m.object.scale.setScalar(v.scale); m.update(dt, v, camera.position); }
     },
     step(dt) { if (!polled) { input.poll(); polled = true; } core.step(dt); },
     update(dt, alpha) {

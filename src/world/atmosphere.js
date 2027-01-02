@@ -79,7 +79,7 @@ const keys = (route) => { const P = route.pinStart, E = route.pinEnd; return [
 export function createAtmosphere(ctx) {
   const { scene, route, state } = ctx, env = state.env, K = keys(route), fields = ['haze', 'mist', 'layer', 'level', 'k', 'rain', 'wet', 'sun', 'cover'];
   scene.fog = new THREE.Fog(0xb4c4cc, 1, 6000); // only switches USE_FOG on; all numbers come from ATM
-  const cur = {}, want = {}, api = { cur, clear: false }; let s = -1e9, time = 0, first = true;
+  const cur = {}, want = {}, api = { cur, s: 0, clear: false }; let s = -1e9, time = 0, first = true;
   const clearCool = col('#a9bfcf'), clearWarm = col('#ffcb8c'), mistClear = col('#dbe4e8'), mistDense = col('#b9c4c8'), greyCool = col('#aebabf'), greyWarm = col('#d9d6c8'), a = new THREE.Color(), sunCol = col('#ffdcab'), moonCol = col('#b8ccff');
   const sample = (q) => {
     let i = 0; while (i < K.length - 2 && K[i + 1].s <= q) i++; const A = K[i], B = K[i + 1], t = smoothstep(A.s, B.s, q), y = route.surfaceY(clamp(q, 0, route.length));
@@ -94,7 +94,7 @@ export function createAtmosphere(ctx) {
     update(dt) {
       time += dt; let q = state.player ? state.player.s : 0;
       if (state.freeCam) { const c = ctx.camera.position, n = route.nearest(c.x, c.z); if (n) q = n.s; }
-      sample(q); const jump = first || Math.abs(q - s) > 60 || dt === 0, k = jump ? 1 : 1 - Math.exp(-dt * 0.9); s = q; first = false;
+      sample(q); const jump = first || Math.abs(q - s) > 60 || dt === 0, k = jump ? 1 : 1 - Math.exp(-dt * 0.9); s = api.s = q; first = false;
       for (const f of fields) cur[f] = jump ? want[f] : cur[f] + (want[f] - cur[f]) * k;
       if (api.clear) { cur.mist = 1e-5; cur.layer = 0; cur.rain = 0; cur.sun = 1; cur.cover = 0.4; }
       const m = clamp(cur.mist / 0.018, 0, 1), veil = Math.sqrt(m);

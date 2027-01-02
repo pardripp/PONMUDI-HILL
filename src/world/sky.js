@@ -3,6 +3,7 @@
 // terrain fades into.
 import * as THREE from 'three';
 import { ATM, ATM_GLSL } from './atmosphere.js';
+import { SOLID, SEE } from '../core/layers.js';
 
 const SKY_GLSL = /* glsl */`
 uniform sampler2D tCloud; uniform float uEnv; varying vec3 vDir;
@@ -58,7 +59,7 @@ export function createSky(ctx, tCloud) {
       if (uEnv > 0.5) c = mix(min(c, vec3(3.0)), vec3(0.055, 0.070, 0.035) * (1.0 - 0.94 * uAtm[7].x), smoothstep(0.02, -0.12, v.y)); // the environment map sees dark ground below
       gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n
       gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }` });
-  const sky = new THREE.Mesh(tri, mat); sky.frustumCulled = false; sky.renderOrder = 50; sky.name = 'sky'; scene.add(sky);
+  const sky = new THREE.Mesh(tri, mat); sky.frustumCulled = false; sky.renderOrder = SOLID.sky; sky.name = 'sky'; scene.add(sky);
 
   // Sea of cloud: a wide billowing sheet at the top of the mist layer. The mist below it swallows the hillside softly,
   // so there is no hard line where cloud meets ground.
@@ -75,7 +76,7 @@ export function createSky(ctx, tCloud) {
         float far = smoothstep(0.10, 0.92, 1.0 - exp(-d * 0.00058)); vec4 air = atmFog(vec3(v.x, 0.0, v.z) * 9000.0); c = mix(c, vec3(0.075, 0.095, 0.145) * (0.45 + 0.9 * l) + vec3(0.10, 0.12, 0.17) * pow(sun, 8.0), uAtm[7].x); c = mix(c, air.rgb, far);
         float a = uAtm[5].w * smoothstep(40.0, 150.0, d) * smoothstep(-2.0, 26.0, cameraPosition.y - vP.y);
         gl_FragColor = vec4(c, a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }` });
-  const sea = new THREE.Mesh(g, seaMat); sea.frustumCulled = false; sea.renderOrder = 60; sea.visible = false; sea.name = 'cloud-sea'; scene.add(sea);
+  const sea = new THREE.Mesh(g, seaMat); sea.frustumCulled = false; sea.renderOrder = SEE.cloudSea; sea.visible = false; sea.name = 'cloud-sea'; scene.add(sea);
 
   /** Light from the sky for every PBR material, made from this very sky so reflections always match */
   function makeEnvironment() {

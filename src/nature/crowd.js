@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { Rider } from '../vehicles/rider.js';
 import { createAnimal, animalsReady } from '../vehicles/animals.js';
+import { PEOPLE, dyeable, clothesOf, setPeopleQuality } from '../vehicles/people.js';
+import { CARRY } from '../props/make.js';
+import { propMaterial, setPropQuality } from '../props/kit.js';
 import { rng } from '../core/noise.js';
 
 import { PHONE, RICH } from '../core/device.js';
@@ -15,6 +18,18 @@ function casting(o, n) {
 }
 const HEIGHT = { amma: 0.94, ammumma: 0.90, chechi: 0.955, kutty: 0.96, picker: 0.92, ammavan: 0.965, chettan: 1.0, chaya: 0.98, sir: 1.02, student: 1.03 };
 
+/** What people have with them. on: where it sits (a bone, or the left or right hand, where it stays upright); far: how near you must be to see it */
+const THINGS = {
+  basket: { make: () => CARRY.basket(), on: 1, at: [0, 0.16, -0.02], far: 55 }, school: { make: (i) => CARRY.school(i), on: 1, at: [0, 0.27, -0.075], far: 45 }, specs: { make: () => CARRY.specs(), on: 2, at: [0, 0.15, 0.098], far: 14 },
+  bag: { make: (i) => CARRY.bag(i), on: 'L', at: [0, -0.01, 0], far: 40 }, umbrella: { make: (i) => CARRY.umbrella(i), on: 'R', at: [0, 0, 0], far: 70 }, phone: { make: () => CARRY.phone(), on: 'R', at: [0.02, 0.01, -0.01], far: 14 }, glass: { make: () => CARRY.glass(), on: 'R', at: [0, 0, 0], far: 14 },
+};
+const ALWAYS = { picker: ['basket'], sir: ['specs'], ammavan: ['specs'] }, BAGS = new Set(['amma', 'chechi', 'chettan', 'ammumma']);
+/** What this person has in hand now: an umbrella when it rains, a phone, a glass of tea, or shopping on the way home */
+function carried(p, rain) {
+  const n = p.seed % 1, out = [...(ALWAYS[p.who] || [])]; if (p.who === 'student' && (p.pose === 'walk' || n > 0.5)) out.push('school'); if (p.pose === 'phone') out.push('phone');
+  const free = !p.sit && (p.pose === 'walk' || p.pose === 'stand' || p.pose === 'listen'); if (free && rain > 0.15 && n < 0.85) out.push('umbrella'); else if (p.pose === 'stand' && !p.sit && n > 0.55 && p.who !== 'picker') out.push('glass'); if (p.pose === 'walk' && BAGS.has(p.who)) out.push('bag'); return out;
+}
+
 export function createCrowd(ctx, placed, grazing = []) {
   const { scene, state, camera, route, terrain, bus } = ctx, r = rng(77), all = []; let quality = ctx.quality?.name || 'high';
   placed.forEach((p, i) => all.push({ ...p, who: casting(p.o, i), pose: p.o.pose || 'stand', seed: r() * 100, sit: p.o.pose === 'sit' }));
@@ -25,9 +40,10 @@ export function createCrowd(ctx, placed, grazing = []) {
   const walkers = []; for (const [s, side, who, dir] of [[150, -1, 'sir', 1], [330, 1, 'amma', -1], [480, 1, 'student', 1], [640, -1, 'chechi', 1], [780, 1, 'chettan', -1], [960, -1, 'ammavan', 1], [2900, -1, 'picker', 1], [3120, 1, 'picker', -1], [5650, 1, 'student', 1], [6380, -1, 'kutty', -1]]) { const w = { who, pose: 'walk', s, home: s, side, dir, seed: r() * 100, x: 0, y: 0, z: 0, yaw: 0, o: {}, gait: 0, pace: who === 'ammavan' ? 0.85 : 1.25 }; place(w); walkers.push(w); all.push(w); }
   function place(w) { const p = spot(w.s, w.side, 0.75), g = route.pointAt(w.s, w.side * (route.halfWidthAt(w.s) + 0.75)); w.x = p.x; w.z = p.z; w.y = Math.max(p.y, g.y - 0.12); w.yaw = p.h + (w.dir > 0 ? 0 : Math.PI); }
 
+  const ware = propMaterial(), at = new THREE.Matrix4(), up = new THREE.Matrix4(), sized = (q) => { setPeopleQuality(q); setPropQuality(q); }; let rain = 0, clothes = PEOPLE.wardrobe; sized(ctx.quality); bus?.on('quality', sized);
   const bodies = new Map(), free = new Map(); // person -> body, spare bodies by name
   let honk = 0; bus?.on('horn', (e) => { if (e.on) honk = 2.6; });
-  function dress(p) { const list = free.get(p.who); let b = list?.pop(); if (!b) { b = { near: new Rider({ person: p.who, lod: 0 }, true), far: new Rider({ person: p.who, lod: 1 }, true), object: new THREE.Group() }; for (const k of ['near', 'far']) { b.object.add(b[k].root); for (const n in b[k].meshes) b[k].meshes[n].boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.35); } scene.add(b.object); } const h = HEIGHT[p.who] * (0.985 + 0.03 * ((p.seed * 7) % 1)); b.object.scale.setScalar(h); b.object.visible = true; p.b = b; p.mood = p.mood || { look: 0, tilt: 0, wave: 0, talk: 0, shift: 0, notice: 0 }; bodies.set(p, b); }
+  function dress(p) { const list = free.get(p.who); let b = list?.pop(); if (!b) { b = { near: new Rider({ person: p.who, lod: 0 }, true), far: new Rider({ person: p.who, lod: 1 }, true), object: new THREE.Group() }; for (const k of ['near', 'far']) { b.object.add(b[k].root); for (const n in b[k].meshes) b[k].meshes[n].boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.35); } const [mat, dye] = dyeable(p.who); b.dye = dye; b.things = {}; for (const k of ['near', 'far']) if (b[k].meshes.person) b[k].meshes.person.material = mat; scene.add(b.object); } b.dye(...clothesOf(p.who, Math.floor(p.seed * 13.7))); const h = HEIGHT[p.who] * (0.985 + 0.03 * ((p.seed * 7) % 1)); b.object.scale.setScalar(h); b.object.visible = true; p.b = b; p.mood = p.mood || { look: 0, tilt: 0, wave: 0, talk: 0, shift: 0, notice: 0 }; bodies.set(p, b); }
   function undress(p) { const b = p.b; b.object.visible = false; if (!free.has(p.who)) free.set(p.who, []); free.get(p.who).push(b); p.b = null; bodies.delete(p); }
 
   function act(p, R, dt, d, hi) {
@@ -47,18 +63,27 @@ export function createCrowd(ctx, placed, grazing = []) {
     else if (p.pose === 'shout') { const e = ss(-0.3, 0.3, Math.sin(T * 0.6)); G('L', 1, 0.085, 1.47, 0.17, e, [-0.25, 0.9, 0.3], [1, 0, -0.1]); G('R', -1, 0.085, 1.47, 0.17, e, [-0.25, 0.9, 0.3], [1, 0, -0.1]); t.pitch -= 0.08 * e; t.headPitch -= 0.16 * e; talk = e; }
     if (p.sit) { t.hip.set(0, 0.56, 0); t.roll = 0; t.pitch = 0.10 + 0.012 * breath; for (const [q, sg] of [['L', 1], ['R', -1]]) { t['ankle' + q].set(sg * 0.13, 0.09, 0.42 + 0.04 * (sg * w)); t['knee' + q].set(sg * 0.25, 1, 0.3); t['grip' + q].set(sg * 0.12, 0.70, 0.34); R.hand(sg, -0.2, -0.25, 1, 0.1, 1, 0.25); t['elbow' + q].set(sg * 0.7, -0.7, -0.3); } }
     if (p.pose === 'walk') { const c = p.gait * 2 * Math.PI, step = 0.31 * clamp(p.pace, 0.7, 1.4); t.hip.set(0.018 * Math.sin(c), 0.899 + 0.021 * Math.cos(2 * c - 3.77), 0); t.pitch = 0.045; t.roll = 0.02 * Math.sin(c); t.yaw = 0.07 * Math.sin(c + 1.57) + m.look * 0.12; for (const [q, sg, o] of [['L', 1, 0], ['R', -1, 0.5]]) { const f = (p.gait + o) % 1; let z, y = 0, a; if (f < 0.6) { z = step * (1 - 2 * f / 0.6); a = f < 0.1 ? -0.25 * (1 - f / 0.1) : 0.65 * ss(0.38, 0.6, f); y = 0.10 * ss(0.36, 0.6, f); } else { const g = (f - 0.6) / 0.4; z = step * (-1 + 2 * (g - Math.sin(g * 6.283) / 6.283 * 0.5)); y = 0.10 * (1 - g) + 0.085 * Math.sin(Math.PI * g); a = 0.65 * (1 - g) ** 1.3 - 0.25 * g * g; } t['ankle' + q].set(sg * 0.085, 0.085 + y, z); t['footPitch' + q] = a; t['footYaw' + q] = sg * 0.08; hang(q, sg, 0.02 - z * 0.62); t['grip' + q].y += 0.05 * Math.abs(z / step); } }
-    if (m.wave > 0.01) { G('R', -1, 0.33 + 0.07 * Math.sin(T * 9.5), 1.60, 0.16, m.wave, [0.25 * Math.sin(T * 9.5), 1, 0.05], [0.1, 0.05, -1]); t.elbowR.set(-0.9, -0.5, -0.1); talk = Math.max(talk, 0.5 * m.wave); }
+    const has = p.has || []; p.sip = 0; if (has.includes('umbrella')) { G('R', -1, 0.17, 1.13, 0.20, 1, [-0.35, 0.15, 0.9], [0.9, -0.2, 0.35]); t.elbowR.set(-0.6, -0.9, -0.3); }
+    else if (has.includes('glass')) { const e = p.sip = ss(0.86, 0.97, Math.sin(T * 0.37)); G('R', -1, 0.15 - 0.10 * e, 1.13 + 0.325 * e, 0.25 - 0.085 * e, 1, [-0.45, 0.15 + 0.3 * e, 0.85], [0.85, -0.15, 0.4]); t.headPitch -= 0.12 * e; }
+    else if (p.pose === 'stand' && !p.sit) { const e = ss(0.93, 0.985, Math.sin(T * 0.23 + 1)); if (e > 0) G('R', -1, 0.075, 1.63, 0.145, e, [-0.95, 0.15, 0.1], [0.1, 0.95, 0.3]); } // a hand up against the sun
+    if (m.wave > 0.01 && !has.includes('umbrella')) { G('R', -1, 0.33 + 0.07 * Math.sin(T * 9.5), 1.60, 0.16, m.wave, [0.25 * Math.sin(T * 9.5), 1, 0.05], [0.1, 0.05, -1]); t.elbowR.set(-0.9, -0.5, -0.1); talk = Math.max(talk, 0.5 * m.wave); }
     m.talk = damp(m.talk, talk * (0.35 + 0.65 * Math.abs(Math.sin(T * 9.1) * Math.sin(T * 5.3 + 1))), 18, dt); if (R.face) { const bl = (T * 0.27 + p.seed) % 1; R.face[0] = bl < 0.045 ? Math.sin(bl / 0.045 * Math.PI) : 0; R.face[1] = m.talk; }
     R.solve();
   }
-  const tmp = new THREE.Vector3(), order = []; let time = 0, scan = 0;
+  /** Put what they carry where the pose has just left their hands, back and face */
+  function hold(p, b, R, d) {
+    const low = quality === 'low', has = p.has ||= carried(p, rain); for (const k in b.things) if (!has.includes(k)) b.things[k].visible = false;
+    for (const k of has) { const w = THINGS[k], on = d < w.far * (low ? 0.5 : 1) && !(low && w.far < 20); let m = b.things[k]; if (!on) { if (m) m.visible = false; continue; } if (!m) { m = b.things[k] = new THREE.Mesh(w.make(Math.floor(p.seed * 3.1)), ware); m.matrixAutoUpdate = false; m.receiveShadow = true; b.object.add(m); } m.visible = true; m.castShadow = !low && d < 22 && w.far > 20;
+      if (typeof w.on === 'number') m.matrix.copy(R.bones[w.on].matrix).multiply(at.makeTranslation(...w.at)); else { const g = R.t['grip' + w.on], T = time + p.seed, walk = p.pose === 'walk' ? Math.sin(p.gait * 6.283) : 0; up.makeRotationFromEuler(lean.set(k === 'bag' ? 0.16 * walk : k === 'umbrella' ? 0.1 + 0.03 * Math.sin(T * 1.3) : k === 'glass' ? -0.7 * (p.sip || 0) : 0, k === 'bag' ? Math.PI / 2 : 0, k === 'umbrella' ? -0.14 + 0.03 * Math.sin(T * 1.7) : 0)); m.matrix.makeTranslation(g.x + w.at[0], g.y + w.at[1], g.z + w.at[2]).multiply(up); } m.matrixWorldNeedsUpdate = true; }
+  }
+  const lean = new THREE.Euler(), tmp = new THREE.Vector3(), order = []; let time = 0, scan = 0;
   function update(dt) {
     dt = Math.min(dt, 0.1); time += dt; honk = Math.max(0, honk - dt); quality = ctx.quality?.name || quality; const cx = camera.position.x, cz = camera.position.z, reach = REACH[quality] || 90;
     for (const w of walkers) { if (dt > 0) { w.s += w.dir * w.pace * dt; w.gait = (w.gait + w.pace * dt / (1.24 * clamp(w.pace, 0.7, 1.4))) % 1; if (Math.abs(w.s - w.home) > 70 || !flat(w.s + w.dir * 1.5, w.side, 0.75)) w.dir = w.s > w.home ? -1 : 1; } if (Math.abs(w.x - cx) + Math.abs(w.z - cz) < 260) { const y = w.yaw; place(w); w.yaw = y + wrap(w.yaw - y) * (1 - Math.exp(-dt * 3)); } }
     // cattle, goats, the village dog and the elephants at the forest edge
     if (animalsReady()) for (const q of grazing) { const d = Math.hypot(q.x - cx, q.z - cz), on = d < reach * 1.7; if (!on) { if (q.m) q.m.object.visible = false; continue; } if (!q.m) { q.m = createAnimal(q.species, q.i); q.m.object.position.set(q.x, q.y, q.z); q.m.object.rotation.y = q.yaw; q.m.object.scale.setScalar(q.scale); scene.add(q.m.object); q.vs = { speed: 0, gait: 0, look: 0, act: q.species === 'elephant' || q.species === 'dog' ? 'walk' : 'edge', call: 0 }; } q.m.object.visible = true; const a = wrap(Math.atan2(state.player.x - q.x, state.player.z - q.z) - q.yaw); q.vs.look = d < 40 && Math.abs(a) < 1.9 ? clamp(a, -1, 1) : 0; if (d < 80 || (q.skip = !q.skip)) q.m.update(d < 80 ? dt : dt * 2, q.vs, camera.position); }
-    if ((scan -= dt) <= 0) { scan = 0.35; order.length = 0; for (const p of all) { p.d = Math.hypot(p.x - cx, p.z - cz); if (p.d < reach) order.push(p); } order.sort((a, b) => a.d - b.d); order.length = Math.min(order.length, (PHONE && !RICH.ultra ? POOL_PHONE : POOL_PC)[quality] || 9); for (const p of [...bodies.keys()]) if (!order.includes(p)) undress(p); for (const p of order) if (!p.b) dress(p); }
-    for (const [p, b] of bodies) { const d = Math.hypot(p.x - cx, p.z - cz), hi = d < (PHONE && !RICH.ultra ? 7 : 20) && quality !== 'low', R = hi ? b.near : b.far; b.near.root.visible = hi; b.far.root.visible = !hi; b.object.position.set(p.x, p.y, p.z); b.object.rotation.y = p.yaw; if (d < 60 || (p.skip = !p.skip)) act(p, R, dt, d, hi); }
+    if ((scan -= dt) <= 0) { scan = 0.35; const wet = state.env?.rain || 0; if (wet > 0.15 !== rain > 0.15) for (const p of all) p.has = null; rain = wet; if (clothes !== PEOPLE.wardrobe) { clothes = PEOPLE.wardrobe; for (const p of [...bodies.keys()]) undress(p); } order.length = 0; for (const p of all) { p.d = Math.hypot(p.x - cx, p.z - cz); if (p.d < reach) order.push(p); } order.sort((a, b) => a.d - b.d); order.length = Math.min(order.length, (PHONE && !RICH.ultra ? POOL_PHONE : POOL_PC)[quality] || 9); for (const p of [...bodies.keys()]) if (!order.includes(p)) undress(p); for (const p of order) if (!p.b) dress(p); }
+    for (const [p, b] of bodies) { const d = Math.hypot(p.x - cx, p.z - cz), hi = d < (PHONE && !RICH.ultra ? 7 : 20) && quality !== 'low', R = hi ? b.near : b.far; b.near.root.visible = hi; b.far.root.visible = !hi; b.object.position.set(p.x, p.y, p.z); b.object.rotation.y = p.yaw; if (d < 60 || (p.skip = !p.skip)) { act(p, R, dt, d, hi); hold(p, b, R, d); } }
   }
   return { update, all, get active() { return bodies.size; } };
 }

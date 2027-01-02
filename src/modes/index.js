@@ -14,13 +14,15 @@ import { VEHICLES } from '../core/config.js';
 import { clamp } from '../core/noise.js';
 
 const GHOST = 'ponmudi_v2_ghost_'; // its own key: about 110 KB, too big for the shared progress that gets synced
-const COINS = { bus: 40, delivery: 40, downhill: 45, night: 70, endless: 15, story: 20 };
+const TIP = 10, COINS = { bus: 40, delivery: 40, downhill: 45, night: 70, endless: 15, story: 20 };
 export const ACHIEVEMENTS = [
   { id: 'busRound', name: 'Ticket, ticket!', line: 'Carry 100 bus passengers', stat: 'busPassengers', goal: 100, coins: 200 },
   { id: 'eggsSafe', name: 'Not one broken', line: 'Deliver a full load without damage', stat: 'perfectLoads', goal: 1, coins: 200 },
   { id: 'coolBrakes', name: 'Cool feet', line: 'Ride all the way down with cool brakes', stat: 'coolDescents', goal: 1, coins: 150 },
   { id: 'endless5', name: 'The road never ends', line: 'Cover 10 km in Endless traffic', stat: 'longestEndless', goal: 10000, coins: 250 },
   { id: 'nightOwl', name: 'Night owl', line: 'Reach the summit 3 times at night', stat: 'nightRides', goal: 3, coins: 200 },
+  { id: 'lampLighter', name: 'Lamp lighter', line: 'Light 21 lamps on the night road', stat: 'lampsLit', goal: 21, coins: 150 },
+  { id: 'goodTips', name: 'Everybody\'s favourite', line: 'Earn 15 tips from bus passengers', stat: 'busTips', goal: 15, coins: 150 },
   { id: 'ghostBeaten', name: 'Faster than yourself', line: 'Beat your own ghost 5 times', stat: 'ghostsBeaten', goal: 5, coins: 150 },
   { id: 'storyTold', name: 'Friend of the hill', line: 'Finish all the hill stories', stat: 'storiesDone', goal: CHAPTERS.length, coins: 500 },
 ];
@@ -28,7 +30,7 @@ export const ACHIEVEMENTS = [
 export async function create(ctx) {
   const { bus, state: st, progress, sim } = ctx, core = sim.core, road = core?.road, recorder = createRecorder();
   const box = progress.box('modes', { id: 'climb', option: {}, best: {}, ghost: true }), saga = progress.box('story', { done: {} }); progress.define(ACHIEVEMENTS);
-  let sel = MODES[box.data.id] ? box.data.id : 'climb', own = null, rules = null, cfg = rideFor('climb'), track = null, double = null, rival = false, lead = null;
+  let sel = MODES[box.data.id] ? box.data.id : 'climb', own = null, rules = null, cfg = rideFor('climb'), track = null, double = null, rival = false, guide = false, lead = null; // guide: a steady rider to chase until there is a run of your own
   const scenery = createScenery(ctx), pose = {};
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } } };
 
@@ -50,7 +52,7 @@ export async function create(ctx) {
   /** Some rides come with their own vehicle; the player's choice comes back afterwards */
   function borrow(kind) { if (kind) { own ??= st.vehicle; st.vehicle = kind; } else if (own) { st.vehicle = own; own = null; } }
 
-  function clear() { rules?.dispose(); rules = st.rules = null; double?.dispose(); double = track = null; rival = false; lead = null; scenery.clear(); core?.traffic.tune(); }
+  function clear() { rules?.dispose(); rules = st.rules = null; double?.dispose(); double = track = null; rival = guide = false; lead = null; scenery.clear(); core?.traffic.tune(); }
   function plan() {
     const option = optionOf(sel); cfg = configOf(sel, option); if (sel === 'story') box.data.option.story = option; clear(); borrow(cfg.vehicle || MODES[sel].vehicle); st.rideMode = sel; night(cfg.night);
     if (sel !== 'climb') {
@@ -58,7 +60,7 @@ export async function create(ctx) {
       if (cfg.slack) rules.limit = Math.round(rules.par * cfg.slack); if (cfg.endless) core.traffic.tune(trafficFor(0)); else if (cfg.crowd) core.traffic.tune(cfg.crowd);
       scenery.set(cfg, rules);
     }
-    if (cfg.rival) { cfg.rivalTime = Math.round(rules.par); track = rivalTrack(road, { start: cfg.start, goal: cfg.goal, vehicle: 'splendor', time: cfg.rivalTime }); rival = true; } else if (sel === 'climb' && box.data.ghost) { const text = store.get(GHOST + st.vehicle); track = text ? unpackTrack(text) : null; }
+    if (cfg.rival) { cfg.rivalTime = Math.round(rules.par); track = rivalTrack(road, { start: cfg.start, goal: cfg.goal, vehicle: 'splendor', time: cfg.rivalTime }); rival = true; } else if (sel === 'climb' && box.data.ghost) { const text = store.get(GHOST + st.vehicle); track = text ? unpackTrack(text) : null; if (!track && !ctx.online?.racing?.()) { track = rivalTrack(road, { start: cfg.start, goal: cfg.goal, vehicle: st.vehicle, time: VEHICLES[st.vehicle].par * 1.1 }); guide = true; } }
     if (track) { double = createDouble(ctx, track.vehicle, { ghost: true }); double.pose(track.at(0, pose), 0); double.fade(0); }
     recorder.start({ vehicle: st.vehicle, mode: sel, dir: cfg.dir || 1, option });
     return { s: cfg.start, dir: cfg.dir || 1, finish: cfg.goal, vehicle: st.vehicle };
@@ -75,11 +77,11 @@ export async function create(ctx) {
     const r = { ...rules.result(base), dir: cfg.dir || 1, ghost: null }, key = keyOf(r), was = box.data.best[key], first = r.mode === 'story' && !r.failed && !saga.data.done[r.option];
     r.best = was ? { ...was } : null; r.isBest = (!r.failed || r.mode === 'endless') && (!was || better(r, was)); if (r.isBest) { box.data.best[key] = { time: r.time, score: r.score, stars: Math.max(r.stars, was?.stars || 0) }; box.save(); }
     if (r.mode === 'story' && !r.failed) { saga.data.done[r.option] = Math.max(r.stars, saga.data.done[r.option] || 0); const i = CHAPTERS.findIndex((c) => c.id === r.option); r.next = CHAPTERS[i + 1]?.id || null; saga.save(); progress.atLeast('storiesDone', Object.keys(saga.data.done).length); }
-    r.coins = Math.round(r.stars * COINS[r.mode] + (r.mode === 'bus' ? r.score * 2 : r.mode === 'endless' ? clamp(r.score / 100, 0, 400) : 0) + (first ? 200 : 0)); progress.earn({ coins: r.coins, xp: r.coins, why: r.mode });
-    if (r.bus) progress.count('busPassengers', r.bus.carried); if (r.mode === 'delivery' && !r.failed) { progress.count('deliveries'); if (r.cargo >= 99) progress.count('perfectLoads'); } if (r.mode === 'downhill' && r.hottest < 0.55) progress.count('coolDescents'); if (r.mode === 'endless') progress.atLeast('longestEndless', r.distance); if (r.mode === 'night') progress.count('nightRides');
+    r.coins = Math.round(r.stars * COINS[r.mode] + (r.mode === 'bus' ? r.score * 2 + r.tips * TIP : r.mode === 'endless' ? clamp(r.score / 100, 0, 400) : 0) + (first ? 200 : 0)); progress.earn({ coins: r.coins, xp: r.coins, why: r.mode });
+    if (r.bus) { progress.count('busPassengers', r.bus.carried); if (r.tips) progress.count('busTips', r.tips); } if (r.lamps?.lit) progress.count('lampsLit', r.lamps.lit); if (r.mode === 'delivery' && !r.failed) { progress.count('deliveries'); if (r.cargo >= 99) progress.count('perfectLoads'); } if (r.mode === 'downhill' && r.hottest < 0.55) progress.count('coolDescents'); if (r.mode === 'endless') progress.atLeast('longestEndless', r.distance); if (r.mode === 'night') progress.count('nightRides');
     return r;
   }
-  bus.on('result', (r) => { if (r.mode !== 'climb' || !r.isBest) return; if (track && !rival) progress.count('ghostsBeaten'); const run = recorder.last; if (run && run.mode === 'climb') store.set(GHOST + r.vehicle, packTrack(run)); });
+  bus.on('result', (r) => { if (r.mode !== 'climb' || !r.isBest) return; if (track && !rival && !guide) progress.count('ghostsBeaten'); const run = recorder.last; if (run && run.mode === 'climb') store.set(GHOST + r.vehicle, packTrack(run)); });
 
   // ---------------------------------------------------------------- every frame, after the driving
   function update(dt) {
@@ -98,7 +100,7 @@ export async function create(ctx) {
     /** true when the chosen ride brings its own vehicle */ get lends() { const o = optionOf(sel); return !!(configOf(sel, o).vehicle || MODES[sel].vehicle); },
     get selected() { return sel; }, get cfg() { return cfg; }, get rules() { return rules; },
     /** Seconds ahead (+) or behind (-) the ghost at this point of the road, or null */
-    get lead() { return lead; }, get rival() { return rival; },
+    get lead() { return lead; }, get rival() { return rival; }, get guide() { return guide; },
     get ghost() { return box.data.ghost; }, set ghost(v) { box.data.ghost = !!v; box.save(); }, hasGhost: (kind) => !!store.get(GHOST + kind),
     bestOf: (id, option = optionOf(id), kind = st.vehicle) => box.data.best[keyOf({ mode: id, option, vehicle: MODES[id].vehicle || kind })] || null,
     story: { chapters: CHAPTERS, done: () => saga.data.done, next: nextStory, chapter },

@@ -56,6 +56,14 @@ Menus are kasavu cloth under a tiled roof; what you read while driving is painte
 - `vehicles/dirt.js` keeps how dusty, muddy and wet your own vehicle is. It goes by distance and ground: verges dirty it fast, wet earth gives mud, rain washes dust off first and mud last. Each ride starts clean. `mine()` in `materials.js` gives your vehicle its own copy of the shared paint, so traffic is not touched; a new painted or lettered surface gets dirty by itself. Low quality skips it.
 - After changing a model, run `node tools/portraits.mjs van,tiger` to take its menu picture again.
 
+**Dressing up a vehicle.** `src/vehicles/look.js` is the list of finishes, stripes, rims, glass, lamp colours and underglow, as plain data. Each choice is one saved slot, `part:vehicle`; `style.js` puts it on the model. `dirt:<vehicle>` is 0 to 1, or nothing for dirt that builds up by itself.
+
+**Passing traffic.** Each trip gets a number, `v.look` (`sim/traffic.js`), and `vary.js` turns it into paint, wheels, a roof load and dirt. Shapes are shared: parts inked with the colour `'tint'` are white and take the vehicle's own colour in the shader, so a new colour needs no new shape. `settings.scene.seed` picks another mix of vehicles and `settings.traffic` how many. `v.indicate` is the turn signal: 1 left, -1 right, 2 both.
+
+**Far versions.** `far.js` makes two simpler versions of every passing vehicle from the finished model, and switches by its size on the screen (distances in `AT`). Anything new on a traffic model that uses the main material is included by itself; a part that comes and goes needs `userData.load`. Lamp glows stay separate and keep the name `veh-glow-`.
+
+**In the air.** `fx/road.js` adds exhaust and dust for the traffic and sparks for a sliding bike, using the pools of `fx/index.js`. Low skips it.
+
 ## Photos, album and replays
 `src/explore/` only reads the game. It stops the world with `state.photo` or `state.replay` and takes the camera with `state.freeCam`.
 

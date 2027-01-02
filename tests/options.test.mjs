@@ -1,6 +1,6 @@
 // Scene options: old and damaged saves, and the rule that an easier ride is not compared with the others.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { SCENE, SCENE_DEF, tidyScene, sceneOk, isEased, tuneQuality } from '../src/core/options.js';
+import { SCENE, SCENE_DEF, tidyScene, sceneOk, isEased, tuneQuality, evenScene } from '../src/core/options.js';
 import { createSettings } from '../src/core/settings.js'; import { createBus } from '../src/core/bus.js'; import { QUALITY } from '../src/core/config.js';
 import { makeGame } from '../src/sim/tests/harness.mjs';
 const KEY = 'ponmudi_v2_settings', fresh = (saved) => { const m = new Map(saved ? [[KEY, saved]] : []); globalThis.localStorage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; const bus = createBus(); return { bus, s: createSettings(bus), m }; };
@@ -17,6 +17,7 @@ test('only what makes the road easier marks a ride as eased', () => {
   for (const o of [{ time: 'night' }, { weather: 'rain' }, { weather: 'mist' }, { fog: 1.4 }, { shadows: 'soft' }, { particles: 'few' }, { texture: 'light' }, { homes: 'bright' }, { seed: 7 }]) assert.equal(on(o), false, JSON.stringify(o));
   for (const o of [{ weather: 'clear' }, { weather: 'dusty' }, { weather: 'breezy' }, { fog: 0.9 }]) assert.equal(on(o), true, JSON.stringify(o)); assert.equal(on({}, 'light'), true); assert.equal(on({}, 'medium'), true);
 });
+test('a live race has the designed weather and mist, and keeps the rest of the look', () => { const s = evenScene({ ...SCENE_DEF, weather: 'clear', fog: 0.5, homes: 'earth' }); assert.deepEqual(s, { ...SCENE_DEF, homes: 'earth' }); assert.equal(isEased({ traffic: 'full', scene: s }), false); });
 test('the designed scene leaves every graphics level as it was', () => { for (const q of Object.values(QUALITY)) { const t = tuneQuality(q, SCENE_DEF); for (const k in q) assert.deepEqual(t[k], q[k]); assert.equal(t.detail, q.name === 'low' ? 'light' : 'full'); } });
 test('weather picked for its looks does not change the grip', () => {
   const run = (env) => { const g = makeGame({ traffic: null }); Object.assign(g.state.env, env); g.input.throttle = 1; g.input.steer = 0.3; g.run(4); return [g.b.x, g.b.z]; };

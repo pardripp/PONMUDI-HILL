@@ -16,6 +16,12 @@ The road is a spline built from curvature, with its own grade profile. `tools/bu
 
 The air, the drifting mist banks and the cloud shadows are one shared shader function in `world/atmosphere.js`, so land, plants, vehicles and sky always agree. Sun rays are a quarter-size pass in `world/post.js`. Sunbeams between the trees, dust and headlamp cones are in `world/beams.js`, and `world/moods.js` holds the colour grade and bloom of each part of the road, blended at the edges. Low leaves out the beams, colour moods, cloud shadows, mist banks, sun rays and soft leaf edges. A tree whose hue is 2, 3 or 4 is in flower (`nature/forest.js`), and a negative glow on a building means a lamp that is lit only at night.
 
+**Time of day.** `core/daytime.js` turns `settings.scene` into facts in `state.env`: `time`, `lamps` (0 to 1, read this to switch anything that glows), `dark` and `shadows`. `env.night` is only the night mode's own switch and always wins. `world/daylight.js` is one table with the numbers of each time: sun, sky, air, shade, shadows and grade. After a change the bus says `daytime`. `?time=dusk` in the address tries one.
+
+**Weather for the eye.** `world.setAir({ fog, mist, clear, rain, cover, dust })` lies on top of the hill's own weather. It never touches `env.slick`, which is what the tyres feel.
+
+**Contact shadows.** `world/contact.js` draws every soft patch under things in one call. `world.contact.fix(...)` is for what stays put, `world.contact.put(...)` for what moves, each frame. Vehicles, people, animals, trunks and rocks are already in there.
+
 ## Driving
 | File | Job |
 |---|---|
@@ -73,7 +79,7 @@ What was found is kept in `progress.box('explore')`. New bowls, viewpoints and r
 
 ## Events
 Commands: `cmd:start` `cmd:restart` `cmd:demo` `cmd:pause` `cmd:resume` `cmd:home` `cmd:vehicle` `cmd:camera` `cmd:respawn` `cmd:reverse`
-Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake` `wild` `animal` `footfall` `result` `night` `mode:select` `mode:stop` `mode:doors` `mode:missed` `mode:cargo` `mode:hot` `mode:life` `mode:lap` `mode:lamp` `mode:check` `mode:ask` `mode:answer` `collect` `golden` `viewpoint` `viewpoint:near` `rare` `photo` `photo:taken` `replay`
+Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake` `wild` `animal` `footfall` `result` `night` `daytime` `mode:select` `mode:stop` `mode:doors` `mode:missed` `mode:cargo` `mode:hot` `mode:life` `mode:lap` `mode:lamp` `mode:check` `mode:ask` `mode:answer` `collect` `golden` `viewpoint` `viewpoint:near` `rare` `photo` `photo:taken` `replay`
 
 ## Speed
 [GRAPHICS.md](GRAPHICS.md) has the layers, the limits for each graphics level and how to measure them with `tools/perf.mjs`. Medium and Low cut distances, shadows, fur and the number of people. Auto picks a level and changes it if the frame rate drops.
@@ -96,4 +102,4 @@ Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake
 - Read `settings.scene`. It is always complete, also with an old or damaged save. Change it with `settings.setScene(name, value)`, which refuses anything not listed and emits `settings` with `{ key: 'scene', name, value }`.
 - Weather and mist go to `world.setAir` through `airOf`, and wind is `state.env.wind`. They change what you see, never the grip: the tyres read `env.slick`, the road's own water.
 - Particles and surface detail change `ctx.quality.particles` and `ctx.quality.detail` in `tuneQuality`, so a system only has to follow `setQuality`.
-- **Fair play:** less than full traffic, thinner mist, and clear, dusty or breezy weather make a ride easier. `isEased` decides, and `state.eased` stays on for the whole ride once it was true at any moment. The result carries `eased`. Such a ride keeps its coins and stars and has a best time of its own (`ponmudi_v2_eased_<vehicle>`), but never touches the leaderboard, the best time, the ghost, a friend's challenge or the daily challenge. A new option that makes driving easier belongs in `isEased`.
+- **Fair play:** less than full traffic, thinner mist, and clear, dusty or breezy weather make a ride easier. `isEased` decides, and `state.eased` stays on for the whole ride once it was true at any moment. The result carries `eased`. Such a ride keeps its coins and stars and has a best time of its own (`ponmudi_v2_eased_<vehicle>`), but never touches the leaderboard, the best time, the ghost, a friend's challenge or the daily challenge. A new option that makes driving easier belongs in `isEased`. In a live race everybody gets the same amount of traffic (`RACE_TRAFFIC`) and the designed weather and mist, whatever their settings or device: `state.even` is on for that ride.

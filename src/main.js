@@ -6,7 +6,7 @@ import { createBus } from './core/bus.js';
 import { createSettings } from './core/settings.js';
 import { createProgress } from './core/progress.js';
 import { createRewards } from './rewards/index.js';
-import { isEased, tuneQuality } from './core/options.js';
+import { isEased, tuneQuality, airOf, windOf } from './core/options.js';
 import { createDecor } from './rewards/decor.js';
 import { QUALITY, PHONE_QUALITY, FIXED_DT, VEHICLES } from './core/config.js';
 import { PHONE, APP, RICH, strongPhone, flagshipPhone } from './core/device.js';
@@ -83,12 +83,13 @@ async function boot() {
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) bus.emit('cmd:pause'); });
 
+  const applyAir = () => { sys.world.setAir?.(airOf(settings.scene)); st.env.wind = windOf(settings.scene); };
   const applyQuality = () => { ctx.quality = pick(); resize(); for (const k in sys) sys[k].setQuality?.(ctx.quality); bus.emit('quality', ctx.quality); };
   let scale = 1;
   function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, ctx.quality.pixelRatio) * scale); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sys.world?.resize?.(w, h, renderer.getPixelRatio()); bus.emit('resize', { w, h }); }
   addEventListener('resize', resize); addEventListener('orientationchange', () => { setTimeout(resize, 150); setTimeout(resize, 600); }); // iPhones report the old size at first
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); bus.emit('cmd:pause'); bus.emit('gpu:lost'); });
-  bus.on('settings', (e) => { if (e.key === 'graphics' || e.key === 'traffic' || e.name === 'particles' || e.name === 'texture') applyQuality(); if (isEased(settings)) st.eased = true; }); resize();
+  bus.on('settings', (e) => { if (e.key === 'graphics' || e.key === 'traffic' || e.name === 'particles' || e.name === 'texture') applyQuality(); if (e.name === 'weather' || e.name === 'fog') applyAir(); if (isEased(settings)) st.eased = true; }); applyAir(); resize();
 
   const running = () => ['ride', 'demo', 'menu', 'finished', 'countdown'].includes(st.mode) && !st.photo && !st.replay; // photo mode holds the moment still, a replay brings its own
   let acc = 0;

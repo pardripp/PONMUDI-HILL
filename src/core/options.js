@@ -30,6 +30,11 @@ const THINNER = new Set(['clear', 'dusty', 'breezy']); // these take the summit 
  *  not compared with the others: no leaderboard, no best time, no ghost, no daily challenge. */
 export const isEased = ({ traffic, scene }) => traffic !== 'full' || THINNER.has(scene.weather) || scene.fog < 1;
 
+/** Weather picked by the player -> what world.setAir gets, and how hard the wind blows. Looks only: the tyres never feel it. */
+const AIR = { own: {}, clear: { clear: 1 }, dusty: { clear: 0.9, dust: 1 }, breezy: { clear: 0.7, cover: 0.5 }, rain: { rain: 0.8, mist: 0.12 }, mist: { mist: 0.9 } };
+export const airOf = (scene) => ({ fog: scene.fog, mist: 0, clear: 0, rain: 0, cover: 0, dust: 0, ...AIR[scene.weather] });
+export const windOf = (scene) => (scene.weather === 'breezy' ? 2.4 : scene.weather === 'dusty' ? 1.5 : 1);
+
 /** What the amount of particles and the texture detail do to the numbers of a graphics level */
 export const PARTICLES = { few: 0.4, normal: 1, many: 1.6 };
 export function tuneQuality(q, scene) {

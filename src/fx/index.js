@@ -82,7 +82,7 @@ export async function create(ctx) {
     setQuality, stats: () => ({ puffs: puffs.count, visible: group.children.filter((c) => c.visible).map((c) => c.name) }),
     update(dt) {
       const p = state.player; light.update(dt); if (!p) return; time += dt; const env = state.env;
-      wind.x = 0.7 + 0.5 * Math.sin(time * 0.23) + 0.2 * Math.sin(time * 0.71); wind.z = 0.35 + 0.5 * Math.sin(time * 0.17 + 2);
+      wind.x = 0.7 + 0.5 * Math.sin(time * 0.23) + 0.2 * Math.sin(time * 0.71); wind.z = 0.35 + 0.5 * Math.sin(time * 0.17 + 2); { const w = env.wind || 1; wind.x *= w; wind.z *= w; }
       if (dt > 0) {
         const c = VEHICLES[p.kind] || VEHICLES.ksrtc, fx = Math.sin(p.heading), fz = Math.cos(p.heading);
         if (state.cameraMode !== 'cab' || state.mode === 'menu') exhaust(p, dt, fx, fz); wheels(p, c.len, c.wid, c.bike, dt, true, fx, fz);
@@ -91,7 +91,7 @@ export async function create(ctx) {
       }
       puffs.update(dt); sparks.update(dt); skids.update(light.shared.uTime.value);
       rain.update(dt, env.rain, camera, wind, state.cameraMode === 'cab' && p.kind === 'ksrtc' ? 4 : 0.8);
-      leaves.update(dt, (LEAFY[zoneAt(p.s)] || 0) * (1 - 0.5 * env.rain), camera, wind, time); birds.update(dt, p, time, 1 - env.mist);
+      leaves.update(dt, Math.min(1, (LEAFY[zoneAt(p.s)] || 0) * (env.wind || 1)) * (1 - 0.5 * env.rain), camera, wind, time); birds.update(dt, p, time, 1 - env.mist);
     },
   };
 }

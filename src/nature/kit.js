@@ -14,6 +14,8 @@ const pad = (a) => { const o = new Float32Array(a.length / 3 * 4); for (let i = 
 export class Kit {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.f = []; this.b = []; this.i = []; this.d = { p: [], n: [], u: [], k: [] }; this.floor = 0; this.lamp = null; this.M = new THREE.Matrix4(); this.stack = []; this.paint = {}; }
   get count() { return this.p.length / 3; }
+  /** Lets go of the vertex lists once the meshes are made: tens of megabytes that a small phone needs */
+  forget() { for (const k of ['p', 'n', 'u', 'c', 'f', 'b', 'i']) this[k] = []; this.d = { p: [], n: [], u: [], k: [] }; this.lean = null; this.near?.forget(); this.near = null; }
   /** Everything drawn until lampOff is lit after dark by a lamp at this spot: r = how far it reaches, k = how strong */
 lampOn(x, y, z, r, k) { this.lamp = { p: new THREE.Vector3(x, y, z).applyMatrix4(this.M), r, k }; return this; }
   lampOff() { this.lamp = null; return this; }

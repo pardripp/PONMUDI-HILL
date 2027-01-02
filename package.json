@@ -1,6 +1,6 @@
 {
   "name": "ponmudi",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "type": "module",
   "description": "Drive a bus, a bike or a 4x4 up 22 hairpins to Ponmudi, Kerala",

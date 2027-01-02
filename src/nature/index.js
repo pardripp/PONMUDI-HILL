@@ -47,7 +47,7 @@ export async function create(ctx) {
   add('treefern', W.floor.treefern, [lod(M.treeFern(12), 'low0', true), lod(M.treeFern(12, 1), 'low1')], { height: 4 }); await pause();
 
   const places = await drawPlaces({ ctx, group, W, material: buildingLook(surfaceMaterial(tex.surface), tex.surface, ctx.world?.parts?.road?.material.userData.uniforms.gNoise.value), foliage: mat('low1'), pause }); mark('places'); const crowd = PEOPLE.ready ? createCrowd(ctx, placed, grazing) : null;
-  leanPlaces(W.sites, group, ctx); scene.add(group);
+  leanPlaces(W.sites, group, ctx); for (const k of W.sites.cells.values()) k.forget(); scene.add(group);
 
   const leaves = new Set(); for (const k in mats) leaves.add(mats[k].material); group.traverse((o) => { if (o.material?.customProgramCacheKey?.() === 'nature-impostor') leaves.add(o.material); });
   function setQuality(q) {

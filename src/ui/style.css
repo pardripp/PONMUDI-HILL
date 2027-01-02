@@ -508,3 +508,6 @@ kbd { display: grid; place-items: center; min-width: 34px; height: 32px; padding
 .found b { display: block; font-size: 17px; line-height: 1.2; } .found small { display: block; font-size: 13px; line-height: 1.2; color: var(--brick); font-weight: 700; } .found .ic { width: 36px; height: 36px; background: var(--green); color: var(--yellow); }
 .compact .found { bottom: auto; top: calc(var(--t) + 168px); padding: 3px 12px 3px 5px; } .compact .found b { font-size: 15px; } .compact .found .ic { width: 28px; height: 28px; } .portrait.compact .found { top: calc(var(--t) + 250px); }
 .garage footer .note { flex: 1; } #ui .garage .leave { min-height: 44px; padding: 0 16px; margin-right: 8px; background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line, #cdbf96); white-space: nowrap; } #ui .garage .leave[hidden] { display: none; }
+
+/* speed display, see speed.js */
+.speednote { position: fixed; left: 8px; bottom: 8px; z-index: 90; margin: 0; padding: 6px 9px; max-width: calc(100vw - 16px); overflow: hidden; border-radius: 4px; background: rgb(6 22 17 / .82); color: #f4f5ec; font: 11px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; pointer-events: none; }

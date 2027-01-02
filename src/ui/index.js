@@ -1,4 +1,5 @@
 // Interface root: decides which screen is showing, owns the menu keys, and nothing else.
+import { createSpeed } from './speed.js';
 import { h, REDUCED } from './dom.js';
 import { createMenu } from './menu.js';
 import { createHud } from './hud.js';
@@ -83,12 +84,12 @@ export async function create(ctx) {
   const takeOver = () => { if (state.mode === 'demo') bus.emit('cmd:start'); };
 
   // ------------------------------------------------------------ keys. Captured first so menus and driving never both react.
-  let showFps = new URLSearchParams(location.search).has('fps'); root.classList.toggle('showfps', showFps);
+  const speed = createSpeed(ctx, document.body), showFps = new URLSearchParams(location.search).has('fps'); root.classList.toggle('showfps', showFps);
   const eat = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const top = stack[stack.length - 1], typing = e.target.matches?.('input');
-    if (e.code === 'F3') { eat(e); if (!e.repeat) { showFps = !showFps; root.classList.toggle('showfps', showFps); } return; }
+    if (e.code === 'F3') { eat(e); if (!e.repeat) speed.toggle(); return; }
     if (e.repeat && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'KeyM' || e.code === 'Enter')) return eat(e);
     if (e.code === 'KeyM' && !e.target.matches?.('input[type=text]')) { eat(e); return bus.emit('cmd:mute'); }
     if (e.code === 'Escape' || (e.code === 'KeyP' && !typing)) {
@@ -132,7 +133,7 @@ export async function create(ctx) {
   layout(); drive(); root.dataset.mode = state.mode;
   return {
     setQuality() {},
-    update(dt) { notes.update(dt); if (root.dataset.mode !== 'menu') { hud.update(dt, showFps); modes.update(dt); } if (touchOn && state.player) { touch.fuel(state.player.fuel ?? 1); touch.update(); } watchStuck(dt); },
+    update(dt) { speed.update(dt); notes.update(dt); if (root.dataset.mode !== 'menu') { hud.update(dt, showFps); modes.update(dt); } if (touchOn && state.player) { touch.fuel(state.player.fuel ?? 1); touch.update(); } watchStuck(dt); },
   };
 }
 

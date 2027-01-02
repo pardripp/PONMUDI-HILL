@@ -115,3 +115,9 @@ Memory after start is 237 MB on Low (218 MB in 1.5.0). `assets/` is still about 
 - Edge light on animals and vehicles; shadows of power lines; contact shadows of trunks and rocks on Low and Medium.
 - A menu for fabrics, accessories or roadside people's clothes, and free colour pickers.
 - House colours on the cottages, the sanatorium and the landmarks, which keep their own.
+
+## Smooth frames
+- **Work that can wait** goes to `ctx.work` (`src/core/budget.js`): `ctx.work.add(fn, { first, label, key })`, where `fn` does one small thing or is a generator that yields between pieces. The queue gets 4 ms of a good frame, 1.5 ms of a tight one and 0.5 ms of a late one. `await ctx.work.drain(upTo)` empties it behind the loading page.
+- **Counting** is done by `ctx.meter` (`src/core/meter.js`): frame times, 1% lows and start-up steps (`meter.phase('name')`). Every pool of reused things reports itself with `ctx.meter.pool('dust', () => [used, size])`.
+- **Seeing it:** F3, `?debug=1`, or Settings > Graphics > Show speed. It also names the graphics chip.
+- **Launch check:** `node tools/launch.mjs --levels low,high --out a.json --base old.json` lists the worst frames after the start with their shaders, pictures and shapes. `--auto` plays with the automatic level.

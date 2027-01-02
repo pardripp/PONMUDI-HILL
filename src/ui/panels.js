@@ -49,14 +49,16 @@ export function createSettingsPanel({ bus, settings }, open, close, phone) {
   // Only in the Windows program: full screen or a window
   const screens = window.desktop && ['full', 'window'].map((v) => h('input', { type: 'radio', name: 'set-scr', id: `scr-${v}`, value: v, onchange: () => { window.desktop.setFullscreen(v === 'full'); bus.emit('ui:click'); } })), paintScreen = (on) => screens.forEach((r) => { r.checked = (r.value === 'full') === on; });
   window.desktop?.onFullscreen(paintScreen);
-  const sync = () => { window.desktop?.isFullscreen().then(paintScreen); paintThumb(); vol.sync(); steer.sync(); gfx.sync(); };
+  // Speed numbers on the screen, for finding out why a device stutters
+  const meterBtn = h('button.swapbtn', { type: 'button', role: 'switch', onclick: () => { bus.emit('ui:click'); settings.set('speed', !settings.speed); } }, 'Show speed'), paintMeter = () => meterBtn.setAttribute('aria-checked', settings.speed);
+  const sync = () => { paintMeter(); window.desktop?.isFullscreen().then(paintScreen); paintThumb(); vol.sync(); steer.sync(); gfx.sync(); };
   const name = (icon, text, note, id) => h(id ? 'label.label' : 'span.label', id && { for: id }, icon, h('span', null, text, h('small', null, note)));
   const el = board('settings', 'Settings', [
     h('div.row', null, name(ICONS.sound, 'Volume', 'Engine, horn and hills', 'set-vol'), vol.input, vol.out),
     h('div.row', null, name(ICONS.wheel, 'Steering', 'Higher turns quicker', 'set-steer'), steer.input, steer.out),
     thumbs && h('div.row.thumbs', { role: 'radiogroup', 'aria-label': 'Steer with' }, h('span.label', null, ICONS.wheel, h('span', null, 'Steer with', note)), h('div.seg', { style: '--n:3' }, thumbs.map((r) => [r, h('label', { for: r.id }, NAMES[r.value])])), swap),
     h('div.row.toaround', null, name(ICONS.rain, 'Scenery', 'Light, weather, traffic'), btn('.line', null, 'Change the scenery', () => open('around'))),
-    h('div.row', { role: 'radiogroup', 'aria-label': 'Graphics quality' }, name(ICONS.picture, 'Graphics', 'Auto keeps it smooth'), gfx.el),
+    h('div.row.thumbs', { role: 'radiogroup', 'aria-label': 'Graphics quality' }, name(ICONS.picture, 'Graphics', 'Auto keeps it smooth'), gfx.el, meterBtn),
     screens && h('div.row', { role: 'radiogroup', 'aria-label': 'Screen' }, name(ICONS.screen, 'Screen', 'F11 switches any time'), h('div.seg', { style: '--n:2' }, screens.map((r) => [r, h('label', { for: r.id }, r.value === 'full' ? 'Full screen' : 'Window')]))),
   ], [btn('.text', null, 'Reset to defaults', () => { bus.emit('ui:click'); settings.reset(); sync(); }), btn('.line', ICONS.help, 'Show controls', () => open('help')), btn('.go', null, 'Done', close)]);
   bus.on('settings', () => { if (el.parentNode) sync(); });

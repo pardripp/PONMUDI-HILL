@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { route } from './core/route.js';
 import { loadTerrain } from './core/terrain.js';
 import { createBus } from './core/bus.js';
+import { createMeter } from './core/meter.js'; import { createBudget } from './core/budget.js';
 import { createSettings } from './core/settings.js';
 import { createProgress } from './core/progress.js';
 import { createRewards } from './rewards/index.js';
@@ -24,21 +25,22 @@ async function load(name) {
 }
 
 function guessTier() {
-  try { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); const n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); if (PHONE) return flagshipPhone(n) ? 'high' : strongPhone(n) ? 'medium' : 'low'; if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon ?(\(TM\)|TM)? ?(\d{3}M )?Graphics|Radeon \d{3}M\b/i.test(n)) return 'medium'; } catch { /* fall through */ }
+  try { const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' }); const e = gl.getExtension('WEBGL_debug_renderer_info'); const n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); if (PHONE) return flagshipPhone(n) ? 'high' : strongPhone(n) ? 'medium' : 'low'; if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'low'; if (/Intel|UHD|Iris|Vega|Radeon ?(\(TM\)|TM)? ?(\d{3}M )?Graphics|Radeon \d{3}M\b/i.test(n)) return 'medium'; } catch { /* fall through */ }
   return PHONE ? 'low' : 'high';
 }
 
 async function boot() {
+  const meter = createMeter(), work = createBudget(); meter.drawn = { calls: 0, triangles: 0 }; meter.phase('terrain');
   const bus = createBus(), settings = createSettings(bus), progress = createProgress(bus);
   const canvas = document.getElementById('game');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.info.autoReset = false; // one frame is many passes: counted together, see draw()
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
   const pick = () => { const g = qs.get('q') || settings.graphics, T = PHONE ? PHONE_QUALITY : QUALITY, k = { ...(T[g === 'auto' ? autoTier : g] || T.high) }; RICH.ultra = PHONE && k.tier === 'ultra'; return tuneQuality(k, settings.scene); };
   let autoTier = guessTier();
   RICH.hd = PHONE && !!pick().hd; // texture sizes are chosen once, at start
   const ctx = {
-    THREE, scene, camera, renderer, route, bus, settings, progress, terrain: null, quality: pick(), test: TEST,
+    THREE, scene, camera, renderer, route, bus, settings, meter, work, progress, terrain: null, quality: pick(), test: TEST,
     input: { steer: 0, throttle: 0, brake: 0, handbrake: 0, boost: false, horn: false, reverseGear: false, touch: { active: false, steer: 0, throttle: 0, brake: 0, hand: 0, boost: false, horn: false } },
     state: {
       mode: 'loading', prevMode: 'menu', vehicle: qs.get('veh') || 'ksrtc', cameraMode: 'chase', countdown: 0,
@@ -53,7 +55,7 @@ async function boot() {
   const sys = {};
   const mods = [['vehicles', 0.2, 'Starting engines'], ['world', 0.45, 'Laying the road'], ['nature', 0.7, 'Planting the forest'], ['fx', 0.76, 'Gathering mist'], ['sim', 0.84, 'Waking up traffic'], ['audio', 0.88, 'Tuning the horn'], ['modes', 0.91, 'Waking the village'], ['online', 0.93, 'Calling the others'], ['explore', 0.94, 'Loading the camera'], ['ui', 0.96, 'Almost there']];
   for (const [name, p, text] of mods) {
-    loading(p, text); await nextFrame(); const t0 = performance.now(); let m = await load(name);
+    meter.phase(name); loading(p, text); await nextFrame(); const t0 = performance.now(); let m = await load(name);
     if (name === 'vehicles') { ctx.vehicles = m; if (m.preload) await m.preload(ctx); } else {
       try { sys[name] = await m.create(ctx); } catch (e) { console.error(`[boot] ${name}.create failed, using stand-in`, e); m = await import(`./stubs/${name}.js`); sys[name] = await m.create(ctx); }
       ctx[name] = sys[name];
@@ -61,7 +63,7 @@ async function boot() {
     if (TEST) console.log(`[boot] ${name} ${(performance.now() - t0).toFixed(0)}ms`);
   }
 
-  const season = createDecor(ctx);
+  meter.phase('first picture'); const season = createDecor(ctx);
 
   const setMode = (m) => { if (st.mode === m) return; st.prevMode = st.mode; st.mode = m; bus.emit('mode', { mode: m, prev: st.prevMode }); };
   const reset = (o) => { st.rideTime = 0; st.hits = 0; st.topSpeed = 0; st.pinsDone = 0; st.result = null; sys.sim.reset(o); };
@@ -101,7 +103,7 @@ async function boot() {
     if (running()) { acc = Math.min(acc + dt, 0.1); while (acc >= FIXED_DT) { sys.sim.step(FIXED_DT); acc -= FIXED_DT; } }
     sys.sim.update(running() ? dt : 0, acc / FIXED_DT); sys.modes.update(st.photo ? 0 : dt);
   }
-  function draw(dt) { const d = st.mode === 'paused' || st.photo ? 0 : dt; sys.explore.update(dt); sys.world.update(d); sys.nature.update(d); sys.fx.update(d); season.update(d); sys.online.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); sys.explore.drawn?.(); }
+  function draw(dt) { renderer.info.reset(); const d = st.mode === 'paused' || st.photo ? 0 : dt; sys.explore.update(dt); sys.world.update(d); sys.nature.update(d); sys.fx.update(d); season.update(d); sys.online.update(d); sys.audio.update(dt); sys.ui.update(dt); sys.world.render(d); sys.explore.drawn?.(); meter.drawn.calls = renderer.info.render.calls; meter.drawn.triangles = renderer.info.render.triangles; }
 
   bus.emit('cmd:home');
   const api = window.__game = { ctx, sys, ready: false,
@@ -114,7 +116,7 @@ async function boot() {
   };
   // Warm up shaders so the first ride doesn't stutter
   draw(0); try { await renderer.compileAsync?.(scene, camera); } catch { /* optional */ }
-  loading(1, 'Ready'); api.ready = true; bus.emit('ready'); document.getElementById('boot')?.classList.add('done');
+  meter.phase(); loading(1, 'Ready'); api.ready = true; api.boot = meter.phases; bus.emit('ready'); document.getElementById('boot')?.classList.add('done');
   if (TEST) return;
   if (!window.desktop && !APP && window.isSecureContext && location.hostname !== 'localhost') navigator.serviceWorker?.register(new URL('../sw.js', import.meta.url)).catch(() => {});
 
@@ -126,7 +128,7 @@ async function boot() {
     if (raw < 1500 && !document.hidden) { /* longer gaps are tab switches, not slow frames */
       avg += (raw - avg) * 0.05; if (avg > 21) { slow += raw; fast = 0; } else if (avg < 17.6) { fast += raw; slow = 0; } else slow = fast = 0;
       if (slow > 1500 && scale > 0.6) { scale = Math.max(0.6, scale - 0.12); slow = 0; resize(); } else if (slow > 4000 && settings.graphics === 'auto' && ctx.quality.name !== 'low') { autoTier = ctx.quality.name === 'high' ? 'medium' : 'low'; scale = 1; slow = 0; applyQuality(); } else if (fast > 6000 && scale < 1) { scale = Math.min(1, scale + 0.08); fast = 0; resize(); } }
-    ctx.fps = 1000 / avg; tick(dt); draw(dt);
+    ctx.fps = 1000 / avg; const t0 = performance.now(); tick(dt); draw(dt); const busy = performance.now() - t0; if (raw < 1500 && !document.hidden) meter.frame(raw, busy); work.run(raw, busy);
   });
 }
 boot().catch((e) => { console.error(e); const t = document.getElementById('bootText'); if (t) t.textContent = /WebGL/i.test(e.message) ? 'This browser cannot draw 3D graphics. Try Chrome or Edge, and check that "hardware acceleration" is on in its settings.' : 'Could not start the game: ' + e.message; });

@@ -6,7 +6,7 @@ import { createBus } from './core/bus.js';
 import { createSettings } from './core/settings.js';
 import { createProgress } from './core/progress.js';
 import { createRewards } from './rewards/index.js';
-import { isEased, tuneQuality, airOf, windOf } from './core/options.js';
+import { isEased, tuneQuality, airOf, windOf, evenScene } from './core/options.js';
 import { createDecor } from './rewards/decor.js';
 import { QUALITY, PHONE_QUALITY, FIXED_DT, VEHICLES } from './core/config.js';
 import { PHONE, APP, RICH, strongPhone, flagshipPhone } from './core/device.js';
@@ -66,12 +66,13 @@ async function boot() {
   const setMode = (m) => { if (st.mode === m) return; st.prevMode = st.mode; st.mode = m; bus.emit('mode', { mode: m, prev: st.prevMode }); };
   const reset = (o) => { st.rideTime = 0; st.hits = 0; st.topSpeed = 0; st.pinsDone = 0; st.result = null; sys.sim.reset(o); };
   // a vehicle that is still locked can be looked at in the menu but not driven; rides that lend you one are always open
-  bus.on('cmd:start', () => { if (!TEST && !sys.modes.lends && !ctx.rewards.canDrive(st.vehicle)) return bus.emit('locked', st.vehicle); reset(sys.modes.plan() || { s: route.startS, vehicle: st.vehicle }); st.countdown = 3; st.eased = isEased(settings); setMode('countdown'); });
+  const setEven = (on) => { if (!!st.even === on) return; st.even = on; applyAir(); sys.sim.setQuality(ctx.quality); }; // live races: the same traffic and mist for everybody
+  bus.on('cmd:start', (o) => { if (!TEST && !sys.modes.lends && !ctx.rewards.canDrive(st.vehicle)) return bus.emit('locked', st.vehicle); setEven(!!o?.race); reset(sys.modes.plan() || { s: route.startS, vehicle: st.vehicle }); st.countdown = 3; st.eased = !st.even && isEased(settings); setMode('countdown'); });
   bus.on('cmd:restart', () => bus.emit('cmd:start'));
-  bus.on('cmd:demo', () => { reset({ s: route.startS, vehicle: st.vehicle, auto: true }); setMode('demo'); });
+  bus.on('cmd:demo', () => { setEven(false); reset({ s: route.startS, vehicle: st.vehicle, auto: true }); setMode('demo'); });
   bus.on('cmd:pause', () => { if (['ride', 'demo', 'countdown'].includes(st.mode)) { st.resumeTo = st.mode; setMode('paused'); } });
   bus.on('cmd:resume', () => { if (st.mode === 'paused') setMode(st.resumeTo || 'ride'); });
-  bus.on('cmd:home', () => { reset({ s: 700, vehicle: st.vehicle, auto: true }); setMode('menu'); });
+  bus.on('cmd:home', () => { setEven(false); reset({ s: 700, vehicle: st.vehicle, auto: true }); setMode('menu'); });
   bus.on('cmd:vehicle', (id) => { if (VEHICLES[id] && st.vehicle !== id) { st.vehicle = id; if (st.mode === 'menu') sys.sim.setVehicle(id); bus.emit('vehicle', id); } });
   bus.on('finish', () => {
     if (st.mode === 'demo') return bus.emit('cmd:home'); if (st.mode !== 'ride') return;
@@ -83,13 +84,13 @@ async function boot() {
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) bus.emit('cmd:pause'); });
 
-  const applyAir = () => { sys.world.setAir?.(airOf(settings.scene)); st.env.wind = windOf(settings.scene); };
+  const applyAir = () => { const s = st.even ? evenScene(settings.scene) : settings.scene; sys.world.setAir?.(airOf(s)); st.env.wind = windOf(s); };
   const applyQuality = () => { ctx.quality = pick(); resize(); for (const k in sys) sys[k].setQuality?.(ctx.quality); bus.emit('quality', ctx.quality); };
   let scale = 1;
   function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, ctx.quality.pixelRatio) * scale); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sys.world?.resize?.(w, h, renderer.getPixelRatio()); bus.emit('resize', { w, h }); }
   addEventListener('resize', resize); addEventListener('orientationchange', () => { setTimeout(resize, 150); setTimeout(resize, 600); }); // iPhones report the old size at first
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); bus.emit('cmd:pause'); bus.emit('gpu:lost'); });
-  bus.on('settings', (e) => { if (e.key === 'graphics' || e.key === 'traffic' || e.name === 'particles' || e.name === 'texture') applyQuality(); if (e.name === 'weather' || e.name === 'fog') applyAir(); if (isEased(settings)) st.eased = true; }); applyAir(); resize();
+  bus.on('settings', (e) => { if (e.key === 'graphics' || e.key === 'traffic' || e.name === 'particles' || e.name === 'texture') applyQuality(); if (e.name === 'weather' || e.name === 'fog') applyAir(); if (!st.even && isEased(settings)) st.eased = true; }); applyAir(); resize();
 
   const running = () => ['ride', 'demo', 'menu', 'finished', 'countdown'].includes(st.mode) && !st.photo && !st.replay; // photo mode holds the moment still, a replay brings its own
   let acc = 0;

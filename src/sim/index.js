@@ -4,7 +4,7 @@
 //   traffic.js    other vehicles              autopilot.js  menu and demo driver
 //   camera.js     all views                   core.js       puts it together (no DOM, runs in node tests)
 import { createCore } from './core.js';
-import { POOL_SIZE } from './traffic.js';
+import { POOL_SIZE } from './traffic.js'; import { RACE_TRAFFIC } from '../core/options.js';
 import { createInput } from './input.js';
 import { createCamera, SCENIC } from './camera.js';
 import { VEHICLES } from '../core/config.js';
@@ -24,7 +24,7 @@ export async function create(ctx) {
     model.object.visible = true; p.model = model; p.hgt = VEHICLES[kind].hgt;
   }
   const makeTraffic = (v) => { const m = ctx.vehicles.createVehicle(v.kind, { player: false, seed: v.id + 1 + core.traffic.seed * 29 }); m.object.visible = false; scene.add(m.object); return m; };
-  const countFor = (q) => Math.round((POOL_SIZE[q?.name] ?? 26) * (typeof ctx.settings?.traffic === 'number' ? ctx.settings.traffic : { light: 0.4, medium: 0.7 }[ctx.settings?.traffic] ?? 1));
+  const countFor = (q) => st.even ? RACE_TRAFFIC : Math.round((POOL_SIZE[q?.name] ?? 26) * (typeof ctx.settings?.traffic === 'number' ? ctx.settings.traffic : { light: 0.4, medium: 0.7 }[ctx.settings?.traffic] ?? 1));
   const mixNow = () => ctx.settings?.scene?.seed || 0, reseed = () => core.traffic.reseed(mixNow(), (v) => { if (v.model) { scene.remove(v.model.object); v.model.dispose?.(); } });
   reseed(); bus.on('settings', (e) => { if (e.key !== 'scene' || e.name !== 'seed' || core.traffic.seed === mixNow()) return; reseed(); core.traffic.setCount(countFor(ctx.quality), makeTraffic); core.traffic.populate(); });
   let t0 = performance.now();
@@ -89,5 +89,7 @@ export async function create(ctx) {
     reset(o) { const kind = o.vehicle || st.vehicle; showPlayer(kind); const menu = st.mode === 'menu' || st.mode === 'loading'; core.reset({ ...o, speed: o.speed ?? (o.auto ? 6 : 0) }); if (menu) view.recut(); view.snap(); },
     setVehicle(kind) { showPlayer(kind); core.setVehicle(kind); view.recut(); },
     setQuality(q) { core.traffic.setCount(countFor(q), makeTraffic); },
+    /** A race needs more vehicles than a small device usually has: build them while the players wait in the room */
+    async raceReady() { for (let n = pool.length + 1; n <= RACE_TRAFFIC; n++) { core.traffic.setCount(n, makeTraffic); core.traffic.setCount(countFor(ctx.quality), makeTraffic); await new Promise((r) => setTimeout(r, 30)); } },
   };
 }

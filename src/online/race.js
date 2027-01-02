@@ -1,6 +1,6 @@
 // Live races. Friends meet in a room, and each drives on their own device. Cars say where they are only when the others could
 // not have guessed it, which is about once a second, and everyone draws the rest in between. Cars pass through one another,
-// and each player has their own traffic.
+// and each player has their own traffic: as much of it as the others, in the same mist (see RACE_TRAFFIC in core/options.js).
 import { createDouble } from '../modes/double.js';
 import { VEHICLES } from '../core/config.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), num = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -30,7 +30,7 @@ export function createRace({ api, bus, ctx, clock = () => performance.now() / 10
 
   async function enter(fn, args) { await leave(); const r = await api.call(fn, args); open(r); return r; }
   function open(r) {
-    room = { code: r.code, host: r.host, phase: 'lobby', link: 'joining', seats: new Map(), runNo: 0 }; seat(r.players); me().vehicle = may(st.vehicle) ? st.vehicle : 'ksrtc';
+    room = { code: r.code, host: r.host, phase: 'lobby', link: 'joining', seats: new Map(), runNo: 0 }; seat(r.players); me().vehicle = may(st.vehicle) ? st.vehicle : 'ksrtc'; ctx.sim?.raceReady?.();
     line = api.channel(`race:${r.code}`, hear, (s) => { if (!room) return; room.link = s; if (s === 'open') hi(true); if (s === 'refused') { const c = room; leave(); bus.emit('online:note', `The race ${c.code} has closed.`); } told(); });
     clearInterval(beat); beat = setInterval(() => { if (!room) return; if (room.phase === 'lobby') hi(false); for (const q of room.seats.values()) if (q.id !== api.id && room.phase === 'lobby' && now() - q.seen > 40) gone(q); }, 12000); told();
   }
@@ -57,7 +57,7 @@ export function createRace({ api, bus, ctx, clock = () => performance.now() / 10
   function begin(who) {
     const list = new Set(Array.isArray(who) ? who : []); room.phase = 'drive'; room.runNo++; teller.reset();
     for (const q of room.seats.values()) { clear(q); q.ms = 0; q.run = (list.has(q.id) || q.id === api.id) && q.vehicle ? 'drive' : 'waiting'; if (q.run === 'drive' && q.id !== api.id) { q.follow = createFollower(route.finishS); q.seen = now(); } }
-    const v = me().vehicle; if (st.vehicle !== v) bus.emit('cmd:vehicle', v); ctx.modes?.select('climb'); st.rideMode = 'climb'; from = 0; mine = true; bus.emit('cmd:start'); mine = false; told();
+    const v = me().vehicle; if (st.vehicle !== v) bus.emit('cmd:vehicle', v); ctx.modes?.select('climb'); st.rideMode = 'climb'; from = 0; mine = true; bus.emit('cmd:start', { race: true }); mine = false; told();
   }
   /** Back to the lobby once nobody is driving any more */
   function settle() {

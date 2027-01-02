@@ -35,6 +35,11 @@ const AIR = { own: {}, clear: { clear: 1 }, dusty: { clear: 0.9, dust: 1 }, bree
 export const airOf = (scene) => ({ fog: scene.fog, mist: 0, clear: 0, rain: 0, cover: 0, dust: 0, ...AIR[scene.weather] });
 export const windOf = (scene) => (scene.weather === 'breezy' ? 2.4 : scene.weather === 'dusty' ? 1.5 : 1);
 
+/** A live race has one road for everybody: this many vehicles and the designed weather, whatever a player has chosen and
+ *  whatever their device can draw. Main keeps `state.even` for as long as such a ride lasts. */
+export const RACE_TRAFFIC = 19;
+export const evenScene = (scene) => ({ ...scene, weather: SCENE_DEF.weather, fog: SCENE_DEF.fog });
+
 /** What the amount of particles and the texture detail do to the numbers of a graphics level */
 export const PARTICLES = { few: 0.4, normal: 1, many: 1.6 };
 export function tuneQuality(q, scene) {

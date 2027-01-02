@@ -24,9 +24,13 @@ export const grove = (x, z) => smoothstep(0.34, 0.5, noise2(x / 60 + 31, z / 60 
 /** 0..1: planted with tea here? */
 export function isTea(G, x, z) { const s = G.sAt(x, z); if (s < route.pinStart[7] - 175 || s > route.pinStart[12] - 235) return false; const rd = G.roadDistance(x, z); if (rd > 118) return false; return noise2(x / 74 + 50, z / 74 + 4) > 0.4 - (rd < 40 ? 0.06 : 0) && G.terrain.steepness(x, z) < 0.24; }
 
+/** Kerala's flowering trees, in loose groups below the mist: 2 gulmohar, 3 konna, 4 poomaruthu, 0 = green */
+const SHOW = { highway: 0.16, village: 0.2, river: 0.06, tea: 0.07 };
+function flowering(kind, x, z, ph) { if (kind !== 'broadA' && kind !== 'broadB') return 0; const q = (ph * 97.13) % 1, k = noise2(x / 70 + 13, z / 70 + 5); if (q > (SHOW[zoneAt(route.nearest(x, z)?.s ?? 0)] || 0) * (k > 0.45 ? 1.8 : 0.5)) return 0; return 2 + (((k * 9.7 + (ph * 31.7) % 1) | 0) % 3); }
+
 export async function plantForest(G, models, pause) {
   const lists = {}; for (const k of CELLS) lists[k] = new Items(); const far = new Items(), B = G.bounds, r = rng(20260101);
-  const place = (kind, x, z, y, yaw, sc, tall, hue, light, ph) => { const sink = 0.12 + 0.25 * sc; lists[kind].add(x, y - sink, z, yaw, sc, sc * tall, 0, 0, hue, light, ph); far.add(x, y - sink, z, 0, sc, sc * tall, 0, 0, hue, light, ph, CELLS.indexOf(kind) + ((ph * 4) | 0) / 4); };
+  const place = (kind, x, z, y, yaw, sc, tall, hue, light, ph) => { hue = flowering(kind, x, z, ph) || hue; const sink = 0.12 + 0.25 * sc; lists[kind].add(x, y - sink, z, yaw, sc, sc * tall, 0, 0, hue, light, ph); far.add(x, y - sink, z, 0, sc, sc * tall, 0, 0, hue, light, ph, CELLS.indexOf(kind) + ((ph * 4) | 0) / 4); };
   const pick = (k, q) => { let sum = 0; for (const a of k) sum += a[1]; q *= sum; for (const a of k) { q -= a[1]; if (q <= 0) return a; } return k[0]; };
   // Two passes: a fine grid close to the road, a coarse one on the hillsides behind
   for (const [cell, d0, d1] of [[5.2, 0, 62], [9.2, 62, 170], [13, 170, 999]]) {

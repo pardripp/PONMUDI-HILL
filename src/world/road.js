@@ -31,11 +31,12 @@ const SURFACE = /* glsl */`
     T = mix(T, vec3(0.56, 0.55, 0.50) * (0.78 + 0.5 * A.g), line * wear * mix(0.86, 0.72, wet));
     // --- water: a damp film everywhere, puddles only in the hollows and wheel ruts
     vec3 q3 = texture2D(gNoise, vec2(o * 0.040, s * 0.017) + 0.15, 2.5 * gFar).rgb; float low = q3.r * 0.74 + q3.g * 0.10 + q1.r * 0.13 / (1.0 + dist * 0.03) + 0.065 * gFar + track * 0.055 - An.b * 0.05 * near, pud = smoothstep(0.725 - 0.085 * wet, 0.80 - 0.085 * wet + 0.11 * gFar, low) * smoothstep(0.35, 0.65, wet) * (1.0 - 0.5 * gFar);
-    float damp = wet * clamp(0.50 + 0.6 * (q1.b - 0.35) + smoothstep(0.50, 0.68, low) * 0.6, 0.0, 1.0), r = 0.93 - 0.10 * track - 0.42 * damp; T *= 1.0 - 0.42 * damp;
+    float damp = wet * clamp(0.50 + 0.6 * (q1.b - 0.35) + smoothstep(0.50, 0.68, low) * 0.6, 0.0, 1.0), r = 0.93 - 0.10 * track - (0.56 + 0.10 * uAtm[5].z) * damp; T *= 1.0 - 0.46 * damp;
     vec3 tn = N + vec3(An.x * 2.0 - 1.0, 0.0, 1.0 - An.y * 2.0) * 0.85 * near * (1.0 - 0.55 * damp); r = min(1.0, r + 0.10 * (1.0 - near) * (1.0 - wet));
-    if (pud > 0.0) { vec2 rp = vec2(0.0); if (uAtm[5].z > 0.02 && dist < 30.0) { vec2 c = floor(gP.xz * 3.0), f = fract(gP.xz * 3.0) - 0.5; float h = fract(sin(dot(c, vec2(12.99, 78.23))) * 43758.5), t = fract(uAtm[5].x * 1.4 + h), d = length(f); rp = f / max(d, 0.01) * sin((d - t * 0.5) * 60.0) * exp(-abs(d - t * 0.5) * 22.0) * (1.0 - t) * uAtm[5].z * 0.5; }
-      T *= mix(1.0, 0.50, pud); r = mix(r, mix(0.07, 0.42, gFar), pud); tn = mix(tn, N + vec3(rp.x, 0.0, rp.y), pud); }
-    C = mix(C, T, tar); R = mix(R, r, tar); Nw = mix(Nw, tn, tar); AO = mix(1.0, 0.92, tar); SP = mix(SP, max(0.32 + 0.38 * damp, pud), tar);
+    vec2 rp = vec2(0.0); if (uAtm[5].z > 0.02 && dist < 30.0) { vec2 c = floor(gP.xz * 3.0), f = fract(gP.xz * 3.0) - 0.5; float h = fract(sin(dot(c, vec2(12.99, 78.23))) * 43758.5), t = fract(uAtm[5].x * 1.4 + h), d = length(f); rp = f / max(d, 0.01) * sin((d - t * 0.5) * 60.0) * exp(-abs(d - t * 0.5) * 22.0) * (1.0 - t) * uAtm[5].z * 0.5; }
+    tn += vec3(rp.x, 0.0, rp.y) * 0.5 * damp; r = mix(r, 0.2, 0.5 * length(rp) * damp); // drops land on the wet tar too
+    if (pud > 0.0) { T *= mix(1.0, 0.50, pud); r = mix(r, mix(0.07, 0.42, gFar), pud); tn = mix(tn, N + vec3(rp.x, 0.0, rp.y), pud); }
+    C = mix(C, T, tar); R = mix(R, r, tar); Nw = mix(Nw, tn, tar); AO = mix(1.0, 0.92, tar); SP = mix(SP, max(0.32 + (0.38 + 0.40 * uAtm[5].z) * damp, pud), tar);
   }
   Nw = normalize(Nw);
 `;

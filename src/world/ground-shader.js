@@ -6,7 +6,7 @@ uniform mediump sampler2DArray gCol, gNrm; uniform sampler2D gNoise;
 varying vec3 gP;
 //                              grass shola litter soil gravel moss laterite rock
 const float gScale[8] = float[8](0.40, 0.30, 0.42, 0.40, 0.50, 0.40, 0.26, 0.17);
-const vec3 gTint[8] = vec3[8](vec3(0.86, 0.99, 0.72), vec3(1.10, 1.04, 0.80), vec3(0.60, 0.66, 0.54), vec3(0.62, 0.58, 0.56), vec3(0.80, 0.76, 0.72), vec3(0.84, 0.95, 0.74), vec3(0.62, 0.72, 0.82), vec3(0.58, 0.60, 0.58));
+const vec3 gTint[8] = vec3[8](vec3(0.86, 0.99, 0.72), vec3(0.92, 1.08, 0.74), vec3(0.60, 0.66, 0.54), vec3(0.62, 0.58, 0.56), vec3(0.80, 0.76, 0.72), vec3(0.84, 0.95, 0.74), vec3(0.62, 0.72, 0.82), vec3(0.58, 0.60, 0.58));
 const float gRough[8] = float[8](0.86, 0.88, 0.84, 0.90, 0.86, 0.88, 0.92, 0.72);
 struct Ground { vec3 c, n; float r, w; };
 float gFar, gCalm; vec2 gWarp;

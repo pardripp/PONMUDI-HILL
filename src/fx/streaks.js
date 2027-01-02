@@ -43,12 +43,12 @@ export function createRain(light, max = 2600) {
         vec3 box = vec3(2.0, 1.25, 2.0) * reach, w = mod(aSeed.xyz * box + uDrift * (0.88 + 0.24 * aSeed.w) - uCam, box) - box * 0.5 + uCam; // fixed in the world, repeated around the eye
         vec3 rel = (uFall * (0.88 + 0.24 * aSeed.w) - uVel) * 0.028; float len = length(rel); rel *= min(1.0, 0.8 / len); // what the eye smears together
         vec4 a = viewMatrix * vec4(w, 1.0), b = viewMatrix * vec4(w - rel, 1.0); float z = -a.z; vec2 pa = a.xy / max(z, 0.05), pb = b.xy / max(-b.z, 0.05), d = pa - pb; float L = length(d); d = L > 0.0001 ? d / L : vec2(0.0, 1.0);
-        float real = 0.0022, wide = max(real, z * 0.0011); vec4 mvPosition = mix(b, a, position.y * 0.5 + 0.5); mvPosition.xy += vec2(-d.y, d.x) * position.x * wide;
+        float real = 0.0022, wide = max(real, z * 0.0014); vec4 mvPosition = mix(b, a, position.y * 0.5 + 0.5); mvPosition.xy += vec2(-d.y, d.x) * position.x * wide;
         vP = position.xy; vA = (real / wide * 0.6 + 0.4) * smoothstep(uClear, uClear + 0.9, z) * (1.0 - smoothstep(reach * 0.6, reach, length(w - uCam))) * step(aSeed.w, uAmount * 1.2);
         gl_Position = vA <= 0.001 || -b.z < 0.1 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition; ${FOG_V}
       }`,
     fragmentShader: `${FOG_FP}
-      varying vec2 vP; varying float vA; void main() { /* multisampling can push vP past the edge, hence max() */ float a = max(0.0, 1.0 - vP.x * vP.x) * (1.0 - smoothstep(0.35, 1.0, abs(vP.y))) * vA * 0.62; gl_FragColor = vec4(uAir * 1.7 + uSun * 0.15, a); ${FINISH} }` });
+      varying vec2 vP; varying float vA; void main() { /* multisampling can push vP past the edge, hence max() */ float a = max(0.0, 1.0 - vP.x * vP.x) * (1.0 - smoothstep(0.35, 1.0, abs(vP.y))) * vA * 0.85; gl_FragColor = vec4(uAir * 1.7 + uSun * 0.15, a); ${FINISH} }` });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 11; mesh.name = 'fx-rain'; const prev = new THREE.Vector3(1e9, 0, 0), v = new THREE.Vector3();
   return {
     mesh, setCount(k) { geo.instanceCount = Math.round(max * k); },

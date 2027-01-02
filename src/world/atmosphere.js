@@ -8,18 +8,31 @@ import { nightMist } from '../modes/rules.js';
 /** Shared uniform, eight vec4s, handed to every material by reference:
  *  0 cool horizon colour | 1 colour toward the sun | 2 mist colour, w = height of the mist layer (m)
  *  3 haze density, 1/haze height, mist layer density, 1/mist layer height | 4 sun direction, w = even mist density
- *  5 time, wetness, rain, sea-of-cloud opacity | 6 sun colour x strength, w = cloud cover | 7 x = night (0 day, 1 night) */
+ *  5 time, wetness, rain, sea-of-cloud opacity | 6 sun colour x strength, w = cloud cover
+ *  7 x = night (0 day, 1 night), y = depth of the cloud shadows on the land, z = how patchy the mist is */
 export const ATM = new Float32Array(32);
 
 export const ATM_GLSL = /* glsl */`
 uniform vec4 uAtm[8];
 // density that halves with height, integrated along the view ray (as a fraction of its length)
 float atmLayer(float y0, float dy, float level, float k) { float a = clamp((level - y0) * k, -30.0, 4.5), t = clamp(dy * k, -30.0, 30.0); return exp(a) * (abs(t) < 0.001 ? 1.0 : (1.0 - exp(-t)) / t); }
+// Mist comes in banks that drift with the wind. Measured at most 80 m out, so sky and land at the end of a ray always agree
+float atmBanks(vec3 v, float d) {
+  vec2 p = cameraPosition.xz + v.xz * min(d, 80.0) * 0.6; float t = uAtm[5].x, h = cameraPosition.y + v.y * min(d, 80.0) * 0.6;
+  float n = sin(p.x * 0.046 + t * 0.13 + 1.7 * sin(p.y * 0.031 - t * 0.08)) * sin(p.y * 0.053 - t * 0.10 + h * 0.07 + 1.4 * sin(p.x * 0.027 + 2.0)) + 0.4 * sin(p.x * 0.11 - p.y * 0.09 + h * 0.16 + t * 0.21);
+  return 1.0 + uAtm[7].z * n * smoothstep(4.0, 40.0, d);
+}
+// 1 = open sun, less = under a passing cloud. Seen from the summit, the shadows slide over the hills
+float atmShade(vec3 w) {
+  vec2 q = (w.xz + vec2(6.5, 2.6) * uAtm[5].x) * 0.0105; float n = sin(q.x + 1.9 * sin(q.y * 0.7 + 1.0)) + sin(q.y * 1.1 + 1.6 * sin(q.x * 0.6)) + 0.45 * sin(q.x * 2.3 - q.y * 1.9);
+  return 1.0 - uAtm[7].y * smoothstep(0.25, 1.35, n);
+}
 // rgb = colour of the air along this ray (world space, from the camera), a = how much of it covers what is behind
 vec4 atmFog(vec3 ray) {
   float d = length(ray); vec3 v = ray / max(d, 0.0001);
   float th = uAtm[3].x * atmLayer(0.0, ray.y, 0.0, uAtm[3].y) * d;
   float tm = (uAtm[4].w * atmLayer(0.0, ray.y, 0.0, 0.009) + uAtm[3].z * atmLayer(cameraPosition.y, ray.y, uAtm[2].w, uAtm[3].w)) * d;
+  if (uAtm[7].z > 0.01) tm *= atmBanks(v, d);
   float sun = max(dot(v, uAtm[4].xyz), 0.0), s2 = sun * sun;
   vec3 air = mix(uAtm[0].rgb, uAtm[1].rgb, s2 * s2 * s2 * 0.80 + s2 * 0.08), mist = uAtm[2].rgb * (0.92 + 0.3 * s2 * sun);
   return vec4(mix(air, mist, clamp(tm / (th + tm + 0.0001), 0.0, 1.0)), 1.0 - exp(-min(th + tm, 40.0)));
@@ -35,6 +48,8 @@ export function patchFog() {
   C.fog_fragment = '#if defined( USE_FOG ) && ! defined( ATM_DONE )\n atmApply( gl_FragColor );\n#endif';
   THREE.UniformsLib.fog.uAtm = { value: ATM };
   for (const k in THREE.ShaderLib) { const u = THREE.ShaderLib[k].uniforms; if (u && u.fogColor) u.uAtm = { value: ATM }; }
+  const info = 'getDirectionalLightInfo( directionalLight, directLight );';
+  C.lights_fragment_begin = C.lights_fragment_begin.replace(info, `${info}\n#ifdef USE_FOG\n if ( uAtm[ 7 ].y > 0.01 ) directLight.color *= atmShade( cameraPosition + vFogRay );\n#endif`);
   // Shadows fade out toward the edge of the shadow map instead of ending in a line
   const a = 'return mix( 1.0, shadow, shadowIntensity );', b = 'vec2 atmE = abs( shadowCoord.xy * 2.0 - 1.0 ); return mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.78, 0.98, max( atmE.x, atmE.y ) ) ) );';
   C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.split(a).join(b);
@@ -90,9 +105,10 @@ export function createAtmosphere(ctx) {
       ATM[16] = env.sunDir.x; ATM[17] = env.sunDir.y; ATM[18] = env.sunDir.z; ATM[19] = cur.mist;
       ATM[20] = time % 3600; ATM[21] = cur.wet; ATM[22] = cur.rain; ATM[23] = smoothstep(route.pinEnd[17] + 20, route.pinStart[19], q);
       put(24, sunCol, cur.sun); ATM[27] = cur.cover;
+      const lite = ctx.quality.name === 'low'; ATM[29] = env.night || lite ? 0 : 0.62 * smoothstep(0.5, 0.9, cur.sun) * (1 - m); ATM[30] = lite ? 0 : 0.5 * smoothstep(0.02, 0.35, m);
       if (env.night) { // moonlight: the same air, a small part of the light, and fog that comes and goes in patches
         const fog = nightMist(q) * smoothstep(40, 400, q); cur.mist = Math.max(cur.mist * 0.55, cur.mist + (fog - cur.mist) * k); ATM[19] = cur.mist; ATM[28] = 1; env.mist = clamp(cur.mist / 0.018, 0, 1); env.rain = cur.rain * 0.5;
-        ATM[0] = 0.020; ATM[1] = 0.030; ATM[2] = 0.050; ATM[4] = 0.050; ATM[5] = 0.062; ATM[6] = 0.090; ATM[8] = 0.040; ATM[9] = 0.050; ATM[10] = 0.066; put(24, moonCol, 0.10); ATM[27] = Math.min(cur.cover, 0.5); } else ATM[28] = 0;
+        ATM[0] = 0.019; ATM[1] = 0.030; ATM[2] = 0.056; ATM[4] = 0.064; ATM[5] = 0.082; ATM[6] = 0.120; ATM[8] = 0.044; ATM[9] = 0.058; ATM[10] = 0.082; put(24, moonCol, 0.14); ATM[27] = Math.min(cur.cover, 0.5); } else ATM[28] = 0;
       scene.fog.color.setRGB(ATM[8], ATM[9], ATM[10]);
     },
   });

@@ -6,22 +6,35 @@ import { ATM, ATM_GLSL } from './atmosphere.js';
 
 const SKY_GLSL = /* glsl */`
 uniform sampler2D tCloud; uniform float uEnv; varying vec3 vDir;
-// x = opacity, y = thickness. Mip bias keeps the painted noise soft: clouds have no crisp pixels
-vec2 cloud(vec2 p, float cover) { float a = texture2D(tCloud, p, 2.4).r, b = texture2D(tCloud, p * 2.3 + 0.37, 2.2).r, c = texture2D(tCloud, p * 6.1 + 0.11, 1.8).r, d = a * 0.62 + b * 0.27 + c * 0.13; return vec2(smoothstep(0.98 - cover - 0.10, 0.98 - cover + 0.34, d), d); }
+// x = opacity, y = thickness. A little mip bias keeps the painted noise soft
+vec2 cloud(vec2 p, float cover) { float a = texture2D(tCloud, p, 1.6).r, b = texture2D(tCloud, p * 2.3 + 0.37, 1.4).r, c = texture2D(tCloud, p * 6.1 + 0.11, 1.2).r, d = a * 0.62 + b * 0.27 + c * 0.13; return vec2(smoothstep(0.98 - cover - 0.10, 0.98 - cover + 0.34, d), d); }
 float star(vec3 v) { vec3 p = v * 110.0, c = floor(p), f = fract(p) - 0.5; float h = fract(sin(dot(c, vec3(12.99, 78.23, 37.72))) * 43758.5); vec3 o = (vec3(fract(h * 91.7), fract(h * 47.3), fract(h * 23.1)) - 0.5) * 0.6; return step(0.955, h) * smoothstep(0.16, 0.0, length(f - o)) * (0.3 + 0.7 * fract(h * 613.0)) * (0.8 + 0.2 * sin(uAtm[5].x * 2.0 + h * 400.0)); }
+// The Milky Way: a broad ragged band of light with a dark lane down the middle
+vec3 milky(vec3 v) {
+  const vec3 pole = vec3(0.62, 0.38, -0.686); float d = dot(v, pole); vec2 p = vec2(dot(v, vec3(0.742, 0.0, 0.670)), dot(v, vec3(-0.255, 0.925, 0.282)));
+  float n = (texture2D(tCloud, p * 0.55 + 0.2, 2.5).r + texture2D(tCloud, p.yx * 0.6 + 0.7, 2.5).r) * 0.5, f = (texture2D(tCloud, p * 1.3 + 0.6, 2.0).r + texture2D(tCloud, p.yx * 1.5 + 0.1, 2.0).r) * 0.5, band = exp(-d * d * 26.0), lane = exp(-pow((d + (n - 0.5) * 0.22) * 15.0, 2.0)) * smoothstep(0.35, 0.65, f);
+  return (vec3(0.055, 0.060, 0.085) + vec3(0.05, 0.03, 0.015) * n) * band * (0.35 + 4.0 * n * f) * (1.0 - 0.75 * lane);
+}
 vec3 nightSky(vec3 v) {
-  float up = max(v.y, 0.0), m = max(dot(v, uAtm[4].xyz), 0.0), t = uAtm[5].x; vec3 c = mix(vec3(0.030, 0.044, 0.075), vec3(0.004, 0.008, 0.022), pow(up, 0.45));
+  float up = max(v.y, 0.0), m = max(dot(v, uAtm[4].xyz), 0.0), t = uAtm[5].x; vec3 c = mix(vec3(0.040, 0.062, 0.110), vec3(0.006, 0.013, 0.036), pow(up, 0.45));
   float face = smoothstep(0.99962, 0.99975, m), k = 0.0; vec2 q = v.xz / (v.y + 0.16); if (v.y > 0.0) k = cloud(q * 0.20 + vec2(t * 0.0011, t * 0.0004), uAtm[6].w).x * smoothstep(0.015, 0.16, v.y);
-  c += uEnv > 0.5 ? vec3(0.0) : vec3(0.85, 0.9, 1.0) * star(v) * 3.2 * smoothstep(0.02, 0.25, v.y); c = mix(c, vec3(0.030, 0.036, 0.050) + vec3(0.10, 0.11, 0.13) * pow(m, 24.0), k * 0.85);
+  c += uEnv > 0.5 ? vec3(0.0) : vec3(0.85, 0.9, 1.0) * (star(v) * 3.6 + star(v.zxy * 1.9 + 3.0) * 1.3) * smoothstep(0.02, 0.25, v.y) + milky(v) * smoothstep(0.02, 0.35, v.y); c = mix(c, vec3(0.030, 0.036, 0.050) + vec3(0.10, 0.11, 0.13) * pow(m, 24.0), k * 0.85);
   c += vec3(0.62, 0.72, 0.95) * (pow(m, 900.0) * 0.16 + pow(m, 60.0) * 0.035); if (uEnv < 0.5) c = mix(c, vec3(1.5, 1.45, 1.3) * (0.80 + 0.25 * texture2D(tCloud, v.xy * 22.0, 1.0).r), face * (1.0 - k * 0.8));
   vec4 f = atmFog(vec3(v.x, max(v.y, 0.0), v.z) * 9000.0); return mix(c, f.rgb, f.a * (1.0 - face * 0.5));
 }
+float heapTop(float az, float cover) { float a = az * 96.0, i = floor(a), f = a - i; f = f * f * (3.0 - 2.0 * f); float h = mix(textureLod(tCloud, vec2((i + 0.5) / 32.0, 0.31), 5.0).r, textureLod(tCloud, vec2((i + 1.5) / 32.0, 0.31), 5.0).r, f); return 0.015 + 0.19 * smoothstep(0.40, 0.74, h) * (0.5 + cover); }
+float puffs(vec2 p) { return textureLod(tCloud, p, 3.0).r * 0.55 + textureLod(tCloud, p * 3.0 + 0.23, 2.5).r * 0.30 + textureLod(tCloud, p * 7.0 + 0.61, 2.0).r * 0.15; }
 vec3 skyColor(vec3 v) {
   if (uAtm[7].x > 0.5) return nightSky(v);
   float up = max(v.y, 0.0), sun = max(dot(v, uAtm[4].xyz), 0.0), t = uAtm[5].x, cover = uAtm[6].w;
   vec3 c = mix(vec3(0.42, 0.60, 0.80), vec3(0.085, 0.205, 0.47), pow(up, 0.50)); // horizon to zenith
   c = mix(c, vec3(1.55, 1.12, 0.66), pow(sun, 6.0) * 0.50) + uAtm[6].rgb * (pow(sun, 48.0) * 0.55 + pow(sun, 700.0) * 5.0);
   if (v.y > 0.0) {
+    // far cumulus heaped along the horizon: round tops in the light, flat grey bases
+    float az = atan(v.x, v.z) * 0.15915494 + t * 0.00002; vec2 hp = vec2(az * 6.0, v.y * 1.0);
+    float topY = heapTop(az, cover); if (v.y < topY * 1.45) { float puff = puffs(hp), edge = topY * (0.50 + 0.95 * puff) - v.y, k0 = smoothstep(-0.002, 0.026, edge) * smoothstep(0.03, 0.09, topY) * smoothstep(-0.01, 0.05, v.y);
+    float shine = clamp(0.46 + (puff - puffs(hp + vec2(0.010, 0.020))) * 2.6 + 0.35 * smoothstep(0.07, 0.0, edge), 0.0, 1.0); vec3 hc = mix(vec3(0.50, 0.58, 0.70), vec3(1.14, 1.04, 0.92), shine) * (1.0 + 0.5 * pow(sun, 8.0));
+    c = mix(c, hc, k0 * 0.72); }
     vec2 q = v.xz / (v.y + 0.16); float fade = smoothstep(0.015, 0.16, v.y);
     float ci = texture2D(tCloud, q * 0.11 + vec2(t * 0.0004, 0.2), 2.0).b; c = mix(c, vec3(1.0, 0.95, 0.88) * (0.85 + 0.6 * pow(sun, 8.0)), smoothstep(0.45, 0.95, ci) * 0.45 * fade);
     vec2 p = q * 0.20 + vec2(t * 0.0011, t * 0.0004); vec2 k = cloud(p, cover); float toSun = cloud(p + uAtm[4].xz * 0.03, cover).y;
@@ -59,7 +72,7 @@ export function createSky(ctx, tCloud) {
       void main() { float e = 26.0, h = den(vP.xz); vec3 n = normalize(vec3(h - den(vP.xz + vec2(e, 0.0)), e * 1.7, h - den(vP.xz + vec2(0.0, e)))); vec3 ray = vP - cameraPosition; float d = length(ray); vec3 v = ray / d;
         float l = clamp(dot(n, uAtm[4].xyz) * 0.75 + 0.32, 0.0, 1.0), hollow = smoothstep(28.0, 66.0, h), sun = max(dot(v, uAtm[4].xyz), 0.0);
         vec3 c = mix(vec3(0.58, 0.65, 0.75), vec3(1.12, 1.00, 0.87), l * (0.55 + 0.45 * hollow)) + vec3(1.0, 0.75, 0.45) * pow(sun, 8.0) * 0.35;
-        float far = smoothstep(0.10, 0.92, 1.0 - exp(-d * 0.00058)); vec4 air = atmFog(vec3(v.x, 0.0, v.z) * 9000.0); c = mix(c * (1.0 - 0.955 * uAtm[7].x), air.rgb, far);
+        float far = smoothstep(0.10, 0.92, 1.0 - exp(-d * 0.00058)); vec4 air = atmFog(vec3(v.x, 0.0, v.z) * 9000.0); c = mix(c, vec3(0.075, 0.095, 0.145) * (0.45 + 0.9 * l) + vec3(0.10, 0.12, 0.17) * pow(sun, 8.0), uAtm[7].x); c = mix(c, air.rgb, far);
         float a = uAtm[5].w * smoothstep(40.0, 150.0, d) * smoothstep(-2.0, 26.0, cameraPosition.y - vP.y);
         gl_FragColor = vec4(c, a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }` });
   const sea = new THREE.Mesh(g, seaMat); sea.frustumCulled = false; sea.renderOrder = 60; sea.visible = false; sea.name = 'cloud-sea'; scene.add(sea);

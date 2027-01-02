@@ -2,7 +2,7 @@
 // 60 metres. Corners that share a small cube, a colour and a facing become one corner, and everything hard (body, wheels,
 // lamps) becomes one mesh, so a far vehicle costs about a fifth of the triangles and a third of the draw calls.
 import * as THREE from 'three';
-import { materials, FINISH, FINISH_COUNT } from './materials.js';
+import { FINISH, FINISH_COUNT } from './materials.js';
 import { PEOPLE } from './people.js';
 
 /** From how many metres they are drawn simple, and simplest */
@@ -30,8 +30,8 @@ export function simplify(parts, cell, picture = false) {
 const made = new WeakMap(), from = (key, make) => { let g = made.get(key); if (!g) made.set(key, g = make()); return g; };
 /** Gives a traffic model its far versions. They switch by themselves, by how large the vehicle is on the screen. */
 export function addFar(model, ctx) {
-  const lib = materials(), hard = [], folk = [], gone = [], all = []; model.object.updateMatrixWorld(true);
-  model.object.traverse((m) => { if (!m.isMesh) return; if (m.isSkinnedMesh) return; const lamp = m.userData.lamp; if (lamp?.mesh === m) { hard.push(m); gone.push(m); } else if (lamp) return; else if (m.material === lib.uber || m.material === lib.uberTwo) { hard.push(m); all.push(m); } else if (m.material === PEOPLE.crowd) folk.push(m); });
+  const hard = [], folk = [], gone = [], all = []; model.object.updateMatrixWorld(true);
+  model.object.traverse((m) => { if (!m.isMesh) return; if (m.isSkinnedMesh) return; const lamp = m.userData.lamp; if (lamp?.mesh === m) { hard.push(m); gone.push(m); } else if (lamp) return; else if (m.userData.load) return; else if (/^veh-uber/.test(m.material.name)) { hard.push(m); all.push(m); } else if (m.material === PEOPLE.crowd) folk.push(m); });
   const main = all.reduce((a, b) => (!a || b.geometry.index.count > a.geometry.index.count ? b : a), null); if (!main) return model;
   const root = main.parent, back = root.matrixWorld.clone().invert(), rel = (m) => ({ geo: m.geometry, matrix: new THREE.Matrix4().multiplyMatrices(back, m.matrixWorld), lens: m.userData.lamp?.mesh === m ? m.userData.lamp.k : null });
   const L = [0.08, 0.19].map((cell, k) => {
@@ -40,7 +40,7 @@ export function addFar(model, ctx) {
     for (const o of list) { o.visible = false; (o.userData.at || root).add(o); } return list;
   });
   const near = [...all, ...folk], move = model.update, eye = new THREE.Vector3(), me = new THREE.Vector3(); let now = 0;
-  const show = (k) => { if (k === now) return; now = k; for (const m of near) m.visible = !k; for (const m of gone) m.visible = !k; L.forEach((l, j) => { for (const m of l) m.visible = k === j + 1; }); model.riderDetail?.(k); };
+  const show = (k) => { if (k === now) return; now = k; for (const m of near) m.visible = !k; for (const m of gone) m.visible = !k; L.forEach((l, j) => { for (const m of l) m.visible = k === j + 1; }); model.riderDetail?.(k); for (const m of root.children) if (m.userData.load) m.visible = m.userData.on && k < 2; };
   model.update = (dt, vs) => { const cam = ctx?.camera; if (cam) { const e = AT[ctx.quality?.name] || AT.high, d = eye.setFromMatrixPosition(cam.matrixWorld).distanceTo(me.copy(model.object.position)) * Math.tan((cam.fov || 60) * Math.PI / 360) / 0.577, slack = (k) => (now > k ? 0.92 : 1); show(d > e[1] * slack(1) ? 2 : d > e[0] * slack(0) ? 1 : 0); } move(dt, vs); };
   Object.defineProperty(model, 'level', { get: () => now }); model.show = show; model.hard = [main, ...L.map((l) => l[0])]; return model;
 }

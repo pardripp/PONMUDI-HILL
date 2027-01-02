@@ -131,9 +131,9 @@ function build(key, hi, k) {
 }
 const place2 = (m) => mirrored(m).build();
 
-let plainFolk = false; // on Low the passengers behind the glass are the simple ones: thirty of them would outweigh the bus
+let plainFolk = false; // below High the passengers behind the glass are the simple ones: thirty of them would outweigh the bus
 export function createBus(kind, { player = false, seed = 1, ctx = null } = {}) {
-  const hi = kind === 'ksrtc'; plainFolk = ctx?.quality?.name === 'low'; const B = build(hi ? 'ksrtc' : 'bus' + seed % 3, hi, seed % 3), g = B.g, lib = materials(), object = new THREE.Group(), body = new THREE.Group(); object.add(body);
+  const hi = kind === 'ksrtc'; plainFolk = ctx?.quality?.name !== 'high'; const B = build(hi ? 'ksrtc' : 'bus' + seed % 3, hi, seed % 3), g = B.g, lib = materials(), object = new THREE.Group(), body = new THREE.Group(); object.add(body);
   const mesh = (q, mat, parent, shadow = true) => { const o = new THREE.Mesh(q, mat); o.castShadow = shadow; o.receiveShadow = true; parent.add(o); return o; };
   mesh(g.m, lib.uberTwo, body); mesh(g.deco, B.sheet.mat, body, false); if (g.folk) mesh(g.folk, PEOPLE.crowd, body, false); const glass = mesh(g.glass, hi ? lib.clear : lib.glass, body, false); glass.renderOrder = SEE.glass; if (hi) mesh(g.inner, lib.uber, body);
   const front = [1, -1].map((s) => { const h = new THREE.Group(); h.position.set(s * 1.03, WR, ZF); object.add(h); const w = mesh(s > 0 ? g.wf : g.wfR, lib.uber, h, hi); return { h, w }; }), rear = hi ? [1, -1].map((s) => { const w = mesh(s > 0 ? g.wr : g.wrR, lib.uber, object); w.position.set(s * 0.93, WR, ZR); return w; }) : [mesh(g.rear, lib.uber, object, false)]; if (!hi) rear[0].position.set(0, WR, ZR); for (const w of [...rear, ...front.map((f) => f.w)]) w.userData.wheel = 1;

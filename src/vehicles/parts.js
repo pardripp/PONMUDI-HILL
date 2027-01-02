@@ -245,7 +245,8 @@ export function quad(c, right, up) {
 /** Collects parts into one mesh. `ink(colour, finish)` sets the paint for the parts that follow. */
 export class Mesher {
   constructor() { this.p = []; this.n = []; this.c = []; this.t = []; this.i = []; this.col = new THREE.Color(1, 1, 1); this.fin = 0; this.stack = []; this.base = null; }
-  ink(color, finish = 'plastic') { this.col.set(color); this.fin = FINISH[finish]; if (this.fin === undefined) throw new Error('unknown finish ' + finish); return this; }
+  /** The colour 'tint' is white paint that each passing vehicle colours itself: see vary.js */
+  ink(color, finish = 'plastic') { if (color === 'tint') { color = '#fff'; finish = finish === 'enamel' ? 'flat' : 'coat'; } this.col.set(color); this.fin = FINISH[finish]; if (this.fin === undefined) throw new Error('unknown finish ' + finish); return this; }
   /** Everything added inside fn is moved by `opts` (same options as place). */
   group(opts, fn) { const old = this.base, m = matrix(opts); this.base = old ? old.clone().multiply(m) : m; fn(this); this.base = old; return this; }
   /** Add a part. opts: at, rot, scale, both (also mirrored to the other side), rect ([u0,v0,u1,v1] for textured parts). */

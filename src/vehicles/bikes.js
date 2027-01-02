@@ -6,7 +6,8 @@
 //       rear wheel (stays on the road)
 //       rider  skinned body, solved after the machine has moved
 import * as THREE from 'three';
-import { materials } from './materials.js';
+import { materials, ownCoat } from './materials.js';
+import { LOOKS, varied, signals } from './vary.js';
 import { bullet, commuter, scooter } from './bikemodels.js';
 import { Rider } from './rider.js';
 import { PEOPLE, personParts, bakePeople, windy } from './people.js';
@@ -42,12 +43,12 @@ const swing = (p, a) => { const c = Math.cos(a), s = Math.sin(a), x = p.x * c - 
 
 const pillionPose = (t) => { t.hip.set(0, 0.965, -0.56); t.pitch = 0.06; t.headYaw = 0.35; for (const s of [1, -1]) { const q = s > 0 ? 'L' : 'R'; t['grip' + q].set(s * 0.13, 1.06, -0.24); t['ankle' + q].set(s * 0.19, 0.47, -0.44); t['knee' + q].set(s * 0.45, 0.4, 0.8); } t.axisL.set(1, 0, 0); t.axisR.set(1, 0, 0); }, pillions = new Map();
 export function createBike(kind, { player = false, seed = 1, ctx = null } = {}) {
-  let m, look, lite = false; const lib = materials();
+  let m, look, lite = false, own = null, lib = materials();
   if (kind === 'bullet') { m = model('bullet', bullet); look = RIDERS[0]; } else if (kind === 'splendor') { m = model('splendor', () => commuter({ hi: true })); look = RIDERS[1]; } else if (kind === 'scooty') { m = model('scooty', () => scooter({})); look = RIDERS[2]; } else {
-    lite = true; const c = seed % COMMUTERS.length, pil = seed % 3 === 0 ? (seed / 3 | 0) % PILLIONS.length : -1; look = TRAFFIC_RIDERS[(seed * 7 + 1) % TRAFFIC_RIDERS.length];
-    m = model(`bike${c}/${pil}`, () => detail(0.5, () => { const k = commuter({ ...COMMUTERS[c], hi: false, guard: pil >= 0 }); append(k.body, k.swing); k.swing = new Mesher(); append(k.fork, k.lower); k.lower = new Mesher(); const am = k.amberR; for (let i = 0; i < am.c.length; i += 3) { am.c[i] = 0.45; am.c[i + 1] = 0.12; am.c[i + 2] = 0.01; } append(k.body, am); k.amberR = new Mesher(); k.forkArt = new Mesher(); if (pil >= 0 && !PEOPLE.ready) Rider.bake(k.body, PILLIONS[pil], pillionPose); return k; }));
+    lite = true; own = ownCoat(); lib = { ...lib, uber: own.material }; const scoot = seed % 13 > 6, c = seed % COMMUTERS.length, pil = !scoot && seed % 3 === 0 ? (seed / 3 | 0) % PILLIONS.length : -1; look = TRAFFIC_RIDERS[(seed * 7 + 1) % TRAFFIC_RIDERS.length];
+    m = model(scoot ? 'scooter' : `bike${c}/${pil}`, () => detail(0.5, () => { const k = scoot ? scooter({ color: 'tint', hi: false }) : commuter({ ...COMMUTERS[c], color: 'tint', hi: false, guard: pil >= 0 }); append(k.body, k.swing); k.swing = new Mesher(); append(k.fork, k.lower); k.lower = new Mesher(); const am = k.amberR; for (let i = 0; i < am.c.length; i += 3) { am.c[i] = 0.45; am.c[i + 1] = 0.12; am.c[i + 2] = 0.01; } append(k.body, am); k.amberR = new Mesher(); k.forkArt = new Mesher(); if (pil >= 0 && !PEOPLE.ready) Rider.bake(k.body, PILLIONS[pil], pillionPose); return k; }));
   }
-  let pilGeo = null; if (lite && PEOPLE.ready && seed % 3 === 0) { const w = ['amma', 'chechi', 'kutty', 'sir'][(seed / 3 | 0) % 4]; pilGeo = pillions.get(w); if (!pilGeo) pillions.set(w, pilGeo = bakePeople([{ person: w, lod: 1, pose: (t) => { pillionPose(t); t.axisL.set(0.24, 0, -0.97); t.axisR.set(0.24, 0, 0.97); } }])); }
+  let pilGeo = null; if (lite && PEOPLE.ready && seed % 3 === 0 && seed % 13 <= 6) { const w = ['amma', 'chechi', 'kutty', 'sir'][(seed / 3 | 0) % 4]; pilGeo = pillions.get(w); if (!pilGeo) pillions.set(w, pilGeo = bakePeople([{ person: w, lod: 1, pose: (t) => { pillionPose(t); t.axisL.set(0.24, 0, -0.97); t.axisR.set(0.24, 0, 0.97); } }])); }
   const object = new THREE.Group(), tilt = new THREE.Group(), body = new THREE.Group(), pivot = new THREE.Group(), steer = new THREE.Group(), slide = new THREE.Group(), arm = new THREE.Group();
   object.add(tilt); tilt.add(body); body.add(pivot, arm); pivot.add(steer); steer.add(slide); pivot.position.set(...m.A); pivot.rotation.x = -m.rake; arm.position.set(...m.swing);
   const mesh = (g, mat, parent, shadow = true) => { if (!g) return null; const o = new THREE.Mesh(g, mat); o.castShadow = shadow; o.receiveShadow = true; parent.add(o); return o; }, G = m.g;
@@ -66,6 +67,7 @@ export function createBike(kind, { player = false, seed = 1, ctx = null } = {}) 
   const heave = new Spring(2.1, 0.32), pitch = new Spring(1.7, 0.42), torso = new Spring(1.5, 0.75), hop = new Spring(2.6, 0.4), side = new Spring(1.6, 0.7), look1 = new Spring(1.3, 0.85); let leanV = 0, steerV = 0, foot = 0, tuck = 0, sit = 0, fall = 0, fallDir = 1, time = (seed * 1.37) % 9, blink = 0, wasCrashed = false;
   const anchors = { cab: eyeRest.clone(), exhaust: [V(m.exhaust)], headlights: [V(m.lampF)], tails: [V(m.lampR)] }, rest = { e: V(m.exhaust), h: V(m.lampF), t: V(m.lampR) };
 
+  const signal = lite ? signals({ head: m.lampF, tail: m.lampR }, { wid: 0.52 }, body) : null;
   function update(dt, vs) {
     if (!(dt > 0)) dt = 0; dt = Math.min(dt, 0.1); time += dt; const sp = vs.speed || 0, as = Math.abs(sp), bump = clamp(vs.bump || 0, -40, 40), k = (n) => 1 - Math.exp(-n * dt);
     // fall over and get up again
@@ -81,7 +83,7 @@ export function createBike(kind, { player = false, seed = 1, ctx = null } = {}) 
     // steering: big at walking pace, tiny when fast (the bike turns by leaning)
     const st = steerV * lerp(0.4, 0.06, clamp(as / 9)) + (vs.slip || 0) * -clamp(leanV * 4, -1, 1) * 0.08 + c * fallDir * 0.45; steer.rotation.y = st; const wa = vs.wheelAngle || 0; wf.rotation.x = wa % (Math.PI * 2); wr.rotation.x = wa % (Math.PI * 2);
     // lamps
-    lampH.set(vs.headlights ? 0.85 : 0.22 * (lite ? 0 : 1), dt); lampT.set(vs.brake > 0.08 ? 1 : vs.headlights ? 0.4 : lite ? 0 : 0.12, dt); if (lampA) { blink = vs.indicate || vs.crashed ? (blink + dt) % 0.72 : 0; const on = (vs.indicate || vs.crashed) && blink < 0.38 ? 1 : 0; lampA[0].set(on, dt); lampA[1].set(on, dt); }
+    lampH.set(vs.headlights ? 0.85 : 0.22 * (lite ? 0 : 1), dt); signal?.(vs.indicate || 0, time); lampT.set(vs.brake > 0.08 ? 1 : vs.headlights ? 0.4 : lite ? 0 : 0.12, dt); if (lampA) { blink = vs.indicate || vs.crashed ? (blink + dt) % 0.72 : 0; const on = (vs.indicate || vs.crashed) && blink < 0.38 ? 1 : 0; lampA[0].set(on, dt); lampA[1].set(on, dt); }
     if (needle) needle.rotation.z = -(SWEEP.from + (SWEEP.to - SWEEP.from) * clamp(as * 3.6 / (kind === 'bullet' ? 120 : 100)) + buzz * 900) * Math.PI / 180;
 
     // ---- rider, solved in "upright" space: tilt space while riding, turning to world-up as he comes off
@@ -110,7 +112,8 @@ export function createBike(kind, { player = false, seed = 1, ctx = null } = {}) 
   const suit = lite && rider.meshes.person, full = suit && suit.geometry, plain = suit && personParts({ person: suit.material.name.replace('person-', ''), lod: 2, helmet: !!look.helmet }, false)[0].geo;
   /** Far away the rider is the simple figure too */
   const riderDetail = suit ? (far) => { suit.geometry = far ? plain : full; } : null;
-  return { object, anchors, update, rider, tilt, riderDetail, dispose() { rider.dispose(); object.clear(); } };
+  const vary = own ? varied(LOOKS[seed % 13 > 6 ? 'scooter' : 'bike'], own) : null;
+  return { object, anchors, update, rider, tilt, riderDetail, vary, dispose() { own?.drop(); rider.dispose(); object.clear(); } };
 }
 const IDLE = { speed: 0 };
 const w0 = new THREE.Vector3();

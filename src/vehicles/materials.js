@@ -174,7 +174,7 @@ export function materials() {
   for (const k in lampDefs) { const [c, e, p] = lampDefs[k]; lamp[k] = Array.from({ length: LEVELS }, (_, n) => lampGlass(new THREE.MeshStandardMaterial({ name: `veh-lamp-${k}-${n}`, color: c, emissive: e, emissiveIntensity: p * (n / (LEVELS - 1)) ** 1.6, roughness: k === 'head' ? 0.12 : 0.2, metalness: k === 'head' ? 0.82 : 0 }), k === 'head')); }
   const dot = glowTexture(), glow = {};
   for (const [k, c] of [['head', '#ffe9c4'], ['tail', '#ff2a14'], ['amber', '#ff8a1a'], ['rev', '#eef2ff']]) glow[k] = Array.from({ length: LEVELS }, (_, n) => new THREE.MeshBasicMaterial({ name: `veh-glow-${k}-${n}`, map: dot, color: c, transparent: true, opacity: 0.75 * (n / (LEVELS - 1)), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: true, side: THREE.DoubleSide }));
-  M = { uber, uberTwo, glass, clear, tint, lamp, glow, orm, LEVELS, extra: [], mine: new Map(), owned: [] };
+  M = { uber, uberTwo, glass, clear, tint, lamp, glow, orm, LEVELS, extra: [], mine: new Map(), owned: [], coats: [] };
   return M;
 }
 function glowTexture() {
@@ -195,10 +195,15 @@ export function decalMaterial(map, roughness = 0.5) { const m = new THREE.MeshSt
 /** Low quality drops the clearcoat layer (a second specular lobe per pixel). */
 export function setMaterialQuality(q) {
   const m = materials(), on = q?.name !== 'low';
-  for (const u of [m.uber, m.uberTwo, ...m.owned]) {
+  for (const u of [m.uber, m.uberTwo, ...m.owned, ...m.coats.map((c) => c.material)]) {
     if (!!u.defines.ROAD_LIFE !== on) { if (on) u.defines.ROAD_LIFE = 1; else delete u.defines.ROAD_LIFE; u.needsUpdate = true; }
     if (u.name.startsWith('veh-uber') && (u.clearcoat > 0) !== on) { u.clearcoat = on ? 1 : 0; u.clearcoatMap = on ? m.orm : null; u.needsUpdate = true; }
   }
 }
 /** Rain makes paint and rubber a little shinier. */
-export function setWetness(w) { const m = materials(), r = 1 - 0.3 * w; ROAD.uWet.value = ROAD.uLife.value.z = w; m.uber.roughness = m.uberTwo.roughness = r; }
+export function setWetness(w) { const m = materials(), r = 1 - 0.3 * w; ROAD.uWet.value = ROAD.uLife.value.z = w; m.uber.roughness = m.uberTwo.roughness = r; for (const c of m.coats) { c.material.roughness = r; c.life.z = w; } }
+/** A passing vehicle's own copy of the main material: its paint colour (on parts built with 'tint') and its dirt can change with every trip */
+export function ownCoat() {
+  const m = materials(), u = fresh(), material = weathered(m.uber.clone(), u), life = u.uLife.value, me = { material, life, paint(c) { u.uTint.value.set(c); }, dirt(dust, mud) { life.x = dust; life.y = mud; }, drop() { m.coats.splice(m.coats.indexOf(me), 1); material.dispose(); } };
+  material.name = 'veh-uber-coat'; if (!m.uber.defines.ROAD_LIFE) delete material.defines.ROAD_LIFE; life.z = ROAD.uWet.value; m.coats.push(me); return me;
+}

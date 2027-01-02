@@ -5,7 +5,8 @@ import { Mesher, hull, tube, rod, cyl, ball, rbox, box, extrude, latheZ, surf, q
 import { stations, shell, archEdge, archStations, wheelWell } from './shell.js';
 import { carWheel } from './wheels.js';
 import { cabin, autoTrim, jeepTrim, fender } from './trim.js';
-import { materials } from './materials.js';
+import { materials, ownCoat } from './materials.js';
+import { LOOKS, varied, signals } from './vary.js';
 import { smallSheet } from './art.js';
 import { createKaadan } from './kaadan.js';
 import { face } from './face.js';
@@ -13,12 +14,13 @@ import { PEOPLE, POSE, MEN, WOMEN, bakePeople } from './people.js';
 import { Spring, Lamp, clamp, lerp, follow } from './anim.js';
 import { SEE } from '../core/layers.js';
 
-const PAINT = ['#d6d6d1', '#8f1d1c', '#7f8a92', '#24476e', '#b9b09a', '#3d4247', '#5a2331', '#2f6a6c'];
 const both = { both: true };
-/** Three bodies: hatchback, saloon, tall van-like people carrier. z runs from the back (-) to the front (+). */
+/** Five bodies: hatchback, compact SUV, saloon, old round saloon, tall people carrier. z runs from the back (-) to the front (+). */
 const CARS = [
   { name: 'hatch', len: 3.7, wid: 1.62, R: 0.285, wf: 1.2, wr: -1.17, low: 0.24, belt: 0.92, roof: 1.49, top: [[-1.85, 0.86], [-1.7, 0.95], [-0.9, 0.95], [0.75, 0.93], [1.0, 0.915], [1.6, 0.8], [1.85, 0.7]], cab: { f0: 1.02, b0: -1.72, f1: 0.38, b1: -1.34, w0: 0.735, w1: 0.56, r0: 0.16, r1: 0.12 }, pillars: [-1.08, -0.2], round: [0.24, 0.28], bow: 0.12, style: 'cap' },
+  { name: 'suv', len: 3.9, wid: 1.68, R: 0.325, wf: 1.24, wr: -1.2, low: 0.32, belt: 1.03, roof: 1.63, top: [[-1.95, 0.96], [-1.8, 1.05], [-1.0, 1.05], [0.7, 1.04], [0.98, 1.03], [1.66, 0.97], [1.95, 0.8]], cab: { f0: 1.0, b0: -1.84, f1: 0.42, b1: -1.6, w0: 0.755, w1: 0.62, r0: 0.16, r1: 0.13 }, pillars: [-1.12, -0.22], round: [0.16, 0.24], bow: 0.1, style: 'multi' },
   { name: 'saloon', len: 3.9, wid: 1.66, R: 0.29, wf: 1.25, wr: -1.18, low: 0.23, belt: 0.9, roof: 1.44, top: [[-1.95, 0.86], [-1.8, 0.945], [-1.2, 0.95], [0.7, 0.915], [0.95, 0.9], [1.6, 0.79], [1.95, 0.68]], cab: { f0: 0.95, b0: -1.36, f1: 0.25, b1: -0.82, w0: 0.74, w1: 0.55, r0: 0.17, r1: 0.13 }, pillars: [-0.98, -0.24], round: [0.22, 0.3], bow: 0.13, style: 'alloy' },
+  { name: 'classic', len: 3.9, wid: 1.62, R: 0.305, wf: 1.2, wr: -1.16, low: 0.27, belt: 1.0, roof: 1.55, top: [[-1.95, 0.72], [-1.75, 0.93], [-1.3, 1.02], [-0.9, 1.02], [0.7, 1.02], [1.1, 1.03], [1.6, 0.98], [1.95, 0.8]], cab: { f0: 0.7, b0: -1.28, f1: 0.28, b1: -0.92, w0: 0.7, w1: 0.5, r0: 0.26, r1: 0.22 }, pillars: [-0.86, -0.18], round: [0.42, 0.46], bow: 0.19, style: 'cap' },
   { name: 'van', len: 3.6, wid: 1.5, R: 0.27, wf: 1.13, wr: -1.03, low: 0.25, belt: 0.99, roof: 1.76, top: [[-1.8, 1.0], [1.2, 0.99], [1.45, 0.96], [1.8, 0.86]], cab: { f0: 1.6, b0: -1.76, f1: 1.12, b1: -1.62, w0: 0.7, w1: 0.6, r0: 0.14, r1: 0.14 }, pillars: [-0.72, 0.3], round: [0.16, 0.2], bow: 0.09, style: 'steel' },
 ];
 
@@ -38,13 +40,13 @@ export function carBody(S, color, seedPlate, inside = null) {
   const side = (z, y) => { const t = clamp((y - S.low) / (top(z) - S.low)); return t < 0.55 ? lerp(W - 0.02, W, t / 0.55) : lerp(W, W - 0.05, (t - 0.55) / 0.45); }; m.ink('#1b1a1a', 'matt'); for (const z of [S.pillars[0] + (S.name === 'van' ? 0 : 0.03), S.pillars[1], S.cab.f0 - (S.name === 'van' ? 0.62 : 0.28)]) m.add(tube([[side(z, 0.36) + 0.001, S.low + 0.1, z], [side(z, 0.6) + 0.001, 0.58, z], [side(z, 0.85) - 0.002, S.belt - 0.03, z]], 0.0045, { rad: 3, caps: false }), both);
   m.ink('#26272a', 'plastic'); for (const z of S.pillars) m.add(rbox(0.022, 0.026, 0.15, 0.009), { at: [side(z, 0.8) + 0.002, S.belt - 0.12, z + 0.13], both: true }); m.ink(color, 'metallic').add(rbox(0.16, 0.1, 0.075, 0.03, 2), { at: [W + 0.03, S.belt + 0.07, C.f0 - (S.name === 'van' ? 0.24 : 0.36)], both: true });
   // lamps, grille, bumpers, plates
-  const fy = lerp(S.low, top(f), 0.76), nz = f - 0.02; for (const s of [1, -1]) { const x = W * 0.68; m.ink('#1d1e20', 'plastic').add(rbox(0.3, 0.135, 0.1, 0.035), { at: [s * x, fy, nz - 0.082], rot: [-0.12, s * 0.3, 0] }); L.head.ink('#fff', 'lens').add(rbox(0.265, 0.1, 0.06, 0.028), { at: [s * x, fy, nz - 0.052], rot: [-0.12, s * 0.3, 0] }); L.headHalo.add(quad([s * x, fy, nz + 0.09], [0.4, 0, 0], [0, 0.4, 0]));
+  const fy = lerp(S.low, top(f), 0.76), nz = f - 0.02, old = S.name === 'classic'; if (old) { m.ink('#c3c4c4', 'chrome'); for (const e of [1, -1]) m.add(tube([[-W + 0.03, 0.42, e * (f - 0.16)], [-W * 0.62, 0.42, e * (f + 0.03)], [W * 0.62, 0.42, e * (f + 0.03)], [W - 0.03, 0.42, e * (f - 0.16)]], 0.036, { n: 8, rad: 6 })); m.add(rbox(0.018, 0.02, 1.2, 0.006), { at: [0, top(1.2) + 0.045, 1.2] }); } for (const s of [1, -1]) { const x = W * 0.68; if (old) { m.ink('#d3d4d2', 'chrome').add(latheZ([[0.105, -0.06], [0.108, 0.015], [0.094, 0.028]], 14), { at: [s * x, fy, nz - 0.07] }); L.head.ink('#fff', 'lens').add(latheZ([[0.094, 0], [0.06, 0.018], [0, 0.026]], 12, { crease: 60 }), { at: [s * x, fy, nz - 0.05] }); } else { m.ink('#1d1e20', 'plastic').add(rbox(0.3, 0.135, 0.1, 0.035), { at: [s * x, fy, nz - 0.082], rot: [-0.12, s * 0.3, 0] }); L.head.ink('#fff', 'lens').add(rbox(0.265, 0.1, 0.06, 0.028), { at: [s * x, fy, nz - 0.052], rot: [-0.12, s * 0.3, 0] }); } L.headHalo.add(quad([s * x, fy, nz + 0.09], [0.4, 0, 0], [0, 0.4, 0]));
     const ty = S.name === 'van' ? 0.82 : 0.8; L.tail.ink('#fff', 'lens').add(rbox(S.name === 'hatch' ? 0.13 : S.name === 'van' ? 0.12 : 0.24, S.name === 'saloon' ? 0.12 : 0.26, 0.1, 0.024), { at: [s * (W - 0.16), ty, b + 0.092], rot: [0.05, -s * 0.35, 0] }); m.ink('#c9731c', 'lens').add(rbox(0.1, 0.05, 0.08, 0.015), { at: [s * (W - 0.17), ty - 0.155, b + 0.088], rot: [0, -s * 0.35, 0] }); L.tailHalo.add(quad([s * (W - 0.16), ty, b - 0.06], [-0.24, 0, 0], [0, 0.24, 0])); }
   m.ink('#1f2022', 'plastic').add(rbox(W * 0.66, 0.1, 0.06, 0.02, 2), { at: [0, fy, nz - 0.0] }).add(rbox(W * 1.05, 0.11, 0.05, 0.02, 2), { at: [0, S.low + 0.12, nz - 0.005] }); m.ink('#c3c4c4', 'chrome').add(rbox(W * 0.62, 0.014, 0.02, 0.005), { at: [0, fy + 0.018, nz + 0.028] }).add(rbox(W * 0.62, 0.014, 0.02, 0.005), { at: [0, fy - 0.018, nz + 0.028] });
   if (S.style === 'steel') m.ink('#b9b8b0', 'steel').add(tube([[-W + 0.05, 0.42, f - 0.12], [-W * 0.6, 0.42, f + 0.045], [W * 0.6, 0.42, f + 0.045], [W - 0.05, 0.42, f - 0.12]], 0.035, { n: 12, rad: 7 }));
   art.add(quad([0, S.low + 0.23, f + 0.024], [0.21, 0, 0], [0, 0.046, 0]), { rect: r['w' + seedPlate] }); m.ink('#1f2022', 'plastic').add(rbox(0.45, 0.105, 0.03, 0.008), { at: [0, S.low + 0.23, f + 0.007] }).add(rbox(0.45, 0.115, 0.06, 0.008), { at: [0, S.name === 'saloon' ? 0.64 : 0.56, b - 0.008] }); art.add(quad([0, S.name === 'saloon' ? 0.64 : 0.56, b - 0.0405], [-0.21, 0, 0], [0, 0.046, 0]), { rect: r['w' + seedPlate] });
   m.ink('#26272a', 'plastic'); const wb = [[-0.28, 0], [0.28, 0]]; for (const [x] of wb) m.add(rod([x, S.belt + 0.03, C.f0 + 0.045], [x + 0.34, S.belt + 0.075, C.f0 - 0.02], 0.006, 4)); m.add(rod([-0.5, S.low - 0.0, b + 0.3], [-0.5, S.low, b + 0.02], 0.026, 7)); if (S.name !== 'van') m.add(rod([-0.3, S.roof - 0.03, C.f1 - 0.1], [-0.33, S.roof + 0.26, C.f1 - 0.42], 0.0035, 3));
-  if (S.name === 'van' || seedPlate % 3 === 0) { m.ink('#9b9c98', 'steel'); for (const x of [-1, 1]) m.add(rod([x * (C.w1 - 0.06), S.roof + 0.05, C.f1 - 0.15], [x * (C.w1 - 0.06), S.roof + 0.05, C.b1 + 0.15], 0.013, 5)); for (const z of [C.f1 - 0.3, C.b1 + 0.3]) m.add(rod([-C.w1 + 0.06, S.roof + 0.04, z], [C.w1 - 0.06, S.roof + 0.04, z], 0.013, 5)); }
+  if (S.name === 'van' || S.name === 'suv') { m.ink('#9b9c98', 'steel'); for (const x of [-1, 1]) m.add(rod([x * (C.w1 - 0.06), S.roof + 0.05, C.f1 - 0.15], [x * (C.w1 - 0.06), S.roof + 0.05, C.b1 + 0.15], 0.013, 5)); for (const z of [C.f1 - 0.3, C.b1 + 0.3]) m.add(rod([-C.w1 + 0.06, S.roof + 0.04, z], [C.w1 - 0.06, S.roof + 0.04, z], 0.013, 5)); }
   m.dirt(0.95, 0.6); return { m, art, glass, L, S, exhaust: [-0.5, S.low, b], head: [W * 0.68, fy, f], tail: [W - 0.16, 0.8, b] };
 }
 
@@ -115,12 +117,13 @@ function wheelSet(S, tr, style, lod) {
   const k = detail(lod, () => { const w = new Mesher(), rear = new Mesher(); carWheel(w, { R: S.R, r: S.rim || S.R * 0.62, w: S.ww || 0.17, seg: fine() ? 38 : 20, lugs: fine() ? S.lugs || 0 : 0, style, color: style === 'steel' ? '#b9b8b0' : '#b2b4b6' }); const wm = mirrored(w); append(rear, w, tr); append(rear, wm, -tr); return { wl: w.build(), wr: wm.build(), rear: rear.build() }; }); rings.set(key, k); return k;
 }
 /** Wheels, meshes and light springs shared by every small vehicle (at most 10 draw calls). */
-export function assemble(key, make, { seed = 1, soft = 1, lod = 0.5 } = {}) {
+/** looks: what changes from trip to trip (a list in vary.js). Only passing vehicles have it. */
+export function assemble(key, make, { seed = 1, soft = 1, lod = 0.5, looks = null } = {}) {
   let B = cache.get(key); if (!B) {
     const [k, w, wm, rear, tr] = detail(lod, () => { const k = make(), S = k.S, wo = { R: S.R, r: S.rim || S.R * 0.62, w: S.ww || 0.17, seg: fine() ? 38 : 20, lugs: fine() ? S.lugs || 0 : 0, style: S.style, color: S.style === 'steel' ? S.wheel || '#b9b8b0' : '#b2b4b6' }, w = new Mesher(); (S.makeWheel || carWheel)(w, wo); const tr = S.track ?? S.wid / 2 - 0.115, wm = mirrored(w), rear = new Mesher(); append(rear, S.rearWheel || w, tr); append(rear, S.rearWheel ? mirrored(S.rearWheel) : wm, -tr); return [k, w, wm, rear, tr]; }), S = k.S;
     B = { S, tr, g: { m: k.m.build(), art: k.art.build(), wl: w.build(), wr: wm.build(), rear: rear.build(), glass: k.glass ? k.glass.build() : null }, artMat: k.artMat, a: k, more: (k.extra || []).map(([sh, qs]) => { const q = new Mesher(); for (const x of qs) q.add(x, { rect: sh.r.milk }); return [q.build(), sh.mat]; }) }; if (k.m.riders) B.more.push([bakePeople(k.m.riders), PEOPLE.crowd]); for (const q in k.L) B.g[q] = k.L[q].build(); cache.set(key, B);
   }
-  const { S, g } = B, lib = materials(), object = new THREE.Group(), body = new THREE.Group(); object.add(body); const mesh = (q, mat, p, shadow) => { const o = new THREE.Mesh(q, mat); o.castShadow = shadow; o.receiveShadow = true; p.add(o); return o; };
+  const { S, g } = B, own = looks && ownCoat(), lib = own ? { ...materials(), uber: own.material } : materials(), object = new THREE.Group(), body = new THREE.Group(); object.add(body); const mesh = (q, mat, p, shadow) => { const o = new THREE.Mesh(q, mat); o.castShadow = shadow; o.receiveShadow = true; p.add(o); return o; };
   mesh(g.m, lib.uber, body, true); mesh(g.art, B.artMat || smallSheet().mat, body, false); for (const [q, mat] of B.more) mesh(q, mat, body, false); if (g.glass) mesh(g.glass, lib.glass, body, false).renderOrder = SEE.glass; const rear = mesh(g.rear, lib.uber, object, false); rear.position.set(0, S.Rr || S.R, S.wr);
   const front = (S.three ? [0] : [1, -1]).map((s) => { const h = new THREE.Group(); h.position.set(s * B.tr, S.R, S.wf); object.add(h); return { h, w: mesh(s < 0 ? g.wr : g.wl, lib.uber, h, false) }; });
   for (const q of [rear, ...front.map((f) => f.w)]) q.userData.wheel = 1;
@@ -131,13 +134,14 @@ export function assemble(key, make, { seed = 1, soft = 1, lod = 0.5 } = {}) {
   function update(dt, vs) {
     if (!(dt > 0)) dt = 0; dt = Math.min(dt, 0.1); time += dt; const as = Math.abs(vs.speed || 0), bump = clamp(vs.bump || 0, -40, 40); steer = follow(steer, clamp(vs.steer || 0, -1, 1), 12, dt);
     const h = clamp(heave.step(0, dt, -bump * 0.45), -0.045, 0.045), p = clamp(pitch.step(clamp(-(vs.accLon || 0) * 0.006 * soft, -0.035, 0.045), dt, bump * 0.06), -0.05, 0.06), r = clamp(roll.step(clamp((vs.accLat || 0) * 0.009 * soft, -0.06, 0.06), dt), -0.075, 0.075), sh = Math.sin(time * (70 + 60 * (vs.rpm || 0.2))) * 0.0007 * (S.shake || 1) * (1 - clamp(as / 12) * 0.6);
-    body.position.set(-r * 0.2, h + sh, 0); body.rotation.set(p, 0, r + sh); const wa = (vs.wheelAngle || 0) % (Math.PI * 2), fa = steer * lerp(0.6, 0.12, clamp(as / 13)); for (const f of front) { f.h.rotation.y = fa; f.w.rotation.x = wa; } rear.rotation.x = S.Rr ? wa * S.R / S.Rr : wa; head.set(vs.headlights ? 1 : 0, dt); tail.set(vs.brake > 0.08 ? 1 : vs.headlights ? 0.42 : 0, dt);
+    body.position.set(-r * 0.2, h + sh, 0); body.rotation.set(p, 0, r + sh); const wa = (vs.wheelAngle || 0) % (Math.PI * 2), fa = steer * lerp(0.6, 0.12, clamp(as / 13)); for (const f of front) { f.h.rotation.y = fa; f.w.rotation.x = wa; } rear.rotation.x = S.Rr ? wa * S.R / S.Rr : wa; head.set(vs.headlights ? 1 : 0, dt); tail.set(vs.brake > 0.08 ? 1 : vs.headlights ? 0.42 : 0, dt); signal?.(vs.indicate || 0, time);
   }
-  update(1 / 60, { speed: 0 }); return { object, anchors, update, rims, S, dispose() { object.clear(); } };
+  const vary = own ? varied(looks, own, { S, body, rims }) : null, signal = lod < 1 ? signals(a, S, body) : null;
+  update(1 / 60, { speed: 0 }); return { object, anchors, update, rims, S, vary, dispose() { own?.drop(); object.clear(); } };
 }
 export function createCar(kind, { seed = 1 } = {}) {
   if (kind === 'jeep' && seed % 3 === 0) return createKaadan(kind, { seed: 1 + seed });
-  if (kind === 'jeep') { const c = ['#4d5a3c', '#7a2620', '#8d8a78', '#2f4a57'][seed % 4], p = seed % 8; return assemble(`jeep${seed % 4}/${p % 4}`, () => jeepBody(c, p % 4), { seed, soft: 1.15 }); }
-  const b = seed % 3, c = (seed * 5 + 1) % PAINT.length; return assemble(`car${b}/${c}`, () => carBody(CARS[b], PAINT[c], c), { seed });
+  if (kind === 'jeep') { const p = seed % 4; return assemble(`jeep${p}`, () => jeepBody('tint', p), { seed, soft: 1.15, looks: LOOKS.jeep }); }
+  const b = (seed - 1 >> 2) % CARS.length; return assemble(`car${b}`, () => carBody(CARS[b], 'tint', (seed * 5 + 1) % 8), { seed, looks: LOOKS[CARS[b].name === 'classic' ? 'classic' : 'car'] });
 }
 export function createAuto(kind, { seed = 1 } = {}) { const p = seed % 6; return assemble('auto' + p, () => autoBody(p), { seed, soft: 1.1 }); }

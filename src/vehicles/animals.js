@@ -47,21 +47,30 @@ const mats = new Map();
 const fade = (s, pale) => { if (pale) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n{ float lum = dot(diffuseColor.rgb, vec3(.3, .6, .1)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.97, .95, .91) * (.34 + .6 * pow(lum, .36)), ${pale.toFixed(2)}); }`); };
 /** Ribs that move with the breath, a darker belly, wet hide in the rain, and for elephants the red earth they dust themselves with */
 const LIFE = { uBreath: { value: 0 } };
+const HOOVED = new Set(['gaur', 'cow', 'deer', 'tahr', 'boar', 'goat'].map((n) => KIND[n]));
+let LITE = false; const lite = (m) => { if (LITE) m.defines = { ...m.defines, LITE: 1 }; else if (m.defines) delete m.defines.LITE; m.needsUpdate = true; };
+/** Low leaves out the sunlit edge */
+export function setAnimalQuality(q) { const on = q?.name === 'low' || q?.detail === 'light'; if (on === LITE) return; LITE = on; for (const m of mats.values()) lite(m); }
 function hide(s, L, K, pale, shellOnly = false) {
   s.uniforms.uBreath = LIFE.uBreath; s.uniforms.uWet = ROAD.uWet; const [lo, hi] = L.box ||= (() => { const g = L.geo[0]; g.computeBoundingBox(); return [g.boundingBox.min, g.boundingBox.max]; })(), h = hi.y - lo.y, ele = K === KIND.elephant, len = hi.z - lo.z;
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uBreath; varying vec3 vHide, vHideN;').replace('#include <begin_vertex>', `#include <begin_vertex>
 vHide = position; vHideN = normal; { float ribs = smoothstep(${(len * 0.3).toFixed(3)}, ${(len * 0.06).toFixed(3)}, abs(position.z)) * smoothstep(${(h * 0.28).toFixed(3)}, ${(h * 0.42).toFixed(3)}, position.y); transformed += normal * vec3(1., .3, .2) * ribs * ${(h * 0.0075).toFixed(4)} * sin(uBreath + modelMatrix[3].x * 1.7); }`);
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform float uWet; varying vec3 vHide, vHideN; float hv(vec3 p) { return .5 + .25 * sin(p.x * 3.1 + 2. * sin(p.z * 1.7)) + .25 * sin(p.z * 4.3 + p.y * 2.9 + 1.5 * sin(p.x * 2.3)); }`)
+uniform float uWet; varying vec3 vHide, vHideN; float gHorn = 0.; float hv(vec3 p) { return .5 + .25 * sin(p.x * 3.1 + 2. * sin(p.z * 1.7)) + .25 * sin(p.z * 4.3 + p.y * 2.9 + 1.5 * sin(p.x * 2.3)); }`)
     .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
 { vec3 n = normalize(vHideN); float under = smoothstep(.1, -.9, n.y) * smoothstep(${(h * 0.16).toFixed(3)}, ${(h * 0.34).toFixed(3)}, vHide.y); diffuseColor.rgb *= 1. - .45 * under;
   ${ele && !pale ? `float dust = smoothstep(.15, .95, n.y) * smoothstep(.35, .8, hv(vHide * 1.6)) * .62 + smoothstep(${(h * 0.3).toFixed(2)}, 0., vHide.y) * .45 * hv(vHide * 3.); diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.60, .60, .63), vec3(.23, .115, .065), clamp(dust, 0., .7) * (1. - .7 * uWet));` : `${K === KIND.deer ? 'float spot = smoothstep(.22, .42, diffuseColor.g) * step(.5, vHide.y) * step(vHide.y, 1.05) * step(-.35, n.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .125, .05), spot * smoothstep(.35, .6, .5 + .5 * sin(vHide.z * 37. + 3. * sin(vHide.y * 23.)) * sin(vHide.y * 31. + 2. * sin(vHide.z * 19.))));' : ''}${K.tone && !pale ? `diffuseColor.rgb *= vec3(${K.tone.map((x) => x.toFixed(2))});` : ''}diffuseColor.rgb *= .9 + .2 * hv(vHide * 2.2); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, .5, .42), smoothstep(${(h * 0.14).toFixed(3)}, 0., vHide.y) * .7);`}
-  diffuseColor.rgb *= 1. - .35 * uWet; }`);
-  if (!shellOnly) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= (1. - .45 * uWet) * (.9 + .2 * hv(vHide * 5.));');
+  diffuseColor.rgb *= 1. - .35 * uWet;
+  ${HOOVED.has(K) ? `gHorn = smoothstep(${(h * 0.045).toFixed(3)}, ${(h * 0.038).toFixed(3)}, vHide.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.035, .027, .021) * (.8 + .4 * sin(vHide.y * 420.)), gHorn * .85);` : ''} }`);
+  if (!shellOnly) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= (1. - .45 * uWet) * (.9 + .2 * hv(vHide * 5.)) * (1. - .5 * gHorn);')
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#if !defined(LITE) && NUM_DIR_LIGHTS > 0
+{ float e = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.); reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * e * .22 * saturate(dot(normal, directionalLights[0].direction) + .35); } // the sun catches the edge of the coat
+#endif`);
 }
 function coat(file, K, tint, pale = 0) {
   const key = file + tint + (pale || ''); let m = mats.get(key); if (m) return m; const L = LIB[file];
-  m = new THREE.MeshStandardMaterial({ name: 'coat-' + file, map: L.map, normalMap: L.normal, normalScale: new THREE.Vector2(K.bump, K.bump), roughness: K.rough, metalness: pale ? 0 : K.metal || 0, color: tint }); m.onBeforeCompile = (s) => { if (pale) fade(s, pale); hide(s, L, K, pale); }; m.customProgramCacheKey = () => `hide-${file}-${pale}`; mats.set(key, m); return m;
+  m = new THREE.MeshStandardMaterial({ name: 'coat-' + file, map: L.map, normalMap: L.normal, normalScale: new THREE.Vector2(K.bump, K.bump), roughness: K.rough, metalness: pale ? 0 : K.metal || 0, color: tint }); m.onBeforeCompile = (s) => { if (pale) fade(s, pale); hide(s, L, K, pale); }; m.customProgramCacheKey = () => `hide-${file}-${pale}`; if (LITE) lite(m); mats.set(key, m); return m;
 }
 /** One layer of fur, h = 0..1 from skin to tip. Strands lie back along the body and thin out towards the tip. */
 function shell(file, K, tint, h, pale = 0) {

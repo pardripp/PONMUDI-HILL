@@ -4,35 +4,44 @@ import { rng, damp } from '../core/noise.js';
 import { FINISH, FOG_FP, FOG_V, FOG_VP } from './light.js';
 
 /** Real little leaf shapes, folded along the rib, each tumbling at its own pace */
-export function createLeaves(light, terrain, max = 70) {
+// Petals fall from trees in flower (`trees`: [x, y of the crown, z, colour]), and a fast vehicle lifts the leaves lying at the roadside.
+const PETAL = { 2: 1, 3: 2, 4: 3 };
+export function createLeaves(light, terrain, trees = [], max = 110) {
   const g = new THREE.InstancedBufferGeometry(), half = [[0, -1], [0.3, -0.55], [0.42, -0.05], [0.3, 0.45], [0, 1]], pos = [], ix = [];
   for (const side of [-1, 1]) { const o = pos.length / 3; for (const [x, y] of half) { pos.push(0, y * 0.9 * 0.98, 0, x * side, y, x * 0.55); } for (let i = 0; i < 4; i++) { const a = o + i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix);
-  const aP = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), aR = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); aP.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', aP); g.setAttribute('aR', aR); g.instanceCount = 0;
+  const aP = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), aR = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); aP.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', aP); g.setAttribute('aR', aR); const aT = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); aT.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aT', aT); g.instanceCount = 0;
   const mat = new THREE.ShaderMaterial({ uniforms: light.uniforms(), side: THREE.DoubleSide, fog: true,
     vertexShader: `${FOG_VP}
-      attribute vec4 aP, aR; uniform float uTime; varying vec3 vN; varying float vTint;
+      attribute vec4 aP, aR; attribute float aT; uniform float uTime; varying vec3 vN; varying float vTint, vPetal;
       mat3 rot(vec3 a) { vec3 c = cos(a), s = sin(a); return mat3(c.y, 0.0, -s.y, 0.0, 1.0, 0.0, s.y, 0.0, c.y) * mat3(1.0, 0.0, 0.0, 0.0, c.x, s.x, 0.0, -s.x, c.x) * mat3(c.z, s.z, 0.0, -s.z, c.z, 0.0, 0.0, 0.0, 1.0); }
-      void main() { mat3 m = rot(vec3(aR.x * 6.28 + uTime * (1.2 + aR.y * 2.2), aR.y * 6.28 + uTime * 0.8, aR.z * 6.28 + sin(uTime * 1.7 + aR.x * 6.0))); float s = 0.035 + 0.045 * aR.w;
+      void main() { mat3 m = rot(vec3(aR.x * 6.28 + uTime * (1.2 + aR.y * 2.2), aR.y * 6.28 + uTime * 0.8, aR.z * 6.28 + sin(uTime * 1.7 + aR.x * 6.0))); float s = (0.035 + 0.045 * aR.w) * (aT > 0.5 ? 0.8 : 1.0); vPetal = aT;
         vec4 mvPosition = viewMatrix * vec4(aP.xyz + m * position * s * aP.w, 1.0); vN = normalize(mat3(viewMatrix) * m * vec3(-sign(position.x) * 0.45, 0.0, 1.0)); vTint = aR.z; gl_Position = projectionMatrix * mvPosition; ${FOG_V} }`,
     fragmentShader: `${FOG_FP}
-      varying vec3 vN; varying float vTint; void main() { vec3 c = vTint < 0.45 ? mix(vec3(0.42, 0.27, 0.07), vec3(0.5, 0.4, 0.1), vTint * 2.2) : vTint < 0.8 ? vec3(0.24, 0.13, 0.05) : vec3(0.2, 0.27, 0.07);
+      varying vec3 vN; varying float vTint, vPetal; void main() { vec3 c = vTint < 0.45 ? mix(vec3(0.42, 0.27, 0.07), vec3(0.5, 0.4, 0.1), vTint * 2.2) : vTint < 0.8 ? vec3(0.24, 0.13, 0.05) : vec3(0.2, 0.27, 0.07);
+        if (vPetal > 0.5) c = (vPetal < 1.5 ? vec3(0.80, 0.07, 0.03) : vPetal < 2.5 ? vec3(0.90, 0.62, 0.04) : vec3(0.74, 0.26, 0.50)) * (0.8 + 0.4 * vTint);
         float d = dot(normalize(vN), uSunV); gl_FragColor = vec4(c * (uAir * 0.7 + uSun * (0.25 + 0.75 * abs(d))), 1.0); ${FINISH} }` });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.name = 'fx-leaves';
-  const L = Array.from({ length: max }, (_, i) => ({ x: 0, y: -1e3, z: 0, floor: 0, on: false, fall: 0, sway: 0, i })), r = rng(91); let cap = max, amount = 0; for (let i = 0; i < max * 4; i++) aR.array[i] = r(); const e = new THREE.Vector3(), f = new THREE.Vector3();
+  const L = Array.from({ length: max }, (_, i) => ({ x: 0, y: -1e3, z: 0, floor: 0, vx: 0, vy: 0, vz: 0, on: false, fall: 0, sway: 0, i })), r = rng(91); let cap = max, amount = 0; for (let i = 0; i < max * 4; i++) aR.array[i] = r(); const e = new THREE.Vector3(), f = new THREE.Vector3();
+  const near = [], seen = new THREE.Vector3(1e9, 0, 0); let next = 0;
   return {
     mesh, setCount(k) { cap = Math.min(max, Math.round(max * k)); },
+    /** A gust at the roadside: n leaves jump up from the ground at (x, z) and follow (vx, vz) */
+    stir(x, z, n, vx, vz) { if (!mesh.visible && amount < 0.02) return; for (; n > 0; n--) { const l = L[next = (next + 1) % Math.max(1, cap)]; if (l.on && l.vy > 0.4) continue; l.x = x + (Math.random() - 0.5) * 0.8; l.z = z + (Math.random() - 0.5) * 0.8; l.floor = terrain.height(l.x, l.z) + 0.03; l.y = l.floor + 0.05; l.on = true; l.fall = 0.6 + Math.random() * 0.5; l.sway = Math.random() * 6.28; l.vx = vx * (0.4 + 0.6 * Math.random()) + (Math.random() - 0.5) * 1.6; l.vz = vz * (0.4 + 0.6 * Math.random()) + (Math.random() - 0.5) * 1.6; l.vy = 1.6 + Math.random() * 1.9; aT.array[l.i] = 0; } },
     update(dt, want, cam, wind, time) {
-      amount = damp(amount, want, 0.8, dt); mesh.visible = amount > 0.02; if (!mesh.visible) { for (const l of L) l.on = false; return; } e.setFromMatrixPosition(cam.matrixWorld); f.setFromMatrixColumn(cam.matrixWorld, 2);
-      const live = Math.round(cap * amount); g.instanceCount = cap;
+      e.setFromMatrixPosition(cam.matrixWorld); if (e.distanceToSquared(seen) > 25) { seen.copy(e); near.length = 0; for (const t of trees) if ((t[0] - e.x) ** 2 + (t[2] - e.z) ** 2 < 900) near.push(t); }
+      amount = damp(amount, Math.max(want, near.length ? 0.45 : 0), 0.8, dt); mesh.visible = amount > 0.02; if (!mesh.visible) { for (const l of L) l.on = false; return; } f.setFromMatrixColumn(cam.matrixWorld, 2);
+      const live = Math.round(Math.min(cap, max * 0.64) * amount), flowers = near.length ? 0.45 / (0.45 + want) : 0; g.instanceCount = cap;
       for (let i = 0; i < cap; i++) { const l = L[i];
         if (dt > 0) {
           const dx = l.x - e.x, dz = l.z - e.z; if (!l.on || l.y < l.floor || dx * dx + dz * dz > 900) {
-            if (i < live) { const first = !l.on, a = Math.random() * 6.283, q = 3 + Math.sqrt(Math.random()) * 20; l.x = e.x - f.x * 10 + Math.cos(a) * q; l.z = e.z - f.z * 10 + Math.sin(a) * q; l.floor = terrain.height(l.x, l.z) + 0.03; l.y = l.floor + (first ? Math.random() * 9 : 6 + Math.random() * 4); l.on = true; l.fall = 0.7 + Math.random() * 0.7; l.sway = Math.random() * 6.28; } else l.on = false; }
+            if (i < live) { const first = !l.on, a = Math.random() * 6.283, q = 3 + Math.sqrt(Math.random()) * 20; l.x = e.x - f.x * 10 + Math.cos(a) * q; l.z = e.z - f.z * 10 + Math.sin(a) * q; l.floor = terrain.height(l.x, l.z) + 0.03; l.y = l.floor + (first ? Math.random() * 9 : 6 + Math.random() * 4); l.on = true; l.fall = 0.7 + Math.random() * 0.7; l.sway = Math.random() * 6.28; l.vx = l.vy = l.vz = 0; aT.array[i] = 0;
+              if (Math.random() < flowers) { const t = near[Math.random() * near.length | 0], R = Math.sqrt(Math.random()) * 3.6; l.x = t[0] + Math.cos(a) * R; l.z = t[2] + Math.sin(a) * R; l.floor = terrain.height(l.x, l.z) + 0.03; l.y = first ? l.floor + Math.random() * (t[1] - l.floor) : t[1] - Math.random() * 2; l.fall *= 0.7; aT.array[i] = PETAL[t[3]] || 0; } } else l.on = false; }
+          if (l.vy || l.vx || l.vz) { const k = Math.exp(-dt * 1.9); l.vx *= k; l.vz *= k; l.vy = Math.max(0, l.vy - 2.6 * dt); l.x += l.vx * dt; l.z += l.vz * dt; l.y += l.vy * dt; }
           l.y -= l.fall * dt * (0.7 + 0.5 * Math.sin(time * 1.9 + l.sway)); l.x += (wind.x * 0.5 + Math.cos(time * 1.3 + l.sway) * 0.7) * dt; l.z += (wind.z * 0.5 + Math.sin(time * 1.1 + l.sway) * 0.7) * dt;
         }
         aP.setXYZW(i, l.x, l.y, l.z, l.on ? Math.min(1, (l.y - l.floor) * 4 + 0.2) : 0); }
-      aP.needsUpdate = true;
+      aP.needsUpdate = aT.needsUpdate = true;
     },
   };
 }

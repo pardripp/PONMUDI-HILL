@@ -1,7 +1,7 @@
 // Speed check: draw calls, triangles, textures and frame time at fixed places, for each graphics level.
 //   node tools/perf.mjs --out /tmp/perf/before.json                       measure and save
 //   node tools/perf.mjs --out /tmp/perf/after.json --base /tmp/perf/before.json    measure and compare
-//   options: --levels low,medium,high  --phone low,medium,high,ultra  --veh ksrtc  --port 5180  --frames 3  --counts (no times: levels run side by side, much quicker)  --night (also one place after dark)
+//   options: --levels low,medium,high  --phone low,medium,high,ultra  --veh ksrtc  --port 5180  --frames 3  --counts (no times: levels run side by side, much quicker)  --scene weather=rain,time=night (settings from core/options.js)
 // Frame times come from software drawing, so only compare them with runs on the same machine with nothing else running.
 import { execSync, spawnSync } from 'child_process'; import fs from 'fs'; import http from 'http'; import path from 'path'; import { createRequire } from 'module';
 if (!process.env.SHOT_LOCKED) { const r = spawnSync('flock', ['/tmp/ponmudi-shot.lock', process.execPath, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, SHOT_LOCKED: '1' } }); process.exit(r.status ?? 1); }
@@ -35,8 +35,7 @@ async function measure([device, q]) {
       return { programs: r.info.programs.length, textures: r.info.memory.textures, geometries: r.info.memory.geometries, textureMB: +(bytes / 1048576).toFixed(0), heapMB: +((performance.memory?.usedJSHeapSize || 0) / 1048576).toFixed(0) };
     };
   });
-  const places = {}; for (const k in PLACES) places[k] = await p.evaluate(([s, f]) => __perf(s, f), [PLACES[k], FRAMES]);
-  if (A.night) { await p.evaluate(() => { __game.ctx.state.env.night = 1; __game.ctx.bus.emit('night', 1); }); places.night = await p.evaluate(([s, f]) => __perf(s, f), [PLACES.village, FRAMES]); }
+  await p.evaluate((l) => { for (const [k, v] of l) __game.ctx.settings.setScene(k, v); }, list(A.scene, []).map((x) => x.split('='))); const places = {}; for (const k in PLACES) places[k] = await p.evaluate(([s, f]) => __perf(s, f), [PLACES[k], FRAMES]);
   const row = { device, q, boot, ...(await p.evaluate(() => { globalThis.gc?.(); return __memory(); })), places, errors: [...errors] }; rows.push(row); await c.close();
   const say = []; say.push(`\n${device} ${q}: start ${(boot / 1000).toFixed(1)} s, ${row.programs} shaders, ${row.textures} textures (~${row.textureMB} MB), ${row.geometries} shapes, ${row.heapMB} MB memory${errors.size ? `, ERRORS: ${[...errors].join(' | ')}` : ''}`);
   for (const k in places) { const o = places[k], big = Object.entries(o.who).sort((x, y) => y[1][1] - x[1][1]).slice(0, 4).map(([n, v]) => `${n} ${(v[1] / 1000).toFixed(0)}k/${v[0]}`).join(', '); say.push(`  ${k.padEnd(8)} ${String(o.calls).padStart(4)} draws  ${(o.tris / 1000).toFixed(0).padStart(5)}k triangles  ${String(o.ms).padStart(7)} ms   ${big}`); }

@@ -2,7 +2,7 @@
 // Paint works on the finished model: every vertex knows its colour, so painted ones are found by the colour they were
 // built with and moved to the new one, keeping the road dirt that was mixed in.
 import * as THREE from 'three';
-import { FINISH, FINISH_COUNT, decalMaterial, canvasTexture } from './materials.js';
+import { FINISH, FINISH_COUNT, decalMaterial, canvasTexture, mine } from './materials.js';
 import { PAINTS, STICKERS, OUTFITS, HELMETS } from '../rewards/catalog.js';
 
 const DIRT = ['#6d4a33', '#7a5238', '#7a4a30'].map((c) => new THREE.Color(c)), PAINTED = ['paint', 'metallic', 'enamel'];
@@ -51,7 +51,7 @@ export function stickerCanvas(id) {
   const [ground, draw] = ART[id], c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = ground; g.fillRect(0, 0, W, H); g.save(); g.beginPath(); g.rect(12, 12, W - 24, H - 24); g.clip(); draw(g); g.restore();
   g.fillStyle = '#f3e3b0'; g.fillRect(0, 0, W, 14); g.fillRect(0, H - 14, W, 14); g.fillRect(0, 0, 14, H); g.fillRect(W - 14, 0, 14, H); const dot = (x, y, i) => { g.fillStyle = ['#b3231a', '#1b4f96', '#1f6b3a'][i % 3]; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 8, y); g.lineTo(x, y + 6); g.lineTo(x - 8, y); g.fill(); }; for (let i = 0; i <= 20; i++) { dot(16 + i * 24, 7, i); dot(16 + i * 24, H - 7, i); } for (let i = 1; i < 7; i++) { dot(7, 7 + i * 25.4, i); dot(W - 7, 7 + i * 25.4, i); } return c;
 }
-const sheets = new Map(), sheetOf = (id) => { if (!sheets.has(id)) sheets.set(id, decalMaterial(canvasTexture(stickerCanvas(id)), 0.5)); return sheets.get(id); };
+const sheets = new Map(), sheetOf = (id) => { if (!sheets.has(id)) sheets.set(id, mine(decalMaterial(canvasTexture(stickerCanvas(id)), 0.5))); return sheets.get(id); };
 // Where the panel goes: [middle z, middle y, width]. The height follows from the picture.
 const SIDE = { ksrtc: [-0.45, 0.84, 1.3], lorry: [-1.5, 1.86, 1.5], kaadan: [0.1, 0.8, 0.8], jeep: [-0.25, 0.68, 0.62], pickup: [-0.25, 0.7, 0.85], auto: [-0.75, 0.62, 0.6], tractor: [-1.95, 0.98, 1], van: [0.02, 0.63, 1.62] };
 /** A sheet laid over the side: each corner of a fine grid is pressed onto the body from outside. */

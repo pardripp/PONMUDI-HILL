@@ -14,7 +14,7 @@ Physics runs at a fixed 120 Hz. Every drawn frame interpolates between the last 
 ## The hill
 The road is a spline built from curvature, with its own grade profile. `tools/build-terrain.mjs` grows the mountain around it and bakes `data/terrain.bin`. Trees, tea, homes and signs are placed by plain functions that also run in Node, so a test can check that nothing stands on the road.
 
-The air, the drifting mist banks and the cloud shadows are one shared shader function in `world/atmosphere.js`, so land, plants, vehicles and sky always agree. Sun rays are a quarter-size pass in `world/post.js`. Low leaves out the cloud shadows, mist banks, sun rays and soft leaf edges. A tree whose hue is 2, 3 or 4 is in flower (`nature/forest.js`), and a negative glow on a building means a lamp that is lit only at night.
+The air, the drifting mist banks and the cloud shadows are one shared shader function in `world/atmosphere.js`, so land, plants, vehicles and sky always agree. Sun rays are a quarter-size pass in `world/post.js`. Sunbeams between the trees, dust and headlamp cones are in `world/beams.js`, and `world/moods.js` holds the colour grade and bloom of each part of the road, blended at the edges. Low leaves out the beams, colour moods, cloud shadows, mist banks, sun rays and soft leaf edges. A tree whose hue is 2, 3 or 4 is in flower (`nature/forest.js`), and a negative glow on a building means a lamp that is lit only at night.
 
 ## Driving
 | File | Job |

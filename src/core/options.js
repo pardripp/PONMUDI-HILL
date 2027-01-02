@@ -28,7 +28,7 @@ export const tidyScene = (raw) => Object.fromEntries(Object.entries(SCENE_DEF).m
 const THINNER = new Set(['clear', 'dusty', 'breezy']); // these take the summit mist away
 /** Fewer vehicles, or a longer view than the road gives, make a ride easier. Such a ride keeps its coins and stars but is
  *  not compared with the others: no leaderboard, no best time, no ghost, no daily challenge. */
-export const isEased = ({ traffic, scene }) => traffic !== 'full' || THINNER.has(scene.weather) || scene.fog < 1;
+export const isEased = ({ traffic, scene }) => (traffic !== 'full' && traffic !== 1) || THINNER.has(scene.weather) || scene.fog < 1;
 
 /** Weather picked by the player -> what world.setAir gets, and how hard the wind blows. Looks only: the tyres never feel it. */
 const AIR = { own: {}, clear: { clear: 1 }, dusty: { clear: 0.9, dust: 1 }, breezy: { clear: 0.7, cover: 0.5 }, rain: { rain: 0.8, mist: 0.12 }, mist: { mist: 0.9 } };

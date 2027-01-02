@@ -6,7 +6,7 @@ import { SEE } from '../core/layers.js';
 import { FINISH, FOG_FP, FOG_V, FOG_VP } from './light.js';
 
 // kind: 0 southern birdwing, 1 blue mormon, 2 grass yellow, 3 plain tiger, 4 dragonfly, 5 moth. [wing length in metres, beats a second, speed]
-const KIND = [[0.105, 4.2, 1.7], [0.09, 5, 1.8], [0.045, 8, 1.1], [0.06, 5.5, 1.3], [0.06, 26, 3.2], [0.045, 11, 1.2]];
+const KIND = [[0.105, 4.2, 1.7], [0.09, 5, 1.8], [0.045, 8, 1.1], [0.06, 5.5, 1.3], [0.06, 26, 3.2], [0.032, 11, 1.2]];
 /** Who lives where by day, drawn with equal chance; '-' stays empty */
 const HOME = { highway: '23-2-', village: '23-132', river: '144014', forest: '0-1-03', tea: '23-242', mist: '-----1', pine: '---0-2', grassland: '243-42', summit: '243-4-' };
 
@@ -34,7 +34,7 @@ export function createFlutter(ctx, light, max = 26) {
           else if (vKind < 1.5) c = mix(vec3(0.012, 0.014, 0.022), vec3(0.20, 0.42, 0.78) * vein, (1.0 - rim) * smoothstep(0.35, 0.05, p.y) * smoothstep(0.10, 0.45, p.x));
           else if (vKind < 2.5) c = mix(vec3(0.90, 0.80, 0.08), vec3(0.03), rim * (1.0 - hind) * step(0.45, p.x));
           else if (vKind < 3.5) { c = mix(vec3(0.80, 0.30, 0.04) * vein, vec3(0.03), rim); c = mix(c, vec3(0.85), (1.0 - hind) * step(0.62, p.x) * step(oval(p, vec2(0.74, 0.60), vec2(0.10, 0.07), 0.4), 1.0)); }
-          else c = vec3(0.42, 0.34, 0.24) * vein * (0.7 + 0.5 * step(0.5, fract(e * 3.0))); }
+          else c = vec3(0.42, 0.34, 0.24) * vein * (0.88 - 0.25 * smoothstep(0.06, 0.02, abs(e - 0.68)) - 0.3 * rim); }
         float d = dot(normalize(vN), uSunV); gl_FragColor = vec4(c * (uAir * 0.8 + uSun * (0.25 + 0.75 * abs(d)) + vec3(1.6, 1.15, 0.6) * vLamp), a); ${FINISH} }` });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = SEE.particle; mesh.name = 'fx-flutter';
   const r = rng(77), p = {}, B = Array.from({ length: max }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, hx: 0, hy: 0, hz: 0, h: 0, kind: 0, ph: r() * 6.28, turn: 0, rest: 0 })); let cap = max, lamps = null;
@@ -51,7 +51,7 @@ export function createFlutter(ctx, light, max = 26) {
     update(dt, me, zone, env, cam, time) {
       const night = (env.lamps ?? (env.night ? 1 : 0)) > 0.5, e = cam.matrixWorld.elements, eye = { x: e[12], y: e[13], z: e[14] }; if (env.rain > 0.25 || (!night && env.mist > 0.75)) { mesh.visible = false; g.instanceCount = 0; for (const b of B) b.on = false; return; }
       if (dt <= 0) return; let n = 0; const fx = Math.sin(me.heading), fz = Math.cos(me.heading), v = Math.abs(me.speed || 0);
-      for (let i = 0; i < cap; i++) { const b = B[i], K = KIND[b.kind];
+      for (let i = 0, few = night ? Math.ceil(cap * 0.45) : cap; i < few; i++) { const b = B[i], K = KIND[b.kind];
         if (b.on && (Math.hypot(b.x - eye.x, b.z - eye.z) > 46 || (b.kind === 5) !== night)) b.on = false;
         if (!b.on) { b.rest -= dt; if (b.rest > 0) continue; b.rest = 1 + 3 * r(); if (!settle(b, me.s, zone, night, eye, b.seen)) continue; b.seen = true; b.on = true; b.vx = b.vy = b.vz = 0; b.turn = 0; b.h = r() * 6.28; }
         // wander: a new direction every moment, always pulled back home

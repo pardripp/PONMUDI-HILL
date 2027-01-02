@@ -8,7 +8,8 @@ import { h, clock } from '../ui/dom.js';
 import { APP } from '../core/device.js';
 
 const svg = (d) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
-const TROPHY = svg('<path d="M7.500 4.500h9v5a4.500 4.500 0 0 1-9 0zM7.500 6H4.300c0 3 1.200 4.700 3.700 5M16.500 6h3.200c0 3-1.200 4.700-3.700 5M12 14v3.500M8.500 19.500h7"/>'), FLAG = svg('<path d="M5.500 20.500v-16M5.500 5c4-2 8 2 13 0v9c-5 2-9-2-13 0"/>');
+const FLAG = svg('<path d="M5.500 20.500v-16M5.500 5c4-2 8 2 13 0v9c-5 2-9-2-13 0"/>');
+const FRIENDS = svg('<circle cx="9" cy="8" r="3.500"/><path d="M2.500 19.500c0-4 2.800-6 6.500-6s6.500 2 6.500 6M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 13.900c2.200.8 3.500 2.700 3.500 5.600"/>');
 const GOOGLE = '<svg class="ico" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>';
 const TABS = [['board', 'Leaderboards'], ['race', 'Race'], ['club', 'Club'], ['account', 'Account']], SITE = 'https://pardripp.github.io/PONMUDI-HILL/';
 const nth = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`, mark = (ms) => clock(ms / 1000, true);
@@ -62,7 +63,7 @@ export function attachOnline(ctx, { root, menu, hud, panels, open, closeAll, clo
   const body = h('div.online-tab'), radios = TABS.map(([v]) => h('input', { type: 'radio', name: 'online-tab', id: `ot-${v}`, value: v, onchange: () => { click(); tab = v; paint(true); } }));
   const el = board('online', 'Online', [h('div.seg', { style: '--n:4', role: 'radiogroup', 'aria-label': 'Online pages' }, radios.map((r, i) => [r, h('label', { for: r.id }, TABS[i][1])])), body], [btn('.go', null, 'Done', () => close())]);
   panels.online = { el, fill() { car ||= state.vehicle; paint(true); } };
-  menu.el.querySelector('.corner').prepend(h('button.btn.small', { type: 'button', onclick: () => open('online') }, TROPHY, 'Online'));
+  menu.el.querySelector('.corner').prepend(h('button.btn.small.slim', { type: 'button', onclick: () => open('online') }, FRIENDS, 'Online'));
   const isOpen = () => !!el.parentNode, p = (t, c = '') => h(`p${c}`, null, t), fail = (e) => p(e.message, '.warn');
   /** Runs a button's work once, and says what went wrong next to it */
   const work = (b, f) => async () => { click(); if (b.disabled) return; b.disabled = true; body.querySelector('.warn')?.remove(); try { await f(); paint(true); } catch (e) { b.after(fail(e)); } finally { b.disabled = false; } };

@@ -27,8 +27,8 @@ The road is a spline built from curvature, with its own grade profile. `tools/bu
 `src/modes/` holds everything beyond the plain climb. `state.rideMode` names the mode of a ride: `climb` `bus` `delivery` `downhill` `endless` `night` `story`.
 | File | Job |
 |---|---|
-| `modes/list.js`, `modes/story.js` | The modes, bus stops, loads and the eight stories, as plain numbers and words |
-| `modes/rules.js` | Stops, timetable, load, brake heat, lives and time limits. Runs inside the physics step, so the tests drive it like the game |
+| `modes/list.js`, `modes/story.js` | The modes, bus stops, loads and the twelve stories, as plain numbers and words |
+| `modes/rules.js` | Stops, timetable, passenger requests, load, brake heat, road lamps, overtake chains, lives and time limits. Runs inside the physics step, so the tests drive it like the game |
 | `modes/index.js` | Chooses a ride, keeps bests, shows the ghost and pays coins |
 | `modes/recorder.js`, `modes/double.js` | Records a run and draws a second vehicle on it |
 | `modes/scenery.js` | Bus stops, passengers, finish banners and the load on the vehicle |
@@ -59,7 +59,7 @@ What was found is kept in `progress.box('explore')`. New bowls, viewpoints and r
 
 ## Events
 Commands: `cmd:start` `cmd:restart` `cmd:demo` `cmd:pause` `cmd:resume` `cmd:home` `cmd:vehicle` `cmd:camera` `cmd:respawn` `cmd:reverse`
-Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake` `wild` `animal` `footfall` `result` `night` `mode:select` `mode:stop` `mode:doors` `mode:missed` `mode:cargo` `mode:hot` `mode:life` `mode:lap` `collect` `viewpoint` `viewpoint:near` `rare` `photo` `photo:taken` `replay`
+Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake` `wild` `animal` `footfall` `result` `night` `mode:select` `mode:stop` `mode:doors` `mode:missed` `mode:cargo` `mode:hot` `mode:life` `mode:lap` `mode:lamp` `mode:check` `mode:ask` `mode:answer` `collect` `viewpoint` `viewpoint:near` `rare` `photo` `photo:taken` `replay`
 
 ## Speed
 On High, a frame stays around 1 million triangles and 400 draw calls. Medium and Low cut distances, shadows, fur and the number of people. Auto picks a level and changes it if the frame rate drops.

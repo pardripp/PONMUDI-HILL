@@ -31,10 +31,10 @@ test('endless: the road starts again with more traffic, and the third hit ends i
   for (let i = 0; i < 3; i++) { g.rules.mercy = 0; g.bus.emit('hit', { force: 4, with: 'traffic' }); } assert.equal(g.rules.failed, 'lives'); assert.ok(g.rules.result({ hits: 3 }).stars >= 1);
 });
 test('stories: complete, in order, and each has words for every way to fail', () => {
-  assert.equal(new Set(CHAPTERS.map((c) => c.id)).size, 8);
-  for (const c of CHAPTERS) { const r = chapterRide(c), can = [r.cargo && 'cargo', r.needAll && 'missed', r.noHorn && 'horn', r.keepCool && 'brakes', r.rival && 'rival', r.slack && 'time'].filter(Boolean); assert.ok(PEOPLE_OF_THE_HILL[c.who], c.id); for (const k of can) assert.ok(c.fail[k], `${c.id}: ${k}`); }
+  assert.equal(new Set(CHAPTERS.map((c) => c.id)).size, 12);
+  for (const c of CHAPTERS) { const r = chapterRide(c), can = [r.cargo && 'cargo', r.needAll && (r.lamps ? 'lamp' : 'missed'), r.noHorn && 'horn', r.keepCool && 'brakes', r.rival && 'rival', r.slack && 'time'].filter(Boolean); assert.ok(PEOPLE_OF_THE_HILL[c.who], c.id); for (const k of can) assert.ok(c.fail[k], `${c.id}: ${k}`); }
 });
-for (const id of ['milk', 'school', 'elephants', 'tea', 'brakes', 'flowers']) test(`story ${id}: an ordinary driver can finish it`, () => { const c = chapter(id), cfg = chapterRide(c), { done, res } = run(cfg, { vehicle: c.vehicle, tune: cfg.crowd }, 900); assert.ok(done); assert.equal(res.failed, null); assert.ok(res.stars >= 1); });
+for (const id of ['milk', 'school', 'elephants', 'team', 'tea', 'lights', 'leaf', 'brakes', 'flowers', 'lastbus']) test(`story ${id}: an ordinary driver can finish it`, () => { const c = chapter(id), cfg = chapterRide(c), { done, res } = run(cfg, { vehicle: c.vehicle, tune: cfg.crowd }, 900); assert.ok(done); assert.equal(res.failed, null); assert.ok(res.stars >= 1); });
 test('story horn, race and school: the ways to lose', () => {
   const quiet = modeGame(chapterRide(chapter('elephants')), { traffic: null }); quiet.bus.emit('wild:horn', 'elephant'); assert.equal(quiet.rules.failed, 'horn');
   const g = modeGame({ ...chapterRide(chapter('race')), rivalTime: 300 }, { traffic: null }); g.rules.t = 290; assert.equal(g.rules.result({}).stars, 3); g.rules.t = 310; const r = g.rules.result({}); assert.equal(r.stars, 0); assert.equal(r.failed, 'rival');
@@ -44,3 +44,17 @@ test('rival: stays on its own side of the road and takes exactly the time it is 
   const g = modeGame(rideFor('climb'), { traffic: null }), { road } = g.core, c = chapterRide(chapter('race')), t = rivalTrack(road, { start: c.start, goal: c.goal, vehicle: 'splendor', time: 350 }), p = {}; assert.ok(Math.abs(t.duration - 350) < 1);
   for (let x = 0; x < 350; x += 1.7) { t.at(x, p); const q = road.route.pointAt(p.s, 0, {}), off = -(p.x - q.x) * Math.cos(q.h) + (p.z - q.z) * Math.sin(q.h); assert.ok(off < -0.3 && off > -4, `at ${p.s}: ${off}`); }
 });
+test('loads: a short press of the brakes does no harm, a long one does', () => {
+  const press = (seconds) => { const g = modeGame(rideFor('delivery', 'eggs'), { vehicle: 'kaadan', traffic: null }), b = { ...g.b, spec: g.b.spec, u: 14, accLat: 0, accLon: -9.5, surface: 'road' }; for (let i = 0; i < 120 * 4; i++) { if (i > seconds * 120) b.accLon = 0; g.rules.step(1 / 120, b); } return g.rules.cargo; };
+  assert.equal(press(0.4), 100); const long = press(2); assert.ok(long < 99 && long > 60, `${long}`);
+});
+test('night: slow beside a lamp lights it, fast leaves it dark', () => {
+  const g = modeGame(rideFor('night'), { traffic: null }), R = g.rules, pass = (u) => { const q = R.lamp, b = { ...g.b, spec: g.b.spec, u, off: -1.8, accLat: 0, accLon: 0, surface: 'road' }; for (b.s = q.s - 20; b.s < q.s + 20 && !q.lit && !q.gone; b.s += u / 120) R.step(1 / 120, b); return q.lit; };
+  assert.equal(R.lamps.length, 7); assert.equal(pass(7), true); assert.equal(pass(16), false); assert.equal(R.result({ hits: 0 }).lamps.lit, 1); assert.ok(R.lamps.every((q, i, a) => !i || q.s > a[i - 1].s));
+});
+test('endless: overtakes in a row are worth more, a hit or a pause ends the chain, a new round gives a life back', () => {
+  const g = modeGame(rideFor('endless'), { traffic: null }), R = g.rules, b = { ...g.b, spec: g.b.spec, u: 0 }; for (let i = 0; i < 3; i++) g.bus.emit('overtake', {}); assert.equal(R.chain, 3); assert.equal(R.score, 50 + 100 + 150);
+  for (let i = 0; i < 120 * 11; i++) R.step(1 / 120, b); assert.equal(R.chain, 1); g.bus.emit('close'); g.bus.emit('close'); g.bus.emit('hit', { force: 4, with: 'traffic' }); assert.equal(R.chain, 1); assert.equal(R.lives, 2);
+  g.core.player.place(g.core.road.route.finishS - 45, -1.85, 15, 1); g.input.throttle = 1; g.run(4); assert.equal(R.lap, 1); assert.equal(R.lives, 3);
+});
+test('bus: a careful ride earns tips', () => { const { res } = run(rideFor('bus'), { vehicle: 'ksrtc', traffic: null }, 1200); assert.ok(res.tips >= 1 && res.tips <= 4, `${res.tips}`); });

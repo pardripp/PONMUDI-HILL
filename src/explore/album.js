@@ -14,8 +14,8 @@ const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric',
 
 export function createAlbum(ctx, close) {
   const { bus, explore } = ctx, box = explore.box, viewer = explore.viewer; let tab = 'animals', urls = [], photos = [], turn = 0, one = null;
-  const tabs = [['animals', 'Animals'], ['places', 'Places'], ['photos', 'Photos']], radios = tabs.map(([id]) => h('input', { type: 'radio', name: 'al-tab', id: `al-${id}`, value: id, onchange: () => { bus.emit('ui:click'); tab = id; one = null; draw(); } })), view = h('div.alview');
-  const body = h('div.body', null, view), el = h('section.board.wild.album', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'album-title', tabindex: '-1' }, GABLE, h('header', null, h('h2', { id: 'album-title' }, 'Album')), h('i.kasavu'), h('div.altabs.seg', { role: 'radiogroup', 'aria-label': 'Album pages', style: '--n:3' }, radios.map((r, i) => [r, h('label', { for: r.id }, tabs[i][1])])), body,
+  const tabs = [['animals', 'Animals'], ['places', 'Places'], ['photos', 'Photos']], radios = tabs.map(([id]) => h('input', { type: 'radio', name: 'al-tab', id: `al-${id}`, value: id, onchange: () => { bus.emit('ui:click'); tab = id; one = null; draw(); } })), view = h('div.alview'), pips = tabs.map(() => h('span.pip'));
+  const body = h('div.body', null, view), el = h('section.board.wild.album', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'album-title', tabindex: '-1' }, GABLE, h('header', null, h('h2', { id: 'album-title' }, 'Album')), h('i.kasavu'), h('div.altabs.seg', { role: 'radiogroup', 'aria-label': 'Album pages', style: '--n:3' }, radios.map((r, i) => [r, h('label', { for: r.id }, tabs[i][1], pips[i])])), body,
     h('footer', null, h('button.btn.line.alback', { type: 'button', hidden: true, onclick: () => { bus.emit('ui:click'); const k = one; one = null; draw(); view.querySelector(`[data-k=${k}]`)?.focus(); } }, ICONS.back, 'All animals'), h('button.btn.go', { type: 'button', onclick: close }, 'Done')));
   const thumb = (p) => { const u = URL.createObjectURL(p.thumb); urls.push(u); return u; }, free = () => { for (const u of urls) URL.revokeObjectURL(u); urls = []; };
   /** The best picture of a kind: most stars, then the newest */
@@ -46,10 +46,11 @@ export function createAlbum(ctx, close) {
       h('ul.views', null, VIEWPOINTS.map((v) => { const got = d.viewpoints[v.id]; return h(`li${got ? '.got' : ''}`, null, h('i.stamp', { 'aria-hidden': 'true' }, got ? ICONS.picture : '?'), h('div', null, h('b', null, got ? v.name : 'Not found yet'), h('span', null, got ? v.line : `${(v.s / 1000).toFixed(1)} km from the start`))); }))];
   }
   function gallery() {
-    if (!photos.length) return h('div.empty', null, ICONS.picture, h('p', null, 'No photos yet. While driving, pause and choose Photo mode, or press F.'));
+    if (!photos.length) return h('div.noshots', null, ICONS.picture, h('p', null, 'No photos yet. While driving, pause and choose Photo mode, or press F.'));
     return [h('p.lead', null, `${photos.length} of ${ROOM} photos, kept only on this device.`), h('div.gallery', null, photos.map((p) => h('button.pick', { type: 'button', 'aria-label': `${p.place}, ${day(p.at)}`, onclick: () => open(p) }, h('img', { src: thumb(p), alt: '', loading: 'lazy' }), h('span', null, p.rare || p.best ? nameOf(p.best, p.rare) : p.place))))];
   }
-  function draw() { free(); radios.forEach((r) => { r.checked = r.value === tab; }); el.querySelector('.alback').hidden = !one; view.replaceChildren(...[tab === 'animals' ? (one ? animal(one) : animals()) : tab === 'places' ? places() : gallery()].flat()); body.scrollTop = 0; }
+  const count = () => { const w = loadWild(), n = (o) => Object.keys(o || {}).length, k = Object.keys(WILD); pips[0].textContent = `${k.filter((x) => w[x] > 0).length}/${k.length}`; pips[1].textContent = `${n(box.data.found) + n(box.data.viewpoints)}/${BOWLS.length + VIEWPOINTS.length}`; pips[2].textContent = photos.length || ''; };
+  function draw() { free(); count(); radios.forEach((r) => { r.checked = r.value === tab; }); el.querySelector('.alback').hidden = !one; view.replaceChildren(...[tab === 'animals' ? (one ? animal(one) : animals()) : tab === 'places' ? places() : gallery()].flat()); body.scrollTop = 0; }
   async function refresh() { const id = ++turn; try { photos = await all(); } catch { photos = []; } if (id === turn && el.isConnected) draw(); }
   return { el, sync() { tab = 'animals'; one = null; photos = []; draw(); refresh(); }, left: free };
 }

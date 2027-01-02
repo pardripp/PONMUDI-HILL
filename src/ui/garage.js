@@ -2,6 +2,7 @@
 // A tap on paint, a side panel, clothes or a helmet tries it on. Nothing is paid until the button at the bottom is pressed.
 import { VEHICLES } from '../core/config.js';
 import { UPGRADES, UPGRADE_PRICE, upgradeLevel, SHOP, slotOf, freeOf, tabsFor } from '../rewards/catalog.js';
+import { specOf } from '../sim/specs.js';
 import { stickerCanvas, tryOn } from '../vehicles/style.js';
 import { ICONS, GABLE } from './icons.js';
 import { h, clock } from './dom.js';
@@ -9,6 +10,8 @@ import { h, clock } from './dom.js';
 export const money = (n) => Math.floor(n).toLocaleString('en-IN');
 export const coin = (n, cls = '') => h(`span.coins${cls}`, null, ICONS.coin, h('b', null, money(n)));
 const TABS = { upgrade: 'Upgrades', paint: 'Paint', sticker: 'Side panel', outfit: 'Clothes', helmet: 'Helmet' };
+// Four honest comparisons, from the numbers the physics uses, with what is fitted counted in. The pale end is what upgrades can still add.
+const METERS = { Speed: (s) => s.vmax / 47.5, Pull: (s) => s.acc / 10.8, Brakes: (s) => s.brake / 13.1, Grip: (s) => s.grip / 1.55 }, FULL = { engine: 3, brakes: 3, tyres: 3, boost: 3 };
 const art = new Map(), artOf = (id) => { if (!art.has(id)) art.set(id, stickerCanvas(id).toDataURL('image/webp', 0.9)); return art.get(id); };
 function swatch(type, id, w) {
   if (type === 'sticker') return id === 'none' ? h('span.sw.nil') : h('img.sw', { src: artOf(id), alt: '' });
@@ -20,7 +23,7 @@ function swatch(type, id, w) {
 export function createGarage({ bus, state, progress, rewards }, close) {
   const click = () => bus.emit('ui:click'), ids = Object.keys(VEHICLES); let tab = 'upgrade', trying = null; // { type, id } while something is only being looked at
   const drop = () => { trying = null; tryOn(); }, perVehicle = (type) => type === 'paint' || type === 'sticker';
-  const purse = h('span.purse'), name = h('b'), score = h('small.score'), list = h('div.wares'), tabs = h('div.seg.tabs', { role: 'tablist' }), say = h('p.note', { role: 'status' }), buy = h('button.btn.go', { type: 'button', onclick: () => { click(); if (trying && canBuy()) return take(); if (rewards.owns(state.vehicle)) return close(); if (!rewards.buyVehicle(state.vehicle)) say.textContent = `${money(VEHICLES[state.vehicle].price - progress.coins)} more coins to go`; sync(); } });
+  const purse = h('span.purse'), name = h('b'), score = h('small.medals'), list = h('div.wares'), tabs = h('div.seg.tabs', { role: 'tablist' }), meters = Object.entries(METERS).map(([k, of]) => { const i = h('i'); return { of, i, el: h('span.meter', null, h('b', null, k), i) }; }), say = h('p.note', { role: 'status' }), buy = h('button.btn.go', { type: 'button', onclick: () => { click(); if (trying && canBuy()) return take(); if (rewards.owns(state.vehicle)) return close(); if (!rewards.buyVehicle(state.vehicle)) say.textContent = `${money(VEHICLES[state.vehicle].price - progress.coins)} more coins to go`; sync(); } });
   const leave = h('button.btn.leave', { type: 'button', onclick: () => { click(); close(); } }, 'Close'); // beside Buy, so nobody has to buy to get out
   const ware = () => SHOP[trying.type][trying.id], canBuy = () => ware().price && (!perVehicle(trying.type) || rewards.owns(state.vehicle));
   function take() { const { type, id } = trying, w = ware(); if (!rewards.wear(type, id, state.vehicle)) { say.textContent = short(w.price); return sync(); } trying = null; tryOn(); say.textContent = `${w.name} is yours`; sync(); }
@@ -29,7 +32,7 @@ export function createGarage({ bus, state, progress, rewards }, close) {
   const turn = (d) => () => { drop(); bus.emit('ui:move'); bus.emit('cmd:vehicle', ids[(ids.indexOf(state.vehicle) + d + ids.length) % ids.length]); say.textContent = ''; sync(); };
   const el = h('section.board.garage', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'garage-title', tabindex: '-1' }, GABLE,
     h('header', null, h('h2', { id: 'garage-title' }, 'Garage'), purse), h('i.kasavu'),
-    h('div.body', null, h('div.which', null, h('button.btn.round', { type: 'button', 'aria-label': 'Previous vehicle', onclick: turn(-1) }, ICONS.back), h('div', null, name, score), h('button.btn.round.next-v', { type: 'button', 'aria-label': 'Next vehicle', onclick: turn(1) }, ICONS.back)), tabs, list),
+    h('div.body', null, h('div.which', null, h('button.btn.round', { type: 'button', 'aria-label': 'Previous vehicle', onclick: turn(-1) }, ICONS.back), h('div', null, name, score), h('button.btn.round.next-v', { type: 'button', 'aria-label': 'Next vehicle', onclick: turn(1) }, ICONS.back)), h('div.meters', { 'aria-hidden': 'true' }, meters.map((m) => m.el)), tabs, list),
     h('footer', null, say, leave, buy));
 
   const short = (p) => `${money(p - progress.coins)} more coins to go`;
@@ -53,6 +56,7 @@ export function createGarage({ bus, state, progress, rewards }, close) {
     purse.replaceChildren(coin(progress.coins)); name.textContent = VEHICLES[kind].label; tabs.style.setProperty('--n', can.length);
     tabs.replaceChildren(...can.map((t) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(t === tab), onclick: () => { click(); tab = t; drop(); say.textContent = ''; list.scrollTop = 0; sync(); tabs.querySelector('[aria-selected=true]')?.focus({ preventScroll: true }); } }, TABS[t])));
     list.className = tab === 'upgrade' ? 'wares parts' : 'wares'; list.replaceChildren(...(tab === 'upgrade' ? upgrades(kind) : wares(tab, kind))); list.scrollTop = at; if (inside >= 0) list.querySelectorAll('button')[inside]?.focus({ preventScroll: true });
+    const spec = specOf(kind, state.upgrades(kind)), best = specOf(kind, FULL); for (const m of meters) { m.i.style.setProperty('--v', Math.min(1, m.of(spec)).toFixed(3)); m.i.style.setProperty('--max', Math.min(1, m.of(best)).toFixed(3)); }
     const V = VEHICLES[kind], stars = progress.stat(`stars:${kind}`); score.replaceChildren(...[1, 2, 3].map((i) => h(i <= stars ? 'i.on' : 'i', null, ICONS.star2)), h('span', null, stars < 3 ? `3 stars: the top in ${clock(V.par)} with 3 hits or fewer` : 'All 3 stars won')); score.setAttribute('aria-label', `${stars} of 3 stars`);
     const own = rewards.owns(kind), price = trying && canBuy() ? ware().price : own ? 0 : V.price; buy.replaceChildren(...(price ? ['Buy for ', coin(price)] : ['Done'])); buy.classList.toggle('dear', price > progress.coins); leave.hidden = !price;
     if (trying && !say.textContent) say.textContent = ware().prize || (!canBuy() ? 'Buy the vehicle first, then paint it' : progress.coins < ware().price ? short(ware().price) : 'Only trying it on'); if (!own && !say.textContent) say.textContent = tab === 'upgrade' ? 'Buy the vehicle to upgrade it' : '';

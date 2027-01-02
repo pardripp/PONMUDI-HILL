@@ -3,6 +3,7 @@ import { VEHICLES, GRAPHICS } from '../core/config.js';
 import { PHONE } from '../core/device.js';
 import { ICONS, GABLE } from './icons.js';
 import { WILD } from './wildlog.js';
+import { toGo } from './hud.js';
 import { h, clock, kmh } from './dom.js';
 
 const SITE = 'https://pardripp.github.io/PONMUDI-HILL/'; // the Android app has no address of its own to share
@@ -15,11 +16,17 @@ export function board(id, title, body, foot) {
 }
 
 // ---------------------------------------------------------------- Pause
-export function createPause({ bus }, open) {
-  const go = (cmd) => () => { bus.emit('ui:click'); bus.emit(cmd); };
-  return { el: board('pause', 'Paused', h('div.stack', null,
+export function createPause(ctx, open) {
+  const { bus, state, route, rewards } = ctx, go = (cmd) => () => { bus.emit('ui:click'); bus.emit(cmd); }, sofar = h('dl.sofar');
+  /** Where the ride stands, so a pause is also a look at the map */
+  function fill() {
+    const p = state.player, R = state.rules, F = (k, ...v) => h('div', null, h('dt', null, k), h('dd', null, ...v)); if (!p || state.resumeTo === 'demo') return sofar.replaceChildren();
+    const d = toGo(ctx), pins = Math.max(0, Math.min(22, route.nextPin(p.s) - 1)), down = (ctx.sim?.core?.way || 1) < 0, n = rewards?.ride?.coins || 0;
+    sofar.replaceChildren(...[F('Time', clock(state.rideTime)), F(R?.cfg.endless ? 'Driven' : 'To go', `${d.toFixed(1)} km`), !R?.cfg.endless && F(down ? 'Bends left' : 'Hairpins', down ? String(pins) : `${pins} of 22`), F('Coins', h('span.coins', null, ICONS.coin, n.toLocaleString('en-IN')))].filter(Boolean));
+  }
+  return { fill, el: board('pause', 'Paused', [sofar, h('div.stack', null,
     btn('.go', ICONS.play, 'Resume', go('cmd:resume')), btn('.line', ICONS.retry, 'Start again', go('cmd:restart')),
-    btn('.line', ICONS.picture, 'Photo mode', go('cmd:photo')), btn('.line', ICONS.settings, 'Settings', () => open('settings')), btn('.line', ICONS.home, 'Main menu', go('cmd:home')))) };
+    btn('.line', ICONS.picture, 'Photo mode', go('cmd:photo')), btn('.line', ICONS.settings, 'Settings', () => open('settings')), btn('.line', ICONS.home, 'Main menu', go('cmd:home')))]) };
 }
 
 // ---------------------------------------------------------------- Settings
@@ -74,15 +81,23 @@ export function createHelp(_, open, close) {
 // ---------------------------------------------------------------- Finish: the milestone at 0 km
 /** A button that shows only its picture when there is little room */
 export const mini = (b) => { const t = b.lastChild; b.append(h('span', null, t.textContent)); t.remove(); b.classList.add('mini'); b.title = b.textContent; b.setAttribute('aria-label', b.textContent); return b; };
+/** What the ride paid: the sum, then where it came from */
+export const earnings = (r) => (r.coins ? [h('b', null, ICONS.coin, `+${r.coins.toLocaleString('en-IN')}`), h('ul', null, (r.earned || []).map(([n, c]) => h('li', null, n, h('i', null, c.toLocaleString('en-IN')))))] : []);
+/** The one thing to do better for the next star. Same rule as main.js */
+export function nextStar(r) {
+  const par = VEHICLES[r.vehicle]?.par; if (!par || r.stars >= 3) return '';
+  if (r.stars < 2) return `Next star: reach the top in ${clock(par * 1.2)}`;
+  return r.time >= par ? `Third star: reach the top in ${clock(par)}${r.hits > 3 ? ', with 3 hits at most' : ''}` : 'Third star: 3 hits at most';
+}
 export function createFinish(ctx) {
   const { bus, state } = ctx;
   const go = (cmd) => () => { bus.emit('ui:click'); bus.emit(cmd); };
-  const time = h('b.big'), flag = h('p.flagline'), best = h('dd'), hits = h('dd'), top = h('dd'), over = h('dd'), beasts = h('p.beasts'), won = h('p.won');
+  const time = h('b.big'), flag = h('p.flagline'), best = h('dd'), hits = h('dd'), top = h('dd'), over = h('dd'), beasts = h('p.beasts'), won = h('div.pays'), aim = h('p.aim');
   const stars = h('div.stars', { role: 'img' }, ICONS.star, ICONS.star, ICONS.star);
   const shareBtn = mini(btn('.line', ICONS.share, 'Share', share)), shareText = shareBtn.lastChild;
   const el = h('section.board.finish', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'finish-title', tabindex: '-1' },
-    GABLE, h('header', null, h('h2', { id: 'finish-title' }, 'Ponmudi', h('span.ml', { lang: 'ml' }, 'പൊന്മുടി')), h('p.zero', null, h('b', null, '0'), ' km')), h('i.kasavu'),
-    h('div.body', null, h('div.score', null, time, flag, stars),
+    GABLE, h('header', null, h('h2', { id: 'finish-title' }, 'Ponmudi', h('span.ml', { lang: 'ml' }, 'പൊന്മുടി')), stars), h('i.kasavu'),
+    h('div.body', null, h('div.score', null, time, flag, aim),
       h('dl.facts', null, h('div', null, h('dt', null, 'Best'), best), h('div', null, h('dt', null, 'Overtakes'), over), h('div', null, h('dt', null, 'Hits'), hits), h('div', null, h('dt', null, 'Top speed'), top)), won, beasts),
     h('footer', null, btn('.go', ICONS.retry, 'Ride again', go('cmd:restart')), btn('.line.homeward', ICONS.home, 'Main menu', go('cmd:home')), btn('.line', ICONS.play, 'Replay', go('cmd:replay')), mini(btn('.line', ICONS.picture, 'Photo', go('cmd:photo'))), shareBtn));
 
@@ -102,7 +117,7 @@ export function createFinish(ctx) {
     time.textContent = clock(r.time, true); flag.textContent = r.isBest ? `Best ${VEHICLES[state.vehicle].label} time so far` : `${clock(r.time - r.best, true)} behind your best`;
     el.classList.toggle('record', !!r.isBest);
     best.textContent = clock(r.best, true); hits.textContent = r.hits; over.textContent = r.overtakes || 0; { const m = Object.entries(r.wild || {}); beasts.textContent = m.length ? `Met on the way: ${m.map(([k]) => WILD[k]?.name.toLowerCase()).filter(Boolean).join(', ')}` : ''; } top.textContent = `${kmh(r.topSpeed)} km/h`;
-    won.replaceChildren(...(r.coins ? [h('b', null, ICONS.coin, `+${r.coins.toLocaleString('en-IN')}`), h('span', null, r.earned.map(([n, c]) => `${n} ${c}`).join(' · '))] : []));
+    won.replaceChildren(...earnings(r)); aim.textContent = nextStar({ vehicle: state.vehicle, ...r });
     stars.setAttribute('aria-label', `${r.stars} of 3 stars`); [...stars.children].forEach((s, i) => { s.classList.toggle('won', i < r.stars); s.style.setProperty('--i', i); });
   } };
 }

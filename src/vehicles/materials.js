@@ -27,27 +27,36 @@ function grimeTexture() {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N, k = (y * N + x) * 4; d[k] = 255 * (a(u, v) * 0.45 + b(u, v) * 0.33 + c(u, v) * 0.22); d[k + 1] = 255 * (c(u, v) * 0.4 + e(u, v) * 0.6); d[k + 2] = 255 * (s1(u, v) * 0.6 + s2(u, v) * 0.4); d[k + 3] = 255; }
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
-/** uWet: how wet everything is, 0..1. Clothes and coats read it too */
-export const ROAD = { uGrime: { value: null }, uWet: { value: 0 } };
+/** uWet: how wet everything is, 0..1. Clothes and coats read it too. uLife: dust, mud, wet, washed by rain (dirt.js) */
+export const ROAD = { uGrime: { value: null }, uWet: { value: 0 }, uLife: { value: new THREE.Vector4(0.5, 0, 0, 0) }, uLift: { value: 0 } };
+/** The same for the vehicle you drive, which gets dirty as it goes */
+const MINE = { uGrime: ROAD.uGrime, uLife: { value: new THREE.Vector4(0.35, 0, 0, 0) } };
 /** Adds the road life to a vehicle material. Object space, so the dirt stays where it is when the vehicle moves. */
-export function weathered(m, { paint = true } = {}) {
+export function weathered(m, road = ROAD) {
   ROAD.uGrime.value ||= grimeTexture(); m.defines = { ...m.defines, ROAD_LIFE: 1 };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, ROAD);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shade; varying float vShade; varying vec3 vObj, vObjN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShade = shade; vObj = position; vObjN = normal;');
+    s.uniforms.uGrime = road.uGrime; s.uniforms.uLife = road.uLife; s.uniforms.uLift = road.uLift;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shade; uniform float uLift; varying float vShade; varying vec3 vObj, vObjN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShade = shade; vObj = position; vObj.y += uLift; vObjN = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D uGrime; uniform float uWet; varying float vShade; varying vec3 vObj, vObjN; float gDust = 0.; vec3 gBead = vec3(0.);`)
+uniform sampler2D uGrime; uniform vec4 uLife; varying float vShade; varying vec3 vObj, vObjN; float gDust = 0., gMud = 0.; vec3 gBead = vec3(0.);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 #ifdef ROAD_LIFE
 {
   vec3 on = normalize(vObjN); vec2 gp = abs(on.y) > .7 ? vObj.xz : vec2(vObj.z + vObj.x * .8, vObj.y + vObj.x * .17);
   vec3 g1 = texture2D(uGrime, gp * .55).rgb, g2 = texture2D(uGrime, gp * 2.7).rgb;
-  float low = smoothstep(.95, .05, vObj.y), up = smoothstep(.55, 1., on.y);
-  gDust = low * smoothstep(.34, .8, g1.r + low * .22) * (.35 + .65 * g2.g) * .42;             // thrown up by the wheels
-  gDust += up * .16 * g2.r + vShade * .26 * g1.r;                                              // settled on top and in the corners
-  gDust += smoothstep(.62, .9, g1.b) * (1. - up) * .13 * step(.2, vObj.y);                     // old rain marks
-  gDust = clamp(gDust, 0., .8) * (1. - .45 * uWet);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.20, .125, .078) * (.75 + .5 * g2.g), gDust) * (1. - .30 * uWet * gDust);
+  float uWet = uLife.z, d = uLife.x * 2., more = max(uLife.x - .5, 0.), up = smoothstep(.55, 1., on.y), low = smoothstep(.95 + more * 1.1, .05, vObj.y), open = smoothstep(.43, .34, vShade);
+  float back = smoothstep(.5, .9, -on.z) * smoothstep(-.5, -1., vObj.z) * smoothstep(2.6, .6, vObj.y) * open;                   // the dust cloud behind settles on the tail
+  gDust = low * smoothstep(.34 - more * .5, .8 - more * .4, g1.r + low * .22) * (.35 + .65 * g2.g) * (.42 * d + more * .5); // thrown up by the wheels
+  gDust += back * (.3 + .7 * g1.r) * more * 1.1 + (up * (.16 + more * .3) * g2.r + vShade * .26 * g1.r) * min(d, 1.3); // settled on the tail, on top and in the corners
+  gDust += smoothstep(.62, .9, g1.b) * (1. - up) * .13 * step(.2, vObj.y);                                            // old rain marks
+  gDust *= 1. - .75 * uLife.w * smoothstep(.35, .6, g1.b) * (1. - up) * open;                                         // rain runs down in streaks and takes the dust along
+  gDust = clamp(gDust, 0., .86) * (1. - .45 * uWet);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.20, .125, .078), vec3(.25, .122, .060), min(1., more * 2.)) * (.75 + .5 * g2.g), gDust) * (1. - .30 * uWet * gDust);
+  if (uLife.y > .01) { // mud: thick near the wheels, flying drops higher up, darker while wet
+    vec3 g3 = texture2D(uGrime, gp * 6.1 + .37).rgb; float h = smoothstep(1.3, .05, vObj.y + (g1.r - .5) * 1.1) + back * .3, drops = g2.r * .34 + g3.r * .4 + g3.g * .26;
+    drops = mix(drops, drops * .5 + g1.b * .5, uLife.w * .7); float cut = .88 - uLife.y * (.13 + .5 * h);
+    gMud = smoothstep(cut, cut + .12, drops) * open * step(.02, h) * (.72 + .28 * smoothstep(cut + .05, cut + .3, drops)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.135, .070, .037) * (.5 + .9 * g3.r) * (1. - .42 * uWet), gMud);
+  }
   diffuseColor.rgb *= 1. - .42 * vShade;
   if (uWet > .15) { // beads of rain on paint and seats
     vec2 bp = gp * 46., bc = floor(bp), bf = fract(bp) - .5; vec2 h = fract(sin(vec2(dot(bc, vec2(12.99, 78.23)), dot(bc, vec2(39.35, 11.13)))) * 43758.5); bf -= (h - .5) * .5; float br = .1 + .26 * h.x * h.y, bd = length(bf);
@@ -57,7 +66,11 @@ uniform sampler2D uGrime; uniform float uWet; varying float vShade; varying vec3
 #endif`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 #ifdef ROAD_LIFE
-roughnessFactor = mix(roughnessFactor * (.82 + .36 * texture2D(uGrime, vec2(vObj.z + vObj.x, vObj.y) * 1.3).r), .95, gDust * (1. - .6 * uWet)); roughnessFactor = mix(roughnessFactor, .08, gBead.z * .8);
+roughnessFactor = mix(roughnessFactor * (.82 + .36 * texture2D(uGrime, vec2(vObj.z + vObj.x, vObj.y) * 1.3).r), .95, gDust * (1. - .6 * uLife.z)); roughnessFactor = mix(roughnessFactor, .9 - .5 * uLife.z, gMud); roughnessFactor = mix(roughnessFactor, .08, gBead.z * .8);
+#endif`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+#ifdef ROAD_LIFE
+metalnessFactor *= 1. - gMud;
 #endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #ifdef ROAD_LIFE
@@ -69,7 +82,7 @@ clearcoatNormal = gBead.z > 0. ? normal : clearcoatNormal;
 #endif`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 #if defined(ROAD_LIFE) && defined(USE_CLEARCOAT)
-material.clearcoat *= 1. - min(1., gDust * 1.5); material.clearcoatRoughness += gDust * .3;
+material.clearcoat *= 1. - min(1., gDust * 1.5 + gMud); material.clearcoatRoughness += gDust * .3;
 #endif`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 { float ao = 1. - .78 * vShade; reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao * ao;
@@ -91,6 +104,18 @@ function lampGlass(m, head) {
   m.customProgramCacheKey = () => (head ? 'lamp-head' : 'lamp-rib'); return m;
 }
 
+/**
+ * The player's own copy of a shared vehicle material, painted with the player's dirt. Glass, lamps, people and woven cloth stay shared.
+ * lift = how high the part's own zero sits above the ground, so a handlebar is not taken for a bumper.
+ */
+export function mine(m, lift = 0) {
+  const lib = materials(), paint = m === lib.uber || m === lib.uberTwo; if (!paint && (!lib.extra.includes(m) || m.bumpMap)) return m;
+  lift = lift < 0.45 ? 0 : Math.round(lift * 5) / 5; if (!lib.mine.has(m)) lib.mine.set(m, new Map()); const at = lib.mine.get(m); let c = at.get(lift);
+  if (!c) { c = weathered(m.clone(), { ...MINE, uLift: { value: lift } }); if (!lib.uber.defines.ROAD_LIFE) delete c.defines.ROAD_LIFE; at.set(lift, c); lib.owned.push(c); } return c;
+}
+/** How dirty the player's vehicle is now: a dirt.js state */
+export function showDirt(d) { MINE.uLife.value.set(d.dust, d.mud, d.wet, d.wash); for (const c of materials().owned) if (c.name.startsWith('veh-uber')) c.roughness = 1 - 0.3 * d.wet; }
+
 const LEVELS = 10; // lamps fade through this many shared brightness steps
 let M = null;
 /** The shared material library (built once, lives as long as the page). */
@@ -106,7 +131,7 @@ export function materials() {
   for (const k in lampDefs) { const [c, e, p] = lampDefs[k]; lamp[k] = Array.from({ length: LEVELS }, (_, n) => lampGlass(new THREE.MeshStandardMaterial({ name: `veh-lamp-${k}-${n}`, color: c, emissive: e, emissiveIntensity: p * (n / (LEVELS - 1)) ** 1.6, roughness: k === 'head' ? 0.12 : 0.2, metalness: k === 'head' ? 0.82 : 0 }), k === 'head')); }
   const dot = glowTexture(), glow = {};
   for (const [k, c] of [['head', '#ffe9c4'], ['tail', '#ff2a14'], ['amber', '#ff8a1a'], ['rev', '#eef2ff']]) glow[k] = Array.from({ length: LEVELS }, (_, n) => new THREE.MeshBasicMaterial({ name: `veh-glow-${k}-${n}`, map: dot, color: c, transparent: true, opacity: 0.75 * (n / (LEVELS - 1)), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: true, side: THREE.DoubleSide }));
-  M = { uber, uberTwo, glass, clear, tint, lamp, glow, orm, LEVELS, extra: [] };
+  M = { uber, uberTwo, glass, clear, tint, lamp, glow, orm, LEVELS, extra: [], mine: new Map(), owned: [] };
   return M;
 }
 function glowTexture() {
@@ -125,6 +150,12 @@ export function artMaterial({ map, bump = null, bumpScale = 1, rough = null, rou
 export function decalMaterial(map, roughness = 0.5) { const m = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness }); materials().extra.push(m); return m; }
 
 /** Low quality drops the clearcoat layer (a second specular lobe per pixel). */
-export function setMaterialQuality(q) { const m = materials(), on = q?.name !== 'low'; for (const u of [m.uber, m.uberTwo]) { if (!!u.defines.ROAD_LIFE !== on) { if (on) u.defines.ROAD_LIFE = 1; else delete u.defines.ROAD_LIFE; u.needsUpdate = true; } if ((u.clearcoat > 0) !== on) { u.clearcoat = on ? 1 : 0; u.clearcoatMap = on ? m.orm : null; u.needsUpdate = true; } } }
+export function setMaterialQuality(q) {
+  const m = materials(), on = q?.name !== 'low';
+  for (const u of [m.uber, m.uberTwo, ...m.owned]) {
+    if (!!u.defines.ROAD_LIFE !== on) { if (on) u.defines.ROAD_LIFE = 1; else delete u.defines.ROAD_LIFE; u.needsUpdate = true; }
+    if (u.name.startsWith('veh-uber') && (u.clearcoat > 0) !== on) { u.clearcoat = on ? 1 : 0; u.clearcoatMap = on ? m.orm : null; u.needsUpdate = true; }
+  }
+}
 /** Rain makes paint and rubber a little shinier. */
-export function setWetness(w) { const m = materials(), r = 1 - 0.3 * w; ROAD.uWet.value = w; m.uber.roughness = m.uberTwo.roughness = r; }
+export function setWetness(w) { const m = materials(), r = 1 - 0.3 * w; ROAD.uWet.value = ROAD.uLife.value.z = w; m.uber.roughness = m.uberTwo.roughness = r; }

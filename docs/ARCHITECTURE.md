@@ -48,6 +48,7 @@ Each model is a compact binary file with three levels of detail and one texture 
 - `vehicles/trim.js` holds what only your own vehicle gets: cabins behind clear glass, wipers, curtains, tassels, tools. Ask `fine()` in `parts.js` before adding more, so traffic stays light. Put cabin parts inside `m.indoors(...)` so no rain falls on them.
 - `vehicles/people.js` marks limbs, clothes, head, hair and eyes (attribute `part`), so cloth creases, hair has strands and eyes shine. `windy()` gives a rider's shirt its flutter.
 - `vehicles/animals.js`, `hide()`: breathing, belly shade, wet coats, and red earth on the elephants.
+- `vehicles/dirt.js` keeps how dusty, muddy and wet your own vehicle is. It goes by distance and ground: verges dirty it fast, wet earth gives mud, rain washes dust off first and mud last. Each ride starts clean. `mine()` in `materials.js` gives your vehicle its own copy of the shared paint, so traffic is not touched; a new painted or lettered surface gets dirty by itself. Low quality skips it.
 - After changing a model, run `node tools/portraits.mjs van,tiger` to take its menu picture again.
 
 ## Photos, album and replays

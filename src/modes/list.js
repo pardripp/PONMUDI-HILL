@@ -13,11 +13,11 @@ export const MODES = {
   story: { name: 'Hill stories', mal: 'കഥകൾ', line: 'Help the people of the hill, one errand at a time.', icon: 'talk' },
 };
 export const CARGO = {
-  eggs: { name: 'Eggs', lat: 5.6, lon: 6.2, hit: 5.5, rate: 2.6, unit: 'eggs', count: 180 },
-  tea: { name: 'Tea chests', lat: 7.2, lon: 7.8, hit: 4, rate: 2.2, unit: 'chests', count: 24 },
-  milk: { name: 'Milk cans', lat: 6.4, lon: 6.8, hit: 4.5, rate: 2.4, unit: 'litres', count: 80 },
-  flowers: { name: 'Jasmine', lat: 6, lon: 6.8, hit: 5, rate: 2.4, unit: 'garlands', count: 120 },
-  leaf: { name: 'Green leaf', lat: 5.4, lon: 6, hit: 4, rate: 2, unit: 'sacks', count: 12 },
+  eggs: { name: 'Eggs', lat: 5.6, lon: 7.4, hit: 5.5, rate: 2.6, unit: 'eggs', count: 180 },
+  tea: { name: 'Tea chests', lat: 7.2, lon: 8.4, hit: 4, rate: 2.2, unit: 'chests', count: 24 },
+  milk: { name: 'Milk cans', lat: 6.4, lon: 7.8, hit: 4.5, rate: 2.4, unit: 'litres', count: 80 },
+  flowers: { name: 'Jasmine', lat: 6, lon: 7.8, hit: 5, rate: 2.4, unit: 'garlands', count: 120 },
+  leaf: { name: 'Green leaf', lat: 5.4, lon: 7, hit: 4, rate: 2, unit: 'sacks', count: 12 },
 };
 /** Bus stops, in order. near = where to look for level ground; the exact spot is worked out from the road */
 export const STOPS = [

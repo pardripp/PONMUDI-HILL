@@ -68,7 +68,7 @@ export function createRules(cfg, { road, state, bus, carryOn, herd, kind }) {
   const link = (points) => { if (R.chainT > 0) R.chain = Math.min(5, R.chain + 1); R.chainT = CHAIN_SECONDS; R.bestChain = Math.max(R.bestChain, R.chain); R.score += points * R.chain; };
   const offs = [bus.on('hit', (e) => {
     if (state.mode !== 'ride' || state.rules !== R || R.over) return; if (e.with !== 'ground' && e.force > 1.6) R.chain = 1;
-    if (cargo) spoil(Math.max(0, e.force - 0.8) * cargo.hit); if (stops.length && B.aboard) B.comfort = Math.max(0, B.comfort - Math.max(0, e.force - 1) * 3);
+    if (cargo) spoil(Math.min(35, Math.max(0, e.force - 0.8) * cargo.hit)); if (stops.length && B.aboard) B.comfort = Math.max(0, B.comfort - Math.max(0, e.force - 1) * 3);
     if (R.lives && e.with !== 'ground' && e.force > 1.6 && R.mercy <= 0) { R.lives--; R.mercy = 2.5; say('life', { left: R.lives }); if (R.lives <= 0) fail('lives'); }
   }), bus.on('overtake', () => { if (state.rules === R) link(50); }), bus.on('close', () => { if (state.rules === R) { R.close++; link(80); } }), bus.on('wild:horn', () => { if (state.rules === R) { R.upset++; if (cfg.noHorn) fail('horn'); } })];
 
@@ -82,11 +82,11 @@ export function createRules(cfg, { road, state, bus, carryOn, herd, kind }) {
   let met = false, split = 1; const SPLITS = cfg.splits || 0;
   R.step = (dt, b) => {
     if (R.over) return; R.t += dt; R.mercy = Math.max(0, R.mercy - dt); if (R.chainT > 0 && (R.chainT -= dt) <= 0) R.chain = 1;
-    R.swayLat = damp(R.swayLat, b.accLat, 2.2, dt); R.swayLon = damp(R.swayLon, b.accLon, 2.2, dt); // a load leans with a delay: a short press is nothing, a long one is felt
+    R.swayLat = damp(R.swayLat, clamp(b.accLat, -11, 11), 2.2, dt); R.swayLon = damp(R.swayLon, clamp(b.accLon, -11, 11), 2.2, dt); // a load leans with a delay: a short press is nothing, a long one is felt
     if (cfg.brakes) { // heat per kilogram goes in with every metre braked and leaves with the air rushing past
       const S = b.spec, u = Math.abs(b.u), work = (b.brake * S.brake * R.fade + b.hand * 3) * u; R.heat = clamp(R.heat + (work / 480 - R.heat * (0.016 + 0.0016 * u)) * dt, 0, 1); R.hottest = Math.max(R.hottest, R.heat); const was = R.fade; R.fade = biteOf(R.heat); if (R.fade < 0.72 && was >= 0.72) say('hot', {}); if (cfg.keepCool && R.heat >= 0.99) fail('brakes');
     }
-    if (cargo) { const a = R.rough = Math.max(0, Math.abs(R.swayLat) - cargo.lat) + Math.max(0, Math.abs(R.swayLon) - cargo.lon) + (b.surface === 'road' ? 0 : Math.max(0, Math.abs(b.u) - 5) * 0.16); spoil(a * cargo.rate * dt); if (b.crashed) spoil(40 * dt); }
+    if (cargo) { const a = R.rough = Math.max(0, Math.abs(R.swayLat) - cargo.lat) + Math.max(0, Math.abs(R.swayLon) - cargo.lon) + (b.surface === 'road' ? 0 : Math.max(0, Math.abs(b.u) - 5) * 0.16); spoil(a * cargo.rate * dt); if (b.crashed) spoil(12 * dt); }
     if (cfg.herd && !met && (cfg.herd.at - b.s) * dir < 130) { met = true; herd?.(cfg.herd.kind, cfg.herd.at); } // someone is waiting to cross
     if (split < SPLITS && (b.s - cfg.start) * dir > length * split / SPLITS) { say('check', { i: split, of: SPLITS, ahead: R.par * split / SPLITS - R.t }); split++; }
     if (lamps.length) lampStep(b); if (stops.length) busStep(dt, b); if (cfg.endless) endlessStep(dt, b);

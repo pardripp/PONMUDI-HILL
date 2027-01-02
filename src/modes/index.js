@@ -60,7 +60,8 @@ export async function create(ctx) {
       if (cfg.slack) rules.limit = Math.round(rules.par * cfg.slack); if (cfg.endless) core.traffic.tune(trafficFor(0)); else if (cfg.crowd) core.traffic.tune(cfg.crowd);
       scenery.set(cfg, rules);
     }
-    if (cfg.rival) { cfg.rivalTime = Math.round(rules.par); track = rivalTrack(road, { start: cfg.start, goal: cfg.goal, vehicle: 'splendor', time: cfg.rivalTime }); rival = true; } else if (sel === 'climb' && box.data.ghost) { const text = store.get(GHOST + st.vehicle); track = text ? unpackTrack(text) : null; if (!track && !ctx.online?.racing?.()) { track = rivalTrack(road, { start: cfg.start, goal: cfg.goal, vehicle: st.vehicle, time: VEHICLES[st.vehicle].par * 1.1 }); guide = true; } }
+    // no ghost in a live race: friends are on the road then
+    if (cfg.rival) { cfg.rivalTime = Math.round(rules.par); track = rivalTrack(road, { start: cfg.start, goal: cfg.goal, vehicle: 'splendor', time: cfg.rivalTime }); rival = true; } else if (sel === 'climb' && box.data.ghost && !ctx.online?.race?.driving) { const text = store.get(GHOST + st.vehicle); track = text ? unpackTrack(text) : null; if (!track) { track = rivalTrack(road, { start: cfg.start, goal: cfg.goal, vehicle: st.vehicle, time: VEHICLES[st.vehicle].par * 1.1 }); guide = true; } }
     if (track) { double = createDouble(ctx, track.vehicle, { ghost: true }); double.pose(track.at(0, pose), 0); double.fade(0); }
     recorder.start({ vehicle: st.vehicle, mode: sel, dir: cfg.dir || 1, option });
     return { s: cfg.start, dir: cfg.dir || 1, finish: cfg.goal, vehicle: st.vehicle };

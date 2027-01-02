@@ -36,7 +36,7 @@ export const CHAPTERS = [
   { id: 'night', who: 'chechi', vehicle: 'bullet', title: 'Medicine at midnight', task: 'Bring the medicine to the summit in time.',
     intro: ['There is a baby with a fever at the summit, and the medicine is here in the village.', 'The fog is thick tonight. Be quick, but arrive.'],
     done: 'The fever is going down. Her mother wants to know your name.', fail: { time: 'We had to send for the ambulance. She is safe, but it was close.' },
-    ride: { start: START, goal: TOP, night: true, pace: 10, slack: 1.45 } },
+    ride: { start: START, goal: TOP, night: true, pace: 10, slack: 1.5 } },
   { id: 'leaf', who: 'picker', vehicle: 'tractor', title: 'Green leaf, soft wheels', task: 'Take the fresh leaf up to the factory before it wilts.',
     intro: ['We picked since six, twelve sacks. In the sun they wilt, and wilted leaf pays nothing.', 'The tractor is slow, so do not waste a moment. And no bouncing!'],
     done: 'Still crisp! The factory gave us the first price.', fail: { cargo: 'Half of it is on the road. That was a whole morning of picking.', time: 'Brown already. They would not even weigh it.' },

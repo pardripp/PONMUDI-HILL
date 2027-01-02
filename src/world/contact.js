@@ -3,6 +3,7 @@
 //   world.contact.fix(x, y, z, yaw, halfWidth, halfLength, dark)           for good: props, posts, trunks. Only the near ones are drawn
 // y is the ground, gx and gz its slope (rise per metre along x and z); fix() finds the slope itself. dark is 0..1.
 // Vehicles, people and animals are already taken care of in here.
+import { SEE } from '../core/layers.js';
 import * as THREE from 'three';
 import { ATM, ATM_GLSL } from './atmosphere.js';
 import { SPECIES } from '../sim/wildlife.js';
@@ -19,7 +20,7 @@ export function createContact(ctx) {
         vec3 w = aPos.xyz + vec3(d.x, dot(d, aSlope.xy) + 0.025, d.y); vRay = w - cameraPosition; vA = aSize.z; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `${ATM_GLSL}\nvarying vec2 vP, vH; varying float vA, vSoft; varying vec3 vRay;
       void main() { float r = min(min(vH.x, vH.y), 0.45); vec2 q = max(abs(vP) - vH + r, 0.0); float e = 1.0 - clamp(length(q) / (r + vSoft), 0.0, 1.0), a = vA * e * e * (3.0 - 2.0 * e) * (1.0 - atmFog(vRay).a); if (a < 0.004) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }` });
-  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.name = 'contact'; scene.add(mesh);
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = SEE.shadow; mesh.name = 'contact'; scene.add(mesh);
   const cells = new Map(), near = [], eye = new THREE.Vector3(1e9, 0, 0), p = {}, a = {}, b = {}; let n = 0, reach = 60, dirty = true;
 
   function put(x, y, z, yaw, halfWidth, halfLength, dark = 0.6, gx = 0, gz = 0) {

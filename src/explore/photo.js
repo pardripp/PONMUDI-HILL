@@ -9,8 +9,11 @@ import { FRAMES, loadFaces } from './frames.js';
 import { LOOKS, cssOf, applyLook } from './looks.js';
 import { judge } from './score.js';
 import { placeAt } from './places.js';
+import { RARE } from './rare.js';
 import { keep } from './photos.js';
-import { createSight, showing } from './sight.js';
+import { createSight, showing, carBetween } from './sight.js';
+import { zoneAt } from '../core/route.js';
+import { VIEWPOINTS } from './places.js';
 
 const SHAPES = [{ id: 'wide', name: 'Wide', a: 16 / 9 }, { id: 'square', name: 'Square', a: 1 }, { id: 'story', name: 'Story', a: 9 / 16 }];
 const LONG = PHONE ? 1600 : 1920, RAD = Math.PI / 180, WIDE = 66, TELE = 11; // field of view, top to bottom of the picture
@@ -18,7 +21,7 @@ const TALL = { elephant: 2.6, tiger: 1, gaur: 1.8, deer: 1.2, boar: 0.8, peacock
 
 export function createPhoto(ctx, viewer) {
   const { bus, state: st, camera, renderer, route, terrain, progress } = ctx, mine = progress.box('photo', { frame: 'kasavu', look: 'natural', shape: 'wide' });
-  const sight = createSight(ctx), T = new THREE.Vector3(), v = new THREE.Vector3(), q = {}, now = { yaw: 0, pitch: 0, dist: 8, fov: 50, x: 0, y: 0, z: 0 }, goal = { ...now }; let subject = 'vehicle', on = false, place = null, rect = { x: 0, y: 0, w: 1, h: 1 }, nudge = 0, busy = false;
+  const sight = createSight(ctx), T = new THREE.Vector3(), v = new THREE.Vector3(), q = {}, now = { yaw: 0, pitch: 0, dist: 8, fov: 50, x: 0, y: 0, z: 0 }, goal = { ...now }; let light = 1, glow = 1; const LIGHTS = [[1, 'Normal light'], [1.5, 'Brighter'], [2.2, 'Much brighter'], [0.65, 'Darker']]; let subject = 'vehicle', on = false, place = null, rect = { x: 0, y: 0, w: 1, h: 1 }, nudge = 0, busy = false;
 
   // ------------------------------------------------------------ controls on screen
   const canvas = h('canvas'), wash = h('i.wash'), finder = h('div.finder', null, wash, canvas), grab = h('div.grab', { 'aria-hidden': 'true' }), flash = h('i.flash');
@@ -33,8 +36,9 @@ export function createPhoto(ctx, viewer) {
   const zoom = h('input', { type: 'range', min: 0, max: 1, step: 0.01, 'aria-label': 'Zoom' }), zoomOf = (f) => Math.log(WIDE / f) / Math.log(WIDE / TELE), paintZoom = () => { const k = zoomOf(goal.fov); zoom.value = k; zoom.style.setProperty('--fill', `${k * 100}%`); }; zoom.addEventListener('input', () => { goal.fov = WIDE * (TELE / WIDE) ** +zoom.value; paintZoom(); });
   const aims = [['vehicle', 'Vehicle'], ['animal', 'Animal'], ['view', 'View']].map(([id, name]) => h('input', { type: 'radio', name: 'ph-aim', id: `ph-${id}`, value: id, onchange: () => { bus.emit('ui:click'); aim(id); } }, name));
   const seg = h('div.seg.aims', { role: 'radiogroup', 'aria-label': 'Look at' }, aims.map((r, i) => [r, h('label', { for: r.id }, ['Vehicle', 'Animal', 'View'][i])]));
+  const sun = btn('.round.sun', '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300L7 7M17 17l1.700 1.700M5.300 18.700L7 17M17 7l1.700-1.700" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>', 'Change the light', () => { const i = (LIGHTS.findIndex((l) => l[0] === light) + 1) % LIGHTS.length; light = LIGHTS[i][0]; say(LIGHTS[i][1]); });
   const shutter = h('button.shutter', { type: 'button', 'aria-label': 'Take the photo', onclick: () => shoot() }, h('i')), note = h('p.phnote', { role: 'status' });
-  const el = h('section.photo', { 'aria-label': 'Photo mode', hidden: true }, grab, finder, flash, h('div.phtop', null, btn('.round.leave', ICONS.close, 'Leave photo mode', () => leave()), seg), note,
+  const el = h('section.photo', { 'aria-label': 'Photo mode', hidden: true }, grab, finder, flash, h('div.phtop', null, btn('.round.leave', ICONS.close, 'Leave photo mode', () => leave()), seg, sun), note,
     h('div.phbar', null, frames.el, looks.el, shapes.el, h('label.zoom', null, h('small', null, 'Zoom'), zoom), shutter));
 
   // ------------------------------------------------------------ the picture on screen
@@ -48,19 +52,19 @@ export function createPhoto(ctx, viewer) {
   function tone() { const L = of('look', LOOKS), w = L.wash; renderer.domElement.style.filter = on ? cssOf(L) : ''; wash.style.background = w ? `rgba(${w.join()})` : ''; }
 
   // ------------------------------------------------------------ the camera
-  const herd = () => (st.animals || []).filter((a) => a.active && Math.hypot(a.x - st.player.x, a.z - st.player.z) < 110);
+  const herd = () => (st.animals || []).filter((a) => a.active && a.model && a.act !== 'edge' && Math.hypot(a.x - st.player.x, a.z - st.player.z) < 90 && (a.off === undefined || Math.abs(a.off) < route.halfWidthAt(clamp(a.s, 0, route.length)) + 4)); // not the ones still deep in the trees
   function aim(id) {
     const p = st.player, list = herd(); if (id === 'animal' && !list.length) id = 'vehicle'; subject = id; for (const r of aims) { r.checked = r.value === id; if (r.value === 'animal') r.disabled = !list.length; }
-    if (id === 'vehicle') { T.set(p.x, p.y + p.hgt * 0.45, p.z); goal.dist = Math.max(3.6, p.len * 1.35); goal.yaw = p.heading + 0.62; goal.pitch = 0.16; goal.fov = 50; }
+    if (id === 'vehicle') { T.set(p.x, p.y + p.hgt * 0.45, p.z); goal.dist = Math.max(3.6, p.len * 1.35); goal.yaw = p.heading + 0.62; goal.pitch = 0.16; goal.fov = 50; clearWay(); }
     else if (id === 'animal') { let x = 0, y = 0, z = 0; for (const a of list) { x += a.x; y += a.y; z += a.z; } const n = list.length; T.set(x / n, y / n + (TALL[list[0].species] || 1) * 0.5 * list[0].scale, z / n); goal.dist = clamp(4 + n * 1.3 + (TALL[list[0].species] || 1) * 1.6, 5, 13); goal.yaw = Math.atan2(p.x - T.x, p.z - T.z) + 0.25; goal.pitch = 0.12; goal.fov = 46; clearWay(); }
     else { // stand at the open edge of the road and look out over the valley
       const side = -route.uphillSide(p.s), s = clamp(p.s + p.len * 0.5 + 5, 2, route.length - 2); route.pointAt(s, side * (route.halfWidthAt(s) - 0.1), q); T.set(q.x, q.y + 2.3, q.z); goal.yaw = q.h - side * Math.PI / 2 * 0.72; goal.pitch = -0.04; goal.fov = 58; }
     goal.x = goal.y = goal.z = 0; Object.assign(now, goal, { yaw: goal.yaw - 0.12 }); paintZoom(); el.dataset.aim = id;
   }
-  /** Walk round the animal until nothing stands in the way, starting from the vehicle's side; come closer if it is crowded everywhere */
+  /** Walk round the animal or the vehicle until nothing stands in the way, starting from the vehicle's side; come closer if it is crowded everywhere */
   function clearWay() {
     sight.gather(T.x, T.z); const c = {}, y0 = goal.yaw, d0 = goal.dist; let best = Infinity;
-    for (const k of [1, 0.75]) for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, 2.9]) { const d = d0 * k, y = y0 + turn, cp = Math.cos(goal.pitch); c.x = T.x + Math.sin(y) * cp * d; c.z = T.z + Math.cos(y) * cp * d; c.y = Math.max(T.y + Math.sin(goal.pitch) * d, floor(c.x, c.z)); const n = sight.blocked(c, T); if (n < best) { best = n; goal.yaw = y; goal.dist = d; } if (!n) return; }
+    for (const k of [1, 0.75]) for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, 2.9]) { const d = d0 * k, y = y0 + turn, cp = Math.cos(goal.pitch); c.x = T.x + Math.sin(y) * cp * d; c.z = T.z + Math.cos(y) * cp * d; c.y = Math.max(T.y + Math.sin(goal.pitch) * d, floor(c.x, c.z)); const n = sight.blocked(c, T) + (carBetween(c, T, st.traffic) ? 3 : 0); if (n < best) { best = n; goal.yaw = y; goal.dist = d; } if (!n) return; }
   }
   /** Slide the camera and what it looks at. dx, dy in screen shares */
   function slide(dx, dy) { const reach = subject === 'view' ? 6 : goal.dist * 2 * Math.tan(goal.fov * RAD / 2), c = Math.cos(goal.yaw), s = Math.sin(goal.yaw), f = subject === 'view' ? -1 : 1; goal.x = clamp(goal.x - dx * reach * c * f, -14, 14); goal.z = clamp(goal.z + dx * reach * s * f, -14, 14); goal.y = clamp(goal.y + dy * reach, -3, 12); }
@@ -79,35 +83,41 @@ export function createPhoto(ctx, viewer) {
 
   // ------------------------------------------------------------ taking it
   function inView(a = 1) { // animals in the picture, for the album
-    const list = []; for (const o of herd()) { const tall = (TALL[o.species] || 1) * o.scale; v.set(o.x, o.y + tall * 0.5, o.z); const d = v.distanceTo(camera.position); if (d > 90) continue; v.project(camera); if (v.z > 1) continue; list.push({ kind: o.species, rare: ctx.sim.core?.wild.event?.rare?.id || null, x: v.x, y: v.y, d: tall / (2 * d * Math.tan(now.fov * RAD / 2)) * a }); } return list;
+    const list = []; for (const o of herd()) { const tall = (TALL[o.species] || 1) * o.scale; v.set(o.x, o.y + tall * 0.5, o.z); const d = v.distanceTo(camera.position); if (d > 90) continue; v.project(camera); if (v.z > 1) continue; list.push({ kind: o.species, rare: (st.replay ? o.rare && RARE[o.species].id : ctx.sim.core?.wild.event?.rare?.id) || null, x: v.x, y: v.y, d: tall / (2 * d * Math.tan(now.fov * RAD / 2)) * a }); } return list;
+  }
+  /** What else is in the picture, for the photo tasks (tasks.js) */
+  function facts(list) {
+    const p = st.player, size = (o, tall, far) => { v.set(o.x, o.y + tall * 0.5, o.z); const d = v.distanceTo(camera.position); if (d > far) return 0; v.project(camera); return v.z < 1 && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.92 ? tall / (2 * d * Math.tan(now.fov * RAD / 2)) : 0; };
+    sight.gather((camera.position.x + p.x) / 2, (camera.position.z + p.z) / 2, 40); const mid = { x: p.x, y: p.y + p.hgt * 0.6, z: p.z }, me = sight.blocked(camera.position, mid) || carBetween(camera.position, mid, st.traffic) ? 0 : size(p, p.hgt, 140);
+    return { me, cars: st.traffic.filter((c) => c.active && size(c, c.hl > 3 ? 3 : 1.6, 120) > 0.03).length, herd: list.length, zone: zoneAt(p.s), pin: route.pinAt(p.s) || null, view: VIEWPOINTS.find((q) => Math.abs(q.s - p.s) < 40)?.id || null, night: !!st.env.night, above: camera.position.y - p.y, vehicle: p.kind || st.vehicle, frame: of('frame', FRAMES).id };
   }
   async function shoot() {
     if (!on || busy) return; busy = true; shutter.disabled = true; bus.emit('photo:click'); flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
     try {
       const a = of('shape', SHAPES).a, w = a >= 1 ? LONG : Math.round(LONG * a), hh = a >= 1 ? Math.round(LONG / a) : LONG, out = document.createElement('canvas'), W = a === 1 ? Math.round(LONG * 0.75) : w, HH = a === 1 ? W : hh; out.width = W; out.height = HH; const g = out.getContext('2d', { willReadFrequently: true });
       // draw the same moment again at the size of the picture, copy it, then put the screen back before anyone sees
-      const pr = renderer.getPixelRatio(); let list = []; const tiny = (c) => { const s = document.createElement('canvas'); s.width = 320; s.height = Math.round(320 * HH / W); const k = s.getContext('2d', { willReadFrequently: true }); k.drawImage(c, 0, 0, s.width, s.height); return k.getImageData(0, 0, s.width, s.height).data; };
-      try { renderer.setPixelRatio(1); renderer.setSize(W, HH, false); ctx.world.resize?.(W, HH, 1); inPicture(W, HH); list = inView(); ctx.nature.update(0); ctx.world.render(0); g.drawImage(renderer.domElement, 0, 0, W, HH); if (list.length) { const a = tiny(renderer.domElement), on = st.animals.filter((o) => o.active && o.model); for (const o of on) o.model.object.visible = false; try { ctx.world.render(0); list = showing(list, a, tiny(renderer.domElement), 320, Math.round(320 * HH / W)); } finally { for (const o of on) o.model.object.visible = true; } } }
+      const pr = renderer.getPixelRatio(); let list = [], more = null; const tiny = (c) => { const s = document.createElement('canvas'); s.width = 320; s.height = Math.round(320 * HH / W); const k = s.getContext('2d', { willReadFrequently: true }); k.drawImage(c, 0, 0, s.width, s.height); return k.getImageData(0, 0, s.width, s.height).data; };
+      try { renderer.setPixelRatio(1); renderer.setSize(W, HH, false); ctx.world.resize?.(W, HH, 1); inPicture(W, HH); list = inView(); more = facts(list); ctx.nature.update(0); ctx.world.render(0); g.drawImage(renderer.domElement, 0, 0, W, HH); if (list.length) { const a = tiny(renderer.domElement), on = st.animals.filter((o) => o.active && o.model); for (const o of on) o.model.object.visible = false; try { ctx.world.render(0); list = showing(list, a, tiny(renderer.domElement), 320, Math.round(320 * HH / W)); } finally { for (const o of on) o.model.object.visible = true; } } }
       finally { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); ctx.world.resize?.(innerWidth, innerHeight, pr); nudge = 1e-3; onScreen(); ctx.nature.update(0); ctx.world.render(0); }
-      const seen = judge(list), L = of('look', LOOKS); if (L.steps.length || L.wash) { const px = g.getImageData(0, 0, W, HH); applyLook(px.data, L); g.putImageData(px, 0, 0); }
+      more.herd = list.filter((o) => Math.abs(o.x) < 0.95 && Math.abs(o.y) < 0.95 && o.d > 0.045).length; const seen = judge(list), L = of('look', LOOKS); if (L.steps.length || L.wash) { const px = g.getImageData(0, 0, W, HH); applyLook(px.data, L); g.putImageData(px, 0, 0); }
       await loadFaces(); of('frame', FRAMES).draw(g, W, HH, { title: place.name, line: place.line });
       const jpg = (c, k) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('empty picture'))), 'image/jpeg', k)), blob = await jpg(out, 0.9);
       const small = document.createElement('canvas'), k = 420 / Math.max(W, HH); small.width = Math.round(W * k); small.height = Math.round(HH * k); const sg = small.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(out, 0, 0, small.width, small.height);
-      const shot = { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: Date.now(), blob, thumb: await jpg(small, 0.82), w: W, h: HH, place: place.name, line: place.line, vehicle: st.vehicle, ...seen };
-      const kept = await keep(shot); bus.emit('photo:taken', { kinds: shot.kinds, rare: shot.rare, stars: shot.stars, best: shot.best, place: shot.place, id: kept ? shot.id : null }); if (on) viewer.show(shot, { kept, fresh: true });
+      const shot = { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: Date.now(), blob, thumb: await jpg(small, 0.82), w: W, h: HH, place: place.name, line: place.line, vehicle: more.vehicle, view: more.view, ...seen };
+      const kept = await keep(shot); bus.emit('photo:taken', { kinds: shot.kinds, rare: shot.rare, stars: shot.stars, best: shot.best, place: shot.place, id: kept ? shot.id : null }); const won = ctx.explore?.tasks?.({ ...more, ...seen }) || []; if (on) viewer.show(shot, { kept, fresh: true, won });
     } catch (e) { console.error('[photo]', e); say('That photo did not work. Try again'); } finally { busy = false; shutter.disabled = false; }
   }
   let noteT = null; const say = (t) => { note.textContent = t; note.classList.toggle('on', !!t); clearTimeout(noteT); noteT = setTimeout(() => note.classList.remove('on'), 4200); };
 
   // ------------------------------------------------------------ in and out
-  const may = () => ['ride', 'demo', 'countdown', 'paused', 'finished'].includes(st.mode) && !st.photo && !st.replay;
+  const may = () => ['ride', 'demo', 'countdown', 'paused', 'finished'].includes(st.mode) && !st.photo;
   function enter() {
     if (!may()) return false; if (!['paused', 'finished'].includes(st.mode)) bus.emit('cmd:pause'); if (!['paused', 'finished'].includes(st.mode)) return false;
-    on = true; st.photo = true; st.freeCam = true; st.player.cab = false; place = placeAt(st.player.s); const root = document.getElementById('ui'); root.dataset.photo = ''; el.hidden = false; frames.paint(); looks.paint(); shapes.paint();
+    on = true; light = 1; glow = renderer.toneMappingExposure; st.photo = true; st.freeCam = true; st.player.cab = false; place = placeAt(st.player.s); const root = document.getElementById('ui'); root.dataset.photo = ''; el.hidden = false; frames.paint(); looks.paint(); shapes.paint();
     aim(herd().length ? 'animal' : 'vehicle'); layout(); tone(); loadFaces().then(() => { if (on) preview(); }); bus.emit('photo', { on: true }); if (!mine.data.told) { mine.data.told = 1; mine.save(); say(PHONE ? 'Drag to turn, pinch to move closer, two fingers to slide' : 'Drag to turn, scroll to move closer, right-drag to slide'); } shutter.focus({ preventScroll: true }); return true;
   }
   function leave() {
-    if (!on) return; on = false; st.photo = false; st.freeCam = false; fingers.clear(); viewer.hide(); camera.clearViewOffset(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); el.hidden = true; delete document.getElementById('ui').dataset.photo; tone(); bus.emit('photo', { on: false });
+    if (!on) return; on = false; renderer.toneMappingExposure = glow; st.photo = false; st.freeCam = !!st.replay; fingers.clear(); viewer.hide(); camera.clearViewOffset(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); el.hidden = true; delete document.getElementById('ui').dataset.photo; tone(); bus.emit('photo', { on: false });
     document.querySelector('#ui .board .btn.go')?.focus({ preventScroll: true });
   }
   bus.on('cmd:photo', enter); bus.on('cmd:photo:back', () => (viewer.open ? viewer.hide() : leave())); bus.on('mode', () => leave()); bus.on('resize', () => { if (on) layout(); });
@@ -135,5 +145,5 @@ export function createPhoto(ctx, viewer) {
     else if (e.code === 'Tab') { const f = [...(viewer.open ? viewer.el : el).querySelectorAll('button, input')].filter((x) => !x.disabled && x.offsetParent), i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0]?.focus(); } }
   }, true);
 
-  return { el, enter, leave, shoot, get on() { return on; }, /** once per drawn frame */ update(dt) { if (!on) return; place3(Math.min(dt, 0.1)); onScreen(); }, debug: { goal, now, aim, turn, nearer, rect: () => rect } };
+  return { el, enter, leave, shoot, get on() { return on; }, /** once per drawn frame */ update(dt) { if (!on) return; renderer.toneMappingExposure = glow * light * (st.env.night ? 1.9 : 1); place3(Math.min(dt, 0.1)); onScreen(); }, debug: { goal, now, aim, turn, nearer, rect: () => rect } };
 }

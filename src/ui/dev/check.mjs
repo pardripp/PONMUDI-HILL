@@ -35,6 +35,7 @@ const STATES = {
   album2: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click(); document.querySelector('.beast.met').click()`,
   album3: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click(); document.getElementById('al-places').click()`,
   album4: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click(); document.getElementById('al-photos').click()`,
+  album5: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click(); document.getElementById('al-tasks').click()`,
   garage: `shut(); b.emit("cmd:home"); g.ctx.progress.earn({coins:5200}); b.emit('cmd:vehicle','lorry'); g.ctx.rewards.buyUpgrade('ksrtc','engine'); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Garage")).click()`,
   garagepaint: `shut(); b.emit("cmd:home"); b.emit('cmd:vehicle','ksrtc'); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Garage")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="Paint").click()`,
   goals: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="Today").click()`,

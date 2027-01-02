@@ -22,6 +22,8 @@ export async function createClip({ canvas, story, sound }) {
       if (rec.state === 'inactive' && !begun) { begun = true; rec.start(1000); } // with the first picture, so the clip never opens on an empty frame
     },
     stop() { return new Promise((ok, no) => { rec.onstop = () => { free(); if (failed) no(failed); else ok(new Blob(parts, { type: type.split(';')[0] })); }; if (rec.state === 'inactive') rec.onstop(); else rec.stop(); }); },
+    /** A small still for the album */
+    thumb() { const s = document.createElement('canvas'), k = 420 / Math.max(W, H); s.width = Math.round(W * k); s.height = Math.round(H * k); s.getContext('2d').drawImage(out, 0, 0, s.width, s.height); return new Promise((ok) => s.toBlob(ok, 'image/jpeg', 0.82)); },
     cancel() { rec.onstop = free; if (rec.state !== 'inactive') rec.stop(); else free(); },
   };
 }

@@ -37,6 +37,13 @@ export const BOWLS = (() => {
   }
   return list;
 })();
+/** One more bowl, of gold, in a new place every day and the same for everyone. after = the hairpin below it */
+export function goldenFor(day) {
+  const r = rng(day * 31 + 7); for (;;) {
+    const s = Math.round(200 + r() * (route.finishS - 320)), side = r() < 0.5 ? 1 : -1; if (route.onBridge(s, 12) || BOWLS.some((b) => Math.abs(b.s - s) < 40)) continue;
+    let after = 0; for (let p = 1; p <= 22; p++) if (route.pinMid[p] < s) after = p; return { id: 'gold', day, s, off: side * (route.halfWidthAt(s) + 0.3), after, hint: after === 0 ? 'before hairpin 1' : after === 22 ? 'after hairpin 22' : `between hairpins ${after} and ${after + 1}` };
+  }
+}
 /** How far past the vehicle's side a bowl can be and still be picked up */
 export const BOWL_REACH = 0.65;
 /** Is the vehicle { x, z, heading, len, wid } touching the bowl at x, z? */

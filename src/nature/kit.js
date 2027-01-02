@@ -17,6 +17,8 @@ export class Kit {
   /** Everything drawn until lampOff is lit after dark by a lamp at this spot: r = how far it reaches, k = how strong */
 lampOn(x, y, z, r, k) { this.lamp = { p: new THREE.Vector3(x, y, z).applyMatrix4(this.M), r, k }; return this; }
   lampOff() { this.lamp = null; return this; }
+  /** Small things worth drawing only from close by: fn gets a second kit with the same axes, which becomes its own mesh */
+  small(fn) { const k = this.near ||= new Kit(); k.M.copy(this.M); k.floor = this.floor; k.lamp = this.lamp; fn(k); return this; }
   /** The ground now lies at local height y: mud and moss are measured from here */
   ground(y) { this.floor = v.set(0, y, 0).applyMatrix4(this.M).y; return this; }
   /** A mark on a wall that faces local +z (kinds: see decalMaterial). x,y = its middle */

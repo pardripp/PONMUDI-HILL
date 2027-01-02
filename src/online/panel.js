@@ -35,7 +35,7 @@ export function attachOnline(ctx, { root, menu, hud, panels, open, closeAll, clo
   const chip = h('div.rival', { role: 'status' }), chipA = h('b'), chipB = h('span'); chip.append(chipA, chipB); hud.el.append(chip); let chipT = 0; const dots = new Map(), rail = hud.el.querySelector('.rail');
   const gapText = (s) => `${Math.abs(s).toFixed(1)} s ${s <= 0 ? 'ahead' : 'behind'}`; const show = (a, b, good) => { chipA.textContent = a; chipB.textContent = b; chip.classList.toggle('good', good); chip.classList.add('on'); };
   bus.on('online:gap', (e) => show(gapText(e.gap), `${e.gap <= 0 ? 'of' : ''} ${e.name || 'your friend'}`.trim(), e.gap <= 0));
-  bus.on('online:rival', (e) => note(`${e.name} finished ${nth(e.place)}`));
+  bus.on('online:rival', (e) => state.mode !== 'finished' && note(`${e.name} finished ${nth(e.place)}`));
   function raceChip() {
     const { race } = online, t = race?.driving && state.mode === 'ride' ? race.table() : null; for (const [id, d] of dots) if (!t?.some((q) => q.id === id && q.run === 'drive')) { d.remove(); dots.delete(id); } if (!t) return false; const i = t.findIndex((q) => q.me), next = t[i - 1] || t[i + 1], span = ctx.route.finishS - ctx.route.startS;
     for (const q of t) if (!q.me && q.run === 'drive') { let d = dots.get(q.id); if (!d) { d = h('i.other', { title: q.name }); rail.append(d); dots.set(q.id, d); } d.style.setProperty('--at', Math.min(1, Math.max(0, (q.s - ctx.route.startS) / span)).toFixed(3)); }

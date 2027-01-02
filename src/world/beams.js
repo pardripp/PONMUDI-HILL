@@ -4,7 +4,11 @@ import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from '../core/noise.js';
 import { ATM, ATM_GLSL } from './atmosphere.js';
 import { zoneBlend } from './moods.js';
+<<<<<<< HEAD
 import { lookOf } from './daylight.js';
+=======
+import { SEE } from '../core/layers.js';
+>>>>>>> origin/all-features
 
 /** How much light falls through the leaves, by biome */
 const WOODS = { highway: 0.12, village: 0.12, river: 0.45, forest: 1, tea: 0.35, mist: 0.9, pine: 1, grassland: 0, summit: 0 };
@@ -29,7 +33,7 @@ export function createBeams(ctx, atmosphere) {
         float strands = 0.62 + 0.25 * sin(x * 1.7 + t * 0.22) + 0.18 * sin(x * 4.1 - t * 0.31), smoke = 0.8 + 0.2 * sin(vP.y * 9.0 + x - t * 0.5);
         float s = max(dot(normalize(vRay), uAtm[4].xyz), 0.0), a = across * across * ends * strands * smoke * vA * (0.40 + 1.5 * s * s * s);
         vec3 c = uSun * a * (1.0 - atmFog(vRay).a * 0.8); ${OUT} }`, { uSun });
-    const shafts = show(new THREE.Mesh(g, mat), 62);
+    const shafts = show(new THREE.Mesh(g, mat), SEE.beam);
 
     // --- dust: a box of specks that repeats around the eye. By day the sun lights it, at night only the headlamps do
     const seeds = new Float32Array(MOTES * 3); for (let i = 0; i < seeds.length; i++) seeds[i] = hash(i, 5); const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(seeds, 3));
@@ -41,7 +45,7 @@ export function createBeams(ctx, atmosphere) {
         vec3 q = w - uFrom; float f = dot(q, uDir), r = length(q - uDir * f) / (0.4 + max(f, 0.0) * 0.34), lamp = uLamp * step(0.2, f) * exp(-r * r * 2.0) * 3.0 / (2.0 + f);
         float real = 0.011 * uPx / z, size = clamp(real, 1.5, 7.0); vC = (uSun * uDay * (0.16 + 2.2 * s * s * s) + vec3(1.0, 0.88, 0.66) * lamp) * glint * min(1.0, real / size) * smoothstep(0.8, 2.2, d) * (1.0 - smoothstep(8.0, 11.0, d));
         gl_PointSize = size; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
-      `varying vec3 vC; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; vec3 c = vC * max(0.0, 1.0 - dot(p, p)); ${OUT} }`, own)), 63);
+      `varying vec3 vC; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; vec3 c = vC * max(0.0, 1.0 - dot(p, p)); ${OUT} }`, own)), SEE.particle);
 
     // --- headlamps: a few steps through the cone, from where the eye enters it, stopping at the road
     const cg = new THREE.InstancedBufferGeometry(), cone = new THREE.CylinderGeometry(0.34 * LEN + 0.35, 0.35, LEN, 20, 1).rotateX(Math.PI / 2).translate(0, 0, LEN / 2); cg.index = cone.index; cg.setAttribute('position', cone.attributes.position);
@@ -52,7 +56,7 @@ export function createBeams(ctx, atmosphere) {
       void main() { vec3 v = normalize(vL - vEye); float st = 17.0 / float(uSteps), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0, t = uAtm[5].x;
         for (int i = 0; i < 9; i++) { if (i >= uSteps) break; vec3 p = vL + v * (float(i) + j) * st; if (p.z < 0.0 || p.z > ${LEN}.0 || p.y < -vK.y) break; float R = 0.35 + p.z * 0.34, r = dot(p.xy, p.xy) / (R * R), far = 1.0 - p.z / ${LEN}.0;
           sum += exp(-r * 5.0) * far * far / (0.7 + p.z * 0.16) * (1.0 + 0.35 * sin(p.x * 0.9 + p.z * 0.6 - t * 0.8) * sin(p.y * 1.3 + p.z * 0.35 + t * 0.5)); }
-        vec3 c = vec3(1.0, 0.87, 0.66) * sum * vK.x * 0.058 * st; ${OUT} }`, { uSteps: steps })), 64);
+        vec3 c = vec3(1.0, 0.87, 0.66) * sum * vK.x * 0.058 * st; ${OUT} }`, { uSteps: steps })), SEE.beam);
     return { group, shafts, foot, look, motes, own, cones, cFrom, cDir, slot: null };
   }
 

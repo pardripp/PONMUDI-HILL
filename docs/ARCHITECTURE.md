@@ -76,7 +76,7 @@ Commands: `cmd:start` `cmd:restart` `cmd:demo` `cmd:pause` `cmd:resume` `cmd:hom
 Facts: `mode` `countdown` `hit` `pin` `finish` `horn` `gear` `vehicle` `overtake` `wild` `animal` `footfall` `result` `night` `mode:select` `mode:stop` `mode:doors` `mode:missed` `mode:cargo` `mode:hot` `mode:life` `mode:lap` `mode:lamp` `mode:check` `mode:ask` `mode:answer` `collect` `golden` `viewpoint` `viewpoint:near` `rare` `photo` `photo:taken` `replay`
 
 ## Speed
-On High, a frame stays around 1 million triangles and 400 draw calls. Medium and Low cut distances, shadows, fur and the number of people. Auto picks a level and changes it if the frame rate drops.
+[GRAPHICS.md](GRAPHICS.md) has the layers, the limits for each graphics level and how to measure them with `tools/perf.mjs`. Medium and Low cut distances, shadows, fur and the number of people. Auto picks a level and changes it if the frame rate drops.
 
 ## Phones
 `src/core/device.js` decides whether this is a phone. Phones use `PHONE_QUALITY` and a 60 fps cap, and they fetch the animals after the menu appears. Low and Medium use half-size character, animal and ground colour textures; High and Ultra load them full size (`RICH.hd`, read once at start). Medium and up draw through `world/post.js`, which falls back to drawing straight to the screen if the chip can't render half-float pictures. Ultra is phone-only and gives people and animals near the camera desktop detail (`RICH.ultra`). `src/ui/touch.js` holds the thumb controls and `src/ui/phone.js` holds full screen, tilt, the back button and installing. `sw.js` keeps files for offline play. Raise its `VERSION` whenever a picture, model or sound changes.

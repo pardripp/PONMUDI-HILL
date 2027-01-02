@@ -1,6 +1,7 @@
 // Motion helpers: critically tuned springs, lamps that fade, and an inexpensive wobble. No allocations per frame.
 import * as THREE from 'three';
 import { materials } from './materials.js';
+import { SEE } from '../core/layers.js';
 
 export const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -19,7 +20,7 @@ export class Lamp {
   constructor(kind, lens, halo, parent, haloParent = parent) {
     const M = materials(); this.k = kind; this.v = 0; this.n = -1; this.mats = M.lamp[kind]; this.glows = M.glow[kind];
     this.mesh = lens ? new THREE.Mesh(lens, this.mats[0]) : null; if (this.mesh) { this.mesh.castShadow = false; this.mesh.receiveShadow = false; parent.add(this.mesh); }
-    this.halo = halo ? new THREE.Mesh(halo, this.glows[0]) : null; if (this.halo) { this.halo.castShadow = false; this.halo.receiveShadow = false; this.halo.renderOrder = 5; this.halo.visible = false; haloParent.add(this.halo); }
+    this.halo = halo ? new THREE.Mesh(halo, this.glows[0]) : null; if (this.halo) { this.halo.castShadow = false; this.halo.receiveShadow = false; this.halo.renderOrder = SEE.halo; this.halo.visible = false; haloParent.add(this.halo); }
   }
   set(target, dt) {
     this.v = follow(this.v, target, target > this.v ? 28 : 11, dt); const n = Math.round(clamp(this.v) * (this.mats.length - 1)); if (n === this.n) return; this.n = n;

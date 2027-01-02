@@ -5,6 +5,7 @@
 // Vehicles, people and animals are already taken care of in here.
 import * as THREE from 'three';
 import { ATM, ATM_GLSL } from './atmosphere.js';
+import { SEE, LIFT } from '../core/layers.js';
 import { SPECIES } from '../sim/wildlife.js';
 import { grazing } from '../nature/figures.js';
 
@@ -13,13 +14,13 @@ const MAX = 220, CELL = 24;
 export function createContact(ctx) {
   const { scene, state, route, terrain, camera } = ctx, geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3)); geo.setIndex([0, 2, 1, 0, 3, 2]);
   const at = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, a); return a; }, aPos = at('aPos'), aSize = at('aSize'), aSlope = at('aSlope'), P = aPos.array, S = aSize.array, G = aSlope.array;
-  const mat = new THREE.ShaderMaterial({ uniforms: { uAtm: { value: ATM } }, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+  const mat = new THREE.ShaderMaterial({ uniforms: { uAtm: { value: ATM } }, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: LIFT.shadow, polygonOffsetUnits: LIFT.shadow,
     vertexShader: `attribute vec4 aPos, aSize, aSlope; varying vec2 vP, vH; varying float vA, vSoft; varying vec3 vRay;
       void main() { vSoft = aSlope.z; vH = aSize.xy; vP = position.xz * (aSize.xy + vSoft); float c = cos(aPos.w), s = sin(aPos.w); vec2 d = vec2(vP.x * c + vP.y * s, vP.y * c - vP.x * s);
         vec3 w = aPos.xyz + vec3(d.x, dot(d, aSlope.xy) + 0.025, d.y); vRay = w - cameraPosition; vA = aSize.z; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `${ATM_GLSL}\nvarying vec2 vP, vH; varying float vA, vSoft; varying vec3 vRay;
       void main() { float r = min(min(vH.x, vH.y), 0.45); vec2 q = max(abs(vP) - vH + r, 0.0); float e = 1.0 - clamp(length(q) / (r + vSoft), 0.0, 1.0), a = vA * e * e * (3.0 - 2.0 * e) * (1.0 - atmFog(vRay).a); if (a < 0.004) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }` });
-  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.name = 'contact'; scene.add(mesh);
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = SEE.shadow; mesh.name = 'contact'; scene.add(mesh);
   const cells = new Map(), near = [], eye = new THREE.Vector3(1e9, 0, 0), p = {}, a = {}, b = {}; let n = 0, reach = 60, dirty = true;
 
   function put(x, y, z, yaw, halfWidth, halfLength, dark = 0.6, gx = 0, gz = 0) {

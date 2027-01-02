@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { buildTerrain } from './terrain-geo.js';
 import { GROUND_GLSL, surfaceMaterial } from './ground-shader.js';
+import { SOLID } from '../core/layers.js';
 
 const MAX_TRIS = 15000, SURFACE = /* glsl */`
   float dist = length(vViewPosition); gStart(dist); vec3 N = normalize(gN); Ground g = Ground(vec3(0.0), vec3(0.0), 0.0, 0.0001);
@@ -47,7 +48,7 @@ export async function createTerrain(ctx, tex) {
     for (let i = 0; i < m; i++) { const v = used[i]; remap[v] = -1; for (let k = 0; k < 3; k++) { P[i * 3 + k] = pos[v * 3 + k]; N[i * 3 + k] = g.nor[v * 3 + k]; } for (let k = 0; k < 4; k++) { W0[i * 4 + k] = g.W[v * 8 + k]; W1[i * 4 + k] = g.W[v * 8 + 4 + k]; E[i * 4 + k] = g.EX[v * 4 + k]; } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('aW0', new THREE.BufferAttribute(W0, 4, true)); geo.setAttribute('aW1', new THREE.BufferAttribute(W1, 4, true)); geo.setAttribute('aX', new THREE.BufferAttribute(E, 4, true));
     geo.setIndex(m < 65536 ? new THREE.BufferAttribute(Uint16Array.from(ix), 1) : new THREE.BufferAttribute(ix, 1)); geo.computeBoundingSphere();
-    const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.renderOrder = 5; mesh.name = 'ground'; group.add(mesh); // after the road: most of it is then hidden and cheap
+    const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.renderOrder = SOLID.ground; mesh.name = 'ground'; group.add(mesh); // after the road: most of it is then hidden and cheap
   }
   ctx.scene.add(group); return { group, material };
 }

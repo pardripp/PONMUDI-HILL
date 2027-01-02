@@ -11,6 +11,7 @@ import { createKaadan } from './kaadan.js';
 import { face } from './face.js';
 import { PEOPLE, POSE, MEN, WOMEN, bakePeople } from './people.js';
 import { Spring, Lamp, clamp, lerp, follow } from './anim.js';
+import { SEE } from '../core/layers.js';
 
 const PAINT = ['#d6d6d1', '#8f1d1c', '#7f8a92', '#24476e', '#b9b09a', '#3d4247', '#5a2331', '#2f6a6c'];
 const both = { both: true };
@@ -115,7 +116,7 @@ export function assemble(key, make, { seed = 1, soft = 1, lod = 0.5 } = {}) {
     B = { S, tr, g: { m: k.m.build(), art: k.art.build(), wl: w.build(), wr: wm.build(), rear: rear.build(), glass: k.glass ? k.glass.build() : null }, artMat: k.artMat, a: k, more: (k.extra || []).map(([sh, qs]) => { const q = new Mesher(); for (const x of qs) q.add(x, { rect: sh.r.milk }); return [q.build(), sh.mat]; }) }; if (k.m.riders) B.more.push([bakePeople(k.m.riders), PEOPLE.crowd]); for (const q in k.L) B.g[q] = k.L[q].build(); cache.set(key, B);
   }
   const { S, g } = B, lib = materials(), object = new THREE.Group(), body = new THREE.Group(); object.add(body); const mesh = (q, mat, p, shadow) => { const o = new THREE.Mesh(q, mat); o.castShadow = shadow; o.receiveShadow = true; p.add(o); return o; };
-  mesh(g.m, lib.uber, body, true); mesh(g.art, B.artMat || smallSheet().mat, body, false); for (const [q, mat] of B.more) mesh(q, mat, body, false); if (g.glass) mesh(g.glass, lib.glass, body, false).renderOrder = 3; const rear = mesh(g.rear, lib.uber, object, false); rear.position.set(0, S.Rr || S.R, S.wr);
+  mesh(g.m, lib.uber, body, true); mesh(g.art, B.artMat || smallSheet().mat, body, false); for (const [q, mat] of B.more) mesh(q, mat, body, false); if (g.glass) mesh(g.glass, lib.glass, body, false).renderOrder = SEE.glass; const rear = mesh(g.rear, lib.uber, object, false); rear.position.set(0, S.Rr || S.R, S.wr);
   const front = (S.three ? [0] : [1, -1]).map((s) => { const h = new THREE.Group(); h.position.set(s * B.tr, S.R, S.wf); object.add(h); return { h, w: mesh(s < 0 ? g.wr : g.wl, lib.uber, h, false) }; });
   const head = new Lamp('head', g.head, g.headHalo, body), tail = new Lamp('tail', g.tail, g.tailHalo, body), heave = new Spring(1.6 / soft, 0.35), pitch = new Spring(1.3 / soft, 0.4), roll = new Spring(1.25 / soft, 0.38); let steer = 0, time = seed * 0.77 % 5;
   const V = (a) => new THREE.Vector3(...a), flip = (a) => V([-a[0], a[1], a[2]]), a = B.a, anchors = { cab: V(S.cabEye || [-0.34, Math.min(1.25, S.roof ? S.roof - 0.25 : 1.4), 0.1]), exhaust: [V(a.exhaust)], headlights: a.head[0] ? [V(a.head), flip(a.head)] : [V(a.head)], tails: [V(a.tail), flip(a.tail)] };

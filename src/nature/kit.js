@@ -7,7 +7,7 @@ import { slot } from './palette.js';
 const TAU = Math.PI * 2, m4 = new THREE.Matrix4(), v = new THREE.Vector3(), nm = new THREE.Vector3(), eu = new THREE.Euler(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3();
 const colours = new Map(); const rgb = (c) => { let k = colours.get(c); if (!k) { const t = new THREE.Color(c); colours.set(c, k = [t.r, t.g, t.b]); } return k; };
 // texture repeats per metre
-const REP = { plain: 0.5, plaster: 0.28, laterite: 0.8, tiles: 1, concrete: 0.4, wood: 1, sheet: 1.1, granite: 0.45, moss: 0.7, rubble: 0.55, thatch: 0.8, soil: 0.4 }, ROUGH = { plain: 0.6, tiles: 0.78, sheet: 0.5, granite: 0.85 };
+const REP = { plain: 1.4, plaster: 0.28, laterite: 0.8, tiles: 1, concrete: 0.4, wood: 1, sheet: 1.1, granite: 0.45, moss: 0.7, rubble: 0.55, thatch: 0.8, soil: 0.4, brass: 3, iron: 1.5, cloth: 4, paper: 2, glaze: 3, feather: 4, leafy: 4, rope: 4, fur: 5 }, ROUGH = { plain: 0.6, brass: 0.3, iron: 0.55, glaze: 0.2, tiles: 0.78, sheet: 0.5, granite: 0.85 };
 
 const pad = (a) => { const o = new Float32Array(a.length / 3 * 4); for (let i = 0, j = 0; i < a.length; i += 3, j += 4) { o[j] = a[i]; o[j + 1] = a[i + 1]; o[j + 2] = a[i + 2]; } return o; };
 

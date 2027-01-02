@@ -4,7 +4,8 @@
 //   impostor  far trees: a picture that turns towards the camera
 import * as THREE from 'three';
 import { LIFT } from '../core/layers.js';
-import { FOLIAGE, SURFACE, SOLID, CELLS, F } from './layers.js';
+import { FOLIAGE, SURFACE, SOLID, CELLS, BAKED, F, T } from './layers.js';
+import { propArt, ART_SIZE } from '../props/art.js';
 
 const A = (f) => new URL('../../assets/nature/' + f, import.meta.url).href;
 /** Shared by every patched shader. `uEye` is the player's camera, also during the shadow pass. */
@@ -17,15 +18,16 @@ async function pixels(url) {
 }
 
 /** Cuts a grid picture (4 columns of 512 px) into layers; the grey picture becomes the fourth channel. */
-async function textureArray(colour, fourth, count, aniso) {
+async function textureArray(colour, fourth, count, aniso, extra = null) {
   const N = 512, [a, b] = await Promise.all([pixels(A(colour)), pixels(A(fourth))]), W = a.width;
-  const src = new Uint32Array(a.data.buffer), alpha = b.data, out = new Uint32Array(N * N * count);
+  const src = new Uint32Array(a.data.buffer), alpha = b.data, out = new Uint32Array(N * N * (count + (extra?.length || 0)));
   for (let l = 0; l < count; l++) {
     const ox = (l % 4) * N, oy = (l >> 2) * N;
     for (let y = 0; y < N; y++) { let q = (oy + N - 1 - y) * W + ox, o = (l * N + y) * N; for (let x = 0; x < N; x++, q++, o++) out[o] = (src[q] & 0xffffff) | (alpha[q * 4] << 24); }
     if (l % 6 === 5) await new Promise((r) => setTimeout(r));
   }
-  return finish(new THREE.DataArrayTexture(new Uint8Array(out.buffer), N, N, count), aniso);
+  if (extra) extra.forEach((art, k) => { const l = k ? count + k - 1 : 0, s = new Uint32Array(art.buffer), M = ART_SIZE; for (let y = 0; y < N; y++) { const row = s.subarray((y % M) * M, (y % M) * M + M), o = (l * N + y) * N; for (let x = 0; x < N; x += M) out.set(row, o + x); } }); // the first one takes the place of 'plain'
+  return finish(new THREE.DataArrayTexture(new Uint8Array(out.buffer), N, N, out.length / (N * N)), aniso);
 }
 function finish(t, aniso) {
   t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -37,7 +39,7 @@ async function atlas(colour, alpha) {
   const t = finish(new THREE.DataTexture(new Uint8Array(out.buffer), W, H), 2); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 export async function loadTextures(aniso = 4, { far = true } = {}) {
-  const [foliage, surface, impostors] = await Promise.all([textureArray('foliage.webp', 'foliage-alpha.webp', FOLIAGE.length, aniso), textureArray('surface.webp', 'surface-height.webp', SURFACE.length, aniso), far ? atlas('impostors.webp', 'impostors-alpha.webp') : null]);
+  const [foliage, surface, impostors] = await Promise.all([textureArray('foliage.webp', 'foliage-alpha.webp', FOLIAGE.length, aniso), textureArray('surface.webp', 'surface-height.webp', BAKED, aniso, ['paint', ...SURFACE.slice(BAKED)].map((n) => propArt()[n])), far ? atlas('impostors.webp', 'impostors-alpha.webp') : null]);
   return { foliage, surface, impostors };
 }
 
@@ -210,6 +212,7 @@ export function surfaceMaterial(tex) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uTex; uniform float uNight; varying vec3 vSuv; varying vec2 vSg;')
       .replace('#include <map_fragment>', 'vec3 suv = vec3(vSuv.xy, floor(vSuv.z + 0.5)); vec4 stx = texture(uTex, suv); diffuseColor.rgb *= stx.rgb;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSg.x;')
+      .replace('#include <metalnessmap_fragment>', `float metalnessFactor = (step(abs(suv.z - ${T.brass}.), .5) * .85 + step(abs(suv.z - ${T.iron}.), .5) * .3) * smoothstep(.2, .5, dot(stx.rgb, vec3(.4)));`)
       .replace('#include <normal_fragment_maps>', `
         vec2 bx = dFdx(vSuv.xy), by = dFdy(vSuv.xy); float hx = texture(uTex, vec3(suv.xy + bx, suv.z)).a - stx.a, hy = texture(uTex, vec3(suv.xy + by, suv.z)).a - stx.a;
         vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1) * faceDirection;

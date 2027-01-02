@@ -69,7 +69,7 @@ export function buildingLook(m, tex, noise) {
     const time = /uniform\s+float\s+uTime\b/.test(sh.fragmentShader) ? '' : 'uniform float uTime;';
     sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\nvarying vec4 vB; varying vec3 vBw, vBn; uniform sampler2D uNoise; ${time}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOUR}`)
-      .replace('#include <metalnessmap_fragment>', 'roughnessFactor = bPane > 0.5 ? 0.07 : mix(roughnessFactor, 0.22, bShine);\n#include <metalnessmap_fragment>')
+      .replace(/#include <metalnessmap_fragment>|float metalnessFactor/, 'roughnessFactor = bPane > 0.5 ? 0.07 : mix(roughnessFactor, 0.22, bShine);\n$&')
       .replace('#include <lights_physical_fragment>', 'if (bPane > 0.5) totalEmissiveRadiance = bGlow; else totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.70, 0.38) * uNight * vB.w;\n#include <lights_physical_fragment>');
   };
   m.customProgramCacheKey = () => `${key?.() ?? ''}-building`; return m;

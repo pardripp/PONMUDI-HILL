@@ -3,6 +3,7 @@
 //   options: --use world,vehicles  --veh bullet  --q high  --size 960x540  --mode ride|menu|demo|paused|finished
 //            --look '[{"s":1700,"off":20,"up":8},{"s":1730,"up":1}]'  (free camera; repeatable via JSON array of pairs)
 //            --advance 2 (seconds simulated before each shot)  --draws 3 (frames drawn before each shot; feeds particles/wind)
+//            --date 2027-09-12 (pretend it is that day: festivals, monsoon)
 //            --eval 'js returning JSON' (runs at the end, `g` = window.__game)   --pre 'js' (runs before shots)   --sheet (also make a contact sheet)
 import { execSync, spawnSync } from 'child_process'; import fs from 'fs'; import http from 'http'; import { createRequire } from 'module';
 if (!process.env.SHOT_LOCKED) { const r = spawnSync('flock', ['/tmp/ponmudi-shot.lock', 'timeout', '400', process.execPath, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, SHOT_LOCKED: '1' } }); process.exit(r.status ?? 1); }
@@ -15,8 +16,8 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 const p = await b.newPage({ viewport: { width: W, height: H }, hasTouch: !!A.touch, isMobile: !!A.touch }); const err = new Map(); const E = (s) => err.set(s, (err.get(s) || 0) + 1);
 p.on('pageerror', (e) => E('PAGEERROR ' + e.message + ' ' + (e.stack || '').split('\n')[1])); p.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|ReadPixels|KHR_parallel/.test(t))) E(`${m.type()}: ${t.slice(0, 700)}`); else if (/^\[boot|^\[test/.test(t)) console.log(t); });
 p.on('response', (r) => { if (r.status() >= 400) E(`${r.status()} ${r.url()}`); });
-const q = new URLSearchParams({ test: 1, q: A.q || 'high' }); if (A.use) q.set('use', A.use); if (A.veh) q.set('veh', A.veh);
-await p.goto(`http://localhost:${port}/?${q}`); try { await p.waitForFunction(() => window.__game?.ready, null, { timeout: 240000 }); } catch { console.log('NOT READY', await p.textContent('#bootText')); }
+const q = new URLSearchParams({ test: 1, q: A.q || 'high' }); if (A.use) q.set('use', A.use); if (A.veh) q.set('veh', A.veh); if (A.date) q.set('date', A.date);
+await p.goto(`http://localhost:${port}/?${q}`); try { await p.waitForFunction(() => window.__game?.ready || (/Could not/.test(document.getElementById('bootText')?.textContent) && (() => { throw new Error('boot'); })()), null, { timeout: 240000 }); } catch { console.log('NOT READY', await p.textContent('#bootText')); console.log([...err.keys()].join('\n')); await b.close(); process.exit(1); }
 const files = []; const snap = async (n) => { const f = `${out}/${n}.png`; await p.evaluate(({ d }) => { for (let i = 0; i < d; i++) __game.draw(1 / 30); }, { d: Number(A.draws) || 2 }); await p.screenshot({ path: f, timeout: 120000 }); files.push(f); console.log('saved', f); };
 await p.evaluate(() => { document.getElementById('boot')?.remove(); });
 try {

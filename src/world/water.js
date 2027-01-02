@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { river } from '../core/river.js';
 import { surfaceMaterial } from './ground-shader.js';
+import { SEE } from '../core/layers.js';
 
 export function createWater(ctx, tex) {
   const { terrain, scene } = ctx, pos = [], uv = [], dep = [], idx = [], COL = 14, half = 13; let rows = 0;
@@ -24,5 +25,5 @@ export function createWater(ctx, tex) {
       float foam = clamp(shore * smoothstep(0.40, 0.80, e.r * 0.55 + c.r * 0.5) * 0.75 + rapid * smoothstep(0.60, 0.86, e.g * 0.6 + b.b * 0.45) * 0.45, 0.0, 1.0);
       C = mix(vec3(0.085, 0.080, 0.042), vec3(0.018, 0.040, 0.030), smoothstep(0.1, 1.5, depth)); C = mix(C, vec3(0.62, 0.65, 0.64), foam); R = mix(0.07 + 0.1 * (1.0 - calm), 0.8, foam);
       diffuseColor.a = max(foam * 0.9, mix(0.55, 0.94, smoothstep(0.0, 1.1, depth))) * smoothstep(-0.05, 0.10, wD);` });
-  const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.renderOrder = 20; mesh.matrixAutoUpdate = false; mesh.name = 'river'; scene.add(mesh); return { mesh };
+  const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.renderOrder = SEE.river; mesh.matrixAutoUpdate = false; mesh.name = 'river'; scene.add(mesh); return { mesh };
 }

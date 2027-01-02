@@ -13,6 +13,7 @@ import { buildCab, WHEEL } from './cab.js';
 import { face } from './face.js';
 import { PEOPLE, POSE, MEN, WOMEN, bakePeople } from './people.js';
 import { rng, noise2 } from '../core/noise.js';
+import { SEE } from '../core/layers.js';
 
 const HW = 1.24, F = 5.2, BK = -5.2, ZF = 2.9, ZR = -2.7, WR = 0.5, SKIRT = 0.42, FLOOR = 0.95;
 const WIN = Array.from({ length: 8 }, (_, k) => 3.32 - k * 0.93), WW = 0.84, SILL = 1.5, HEAD = 2.26; // window centres (z), width, heights
@@ -133,7 +134,7 @@ const place2 = (m) => mirrored(m).build();
 export function createBus(kind, { player = false, seed = 1, ctx = null } = {}) {
   const hi = kind === 'ksrtc', B = build(hi ? 'ksrtc' : 'bus' + seed % 3, hi, seed % 3), g = B.g, lib = materials(), object = new THREE.Group(), body = new THREE.Group(); object.add(body);
   const mesh = (q, mat, parent, shadow = true) => { const o = new THREE.Mesh(q, mat); o.castShadow = shadow; o.receiveShadow = true; parent.add(o); return o; };
-  mesh(g.m, lib.uberTwo, body); mesh(g.deco, B.sheet.mat, body, false); if (g.folk) mesh(g.folk, PEOPLE.crowd, body, false); const glass = mesh(g.glass, hi ? lib.clear : lib.glass, body, false); glass.renderOrder = 3; if (hi) mesh(g.inner, lib.uber, body);
+  mesh(g.m, lib.uberTwo, body); mesh(g.deco, B.sheet.mat, body, false); if (g.folk) mesh(g.folk, PEOPLE.crowd, body, false); const glass = mesh(g.glass, hi ? lib.clear : lib.glass, body, false); glass.renderOrder = SEE.glass; if (hi) mesh(g.inner, lib.uber, body);
   const front = [1, -1].map((s) => { const h = new THREE.Group(); h.position.set(s * 1.03, WR, ZF); object.add(h); const w = mesh(s > 0 ? g.wf : g.wfR, lib.uber, h, hi); return { h, w }; }), rear = hi ? [1, -1].map((s) => { const w = mesh(s > 0 ? g.wr : g.wrR, lib.uber, object); w.position.set(s * 0.93, WR, ZR); return w; }) : [mesh(g.rear, lib.uber, object, false)]; if (!hi) rear[0].position.set(0, WR, ZR); for (const w of [...rear, ...front.map((f) => f.w)]) w.userData.wheel = 1;
   const crowd = g.crowd.map((q) => { const o = mesh(q, PEOPLE.ready ? PEOPLE.crowd : lib.uber, body, false); o.position.y = 1.4; q.userData.moved || (q.translate(0, -1.4, 0), q.userData.moved = true); return o; });
   const lamp = { head: new Lamp('head', g.head, g.headHalo, body), tail: new Lamp('tail', g.tail, g.tailHalo, body), af: hi ? new Lamp('amber', g.amberF, null, body) : null, ar: hi ? new Lamp('amber', g.amberR, null, body) : null, rev: hi ? new Lamp('rev', g.rev, null, body) : null };

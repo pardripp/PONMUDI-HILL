@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { FINISH, FINISH_COUNT, decalMaterial, canvasTexture, mine, headlamps } from './materials.js';
 import { lookOf, isColour } from './look.js';
 import { VEHICLES } from '../core/config.js';
+import { SEE, LIFT } from '../core/layers.js';
 import { PAINTS, STICKERS, OUTFITS, HELMETS } from '../rewards/catalog.js';
 
 const DIRT = ['#6d4a33', '#7a5238', '#7a4a30'].map((c) => new THREE.Color(c)), PAINTED = ['paint', 'metallic', 'enamel'];
@@ -104,8 +105,8 @@ function poolTexture() {
   g.putImageData(d, 0, 0); return pool = new THREE.CanvasTexture(c);
 }
 function underglow(kind) {
-  const c = VEHICLES[kind], m = new THREE.Mesh(new THREE.PlaneGeometry(c.wid * 2.1 + 0.5, c.len * 1.35 + 0.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ name: 'veh-underglow', map: poolTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false }));
-  m.position.y = 0.035; m.renderOrder = 2; return m;
+  const c = VEHICLES[kind], m = new THREE.Mesh(new THREE.PlaneGeometry(c.wid * 2.1 + 0.5, c.len * 1.35 + 0.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ name: 'veh-underglow', map: poolTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: LIFT.lightPool, polygonOffsetUnits: LIFT.lightPool, fog: false }));
+  m.position.y = 0.035; m.renderOrder = SEE.lightPool; return m;
 }
 /** Where stripes run: [twin offset, half width, height of the side line, its half height] */
 const LINE = { ksrtc: [0.42, 0.14, 0.62, 0.07], lorry: [0.4, 0.13, 1.24, 0.07], kaadan: [0.2, 0.08, 0.86, 0.035], jeep: [0.2, 0.08, 0.84, 0.035], pickup: [0.22, 0.08, 0.72, 0.035], auto: [0.16, 0.07, 0.66, 0.035], tractor: [0.13, 0.05, 1.1, 0.03], van: [0.3, 0.11, 0.74, 0.05], bullet: [0.05, 0.016, 0.8, 0.014], splendor: [0.05, 0.016, 0.82, 0.014], scooty: [0.05, 0.016, 0.62, 0.018] };

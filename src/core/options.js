@@ -1,20 +1,20 @@
 // How the player wants the world to look: one plain table, its defaults and its rules. No DOM and no three.js, so the
 // node tests read it too. Kept in the settings as `settings.scene`; changes arrive as `settings` { key: 'scene', name, value }.
-// Every first value means "as the game was designed".
+// SCENE_DEF is the game as it was designed.
 
 /** name -> the values it can have, and what the settings board calls them */
 export const SCENE = {
   time: { own: 'As it is', golden: 'Golden hour', midday: 'Midday', overcast: 'Overcast', dusk: 'Dusk', night: 'Night' },
   weather: { own: 'As it is', clear: 'Clear', dusty: 'Dusty', breezy: 'Breezy', rain: 'Rain', mist: 'Mist' },
-  shadows: { normal: 'Normal', crisp: 'Crisp', soft: 'Soft' },
-  particles: { normal: 'Normal', few: 'Few', many: 'Many' },
+  shadows: { crisp: 'Crisp', normal: 'Normal', soft: 'Soft' },
+  particles: { few: 'Few', normal: 'Normal', many: 'Many' },
   texture: { auto: 'Auto', light: 'Light', full: 'Full' },
   homes: { mixed: 'Mixed', pastel: 'Pastel', bright: 'Bright', earth: 'Earth' },
 };
 /** Numbers: [lowest, highest, as designed] */
 export const SCENE_RANGE = { fog: [0.5, 1.5, 1] };
 export const SEEDS = 9999;
-export const SCENE_DEF = Object.freeze({ ...Object.fromEntries(Object.entries(SCENE).map(([k, v]) => [k, Object.keys(v)[0]])), fog: 1, seed: 0 });
+export const SCENE_DEF = Object.freeze({ time: 'own', weather: 'own', shadows: 'normal', particles: 'normal', texture: 'auto', homes: 'mixed', fog: 1, seed: 0 });
 
 /** Is this a value the option can have? */
 export function sceneOk(name, value) {

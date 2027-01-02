@@ -56,7 +56,7 @@ float band(float d, float w) { float e = fwidth(d); return 1. - smoothstep(w - e
     vec3 sn = normalize(vObjN); float top = 1. - smoothstep(.6, .8, abs(sn.x)), flank = smoothstep(.45, .6, abs(sn.x)), y = vObj.y - uStripe.z, w = uStripe.y, q = uStripe.w, on = 0.;
     if (uShape < 1.5) on = top * band(abs(vObj.x) - uStripe.x, w); else if (uShape < 2.5) on = top * max(band(vObj.x, w * 1.3), band(abs(vObj.x) - w * 2., w * .18));
     else if (uShape < 3.5) on = flank * band(y, q); else if (uShape < 4.5) on = flank * max(band(y, q), max(band(y + q * 1.9, q * .32), band(y - q * 1.9, q * .32)));
-    else if (uShape < 5.5) on = flank * max(band(y + q * .5, q * 1.1), band(y - q * 1.25, q * .22)); else { float u = vObj.z + y * .8; on = flank * max(band(u, q * 2.2), max(band(u + q * 4., q * .9), band(u + q * 6., q * .4))); }
+    else if (uShape < 5.5) on = flank * max(band(y + q * .5, q * 1.1), band(y - q * 1.25, q * .22)); else if (uShape > 6.5) { float c = q * .9; on = flank * band(y, c * 2.) * step(.25, fract((floor(vObj.z / c) + floor(y / c)) * .5)); } else { float u = vObj.z + y * .8; on = flank * max(band(u, q * 2.2), max(band(u + q * 4., q * .9), band(u + q * 6., q * .4))); }
     diffuseColor.rgb = mix(diffuseColor.rgb, uStripeC, on * .96);
   }
 }
@@ -151,7 +151,7 @@ export function showLook(L, line, night = 0) {
   MINE.uShape.value = L.stripes; MINE.uStripe.value.set(...line); MINE.uStripeC.value.set(L.stripeColour); if (q.c) { const k = rgb(q.c); MINE.uRim.value.set(k.r, k.g, k.b, 1); MINE.uRimM.value.set(...q.metal); } else MINE.uRim.value.w = 0;
   glowBy(L, night);
 }
-export const glowBy = (L, night) => { if (L.glow) MINE.uGlow.value.set(L.glow).multiplyScalar(0.25 + 1.6 * night); else MINE.uGlow.value.setRGB(0, 0, 0); };
+export const glowBy = (L, night) => { if (L.glow) MINE.uGlow.value.set(L.glow).multiplyScalar(0.12 + 1.73 * night); else MINE.uGlow.value.setRGB(0, 0, 0); };
 /** Headlamps in another colour: the same brightness steps as materials().lamp.head and glow.head */
 const dyed = new Map();
 export function headlamps(c) {

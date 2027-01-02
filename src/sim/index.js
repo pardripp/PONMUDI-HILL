@@ -25,8 +25,8 @@ export async function create(ctx) {
   }
   const makeTraffic = (v) => { const m = ctx.vehicles.createVehicle(v.kind, { player: false, seed: v.id + 1 + core.traffic.seed * 29 }); m.object.visible = false; scene.add(m.object); return m; };
   const countFor = (q) => Math.round((POOL_SIZE[q?.name] ?? 26) * (typeof ctx.settings?.traffic === 'number' ? ctx.settings.traffic : { light: 0.4, medium: 0.7 }[ctx.settings?.traffic] ?? 1));
-  const reseed = () => core.traffic.reseed(ctx.settings?.trafficSeed || 0, (v) => { if (v.model) { scene.remove(v.model.object); v.model.dispose?.(); } });
-  reseed(); bus.on('settings', (e) => { if (e.key !== 'trafficSeed' || core.traffic.seed === ctx.settings.trafficSeed) return; reseed(); core.traffic.setCount(countFor(ctx.quality), makeTraffic); core.traffic.populate(); });
+  const mixNow = () => ctx.settings?.scene?.seed || 0, reseed = () => core.traffic.reseed(mixNow(), (v) => { if (v.model) { scene.remove(v.model.object); v.model.dispose?.(); } });
+  reseed(); bus.on('settings', (e) => { if (e.key !== 'scene' || e.name !== 'seed' || core.traffic.seed === mixNow()) return; reseed(); core.traffic.setCount(countFor(ctx.quality), makeTraffic); core.traffic.populate(); });
   let t0 = performance.now();
   for (let n = 1; n <= countFor(ctx.quality); n++) { core.traffic.setCount(n, makeTraffic); if (performance.now() - t0 > 30) { await new Promise((r) => setTimeout(r)); t0 = performance.now(); } }
   core.traffic.setView(eyes);

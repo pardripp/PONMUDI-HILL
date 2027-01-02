@@ -1,5 +1,5 @@
 // How a vehicle can be dressed up, as plain data (no DOM, no three.js). style.js puts it on the model.
-// Every choice is one saved slot, `${part}:${vehicle}`, set with progress.fit(slot, value): fit('finish:van', 'matt').
+// Every choice is one saved slot, `${part}:${vehicle}`, set with progress.fit(slot, value): fit('finish:van', 'matte').
 // A missing slot, or the first value of each list, leaves the vehicle as it came. tryOn(slot, value) in style.js shows a value without saving it.
 import { clamp } from '../core/noise.js';
 
@@ -10,7 +10,7 @@ export const FINISHES = {
 };
 /** shape: see the stripe part of materials.js */
 export const STRIPES = {
-  none: { name: 'None', shape: 0 }, twin: { name: 'Twin', shape: 1 }, centre: { name: 'Centre line', shape: 2 }, side: { name: 'Side line', shape: 3 }, rally: { name: 'Rally', shape: 4 }, kasavu: { name: 'Kasavu border', shape: 5 }, slash: { name: 'Slash', shape: 6 },
+  none: { name: 'None', shape: 0 }, twin: { name: 'Twin', shape: 1 }, centre: { name: 'Centre line', shape: 2 }, side: { name: 'Side line', shape: 3 }, rally: { name: 'Rally', shape: 4 }, kasavu: { name: 'Kasavu border', shape: 5 }, slash: { name: 'Slash', shape: 6 }, checks: { name: 'Checks', shape: 7 },
 };
 /** Colours for the stripes, the rims' paint pot and anything else that takes a free colour. '#rrggbb' works as well as a name */
 export const COLOURS = { white: '#ece9df', black: '#17181b', gold: '#c0912f', red: '#b3201a', blue: '#1f58a5', green: '#1f6b3a', orange: '#d9640f', yellow: '#e6b011', silver: '#a9adb0' };
@@ -21,7 +21,7 @@ export const RIMS = {
 };
 /** glass = [colour, how much it hides 0..1]. Kept light enough to drive behind at night */
 export const TINTS = { own: { name: 'As it came' }, clear: { name: 'Clear', glass: ['#a9bbb6', 0.1] }, smoke: { name: 'Smoke', glass: ['#2b3130', 0.42] }, dark: { name: 'Dark', glass: ['#101413', 0.64] }, bronze: { name: 'Bronze', glass: ['#5a3a1c', 0.42] }, blue: { name: 'Blue', glass: ['#1f4a72', 0.42] } };
-export const LAMPS = { own: { name: 'Warm' }, white: { name: 'White', c: '#f2f5ff' }, yellow: { name: 'Fog yellow', c: '#ffc62e' }, blue: { name: 'Ice blue', c: '#a9c9ff' }, green: { name: 'Green', c: '#a8ffb0' } };
+export const LAMPS = { own: { name: 'As it came' }, white: { name: 'White', c: '#eaf3ff' }, warm: { name: 'Warm', c: '#ffd9a0' }, yellow: { name: 'Fog yellow', c: '#ffc62e' }, blue: { name: 'Ice blue', c: '#a9c9ff' }, green: { name: 'Green', c: '#a8ffb0' } };
 export const GLOWS = { none: { name: 'None' }, red: { name: 'Red', c: '#ff2413' }, orange: { name: 'Orange', c: '#ff7a12' }, gold: { name: 'Gold', c: '#ffc23a' }, green: { name: 'Green', c: '#27ff62' }, blue: { name: 'Blue', c: '#2a7bff' }, violet: { name: 'Violet', c: '#9a3cff' }, white: { name: 'White', c: '#eef2ff' } };
 
 /** part -> its list. `free` parts also take '#rrggbb'. dirt is a number: 0 = always washed, 1 = filthy, missing or 'own' = it builds up as you drive */

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { FINISH, FINISH_COUNT } from './materials.js';
 import { noise2 } from '../core/noise.js';
+import { bakeShade } from './shade.js';
 
 const TAU = Math.PI * 2;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -129,6 +130,8 @@ function chamfer(w, h, d, r) {
 }
 /** Level of detail for everything built inside fn: scales the segment counts of tubes, lathes and balls. */
 let LOD = 1;
+/** True while a player's own vehicle is built: room for the small things nobody sees on passing traffic */
+export const fine = () => LOD >= 1;
 export function detail(k, fn) { const old = LOD; LOD = k; try { return fn(); } finally { LOD = old; } }
 const segs = (n, min = 4) => (LOD === 1 ? n : Math.max(Math.min(n, min), Math.round(n * LOD)));
 
@@ -269,9 +272,12 @@ export class Mesher {
   }
   /** Damp laterite dust: strongest near the ground, blotchy, more on faces that look down or back. */
   dirt(top, amount = 0.6, color = '#6d4a33') { return this.tint(color, (x, y, z) => { const h = 1 - y / top; return h <= 0 ? 0 : amount * h * h * (0.45 + 1.1 * noise2(x * 5 + z * 3.1, y * 6 + z * 2.3)); }); }
+  /** Everything added inside fn is indoors: in the shade, and no rain falls on it */
+  indoors(fn) { const a = this.p.length / 3; fn(this); (this.dry ||= []).push([a, this.p.length / 3]); return this; }
   get tris() { return this.i.length / 3; }
   build() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.t, 2));
+    if (this.p.length > 900) { const sh = bakeShade(this.p, this.n, this.i); for (const [a, b, s = 105] of this.dry || []) for (let k = a; k < b; k++) sh[k] = Math.max(sh[k], s); g.setAttribute('shade', new THREE.BufferAttribute(sh, 1, true)); } // contact shade, read by the shared paint
     g.setIndex(this.i); g.computeBoundingSphere(); return g;
   }
 }

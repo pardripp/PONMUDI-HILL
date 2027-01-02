@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { materials } from './materials.js';
 import { bullet, commuter, scooter } from './bikemodels.js';
 import { Rider } from './rider.js';
-import { PEOPLE, bakePeople } from './people.js';
+import { PEOPLE, bakePeople, windy } from './people.js';
 import { SWEEP } from './art.js';
 import { Mesher, rod, detail, append } from './parts.js';
 import { Spring, Lamp, clamp, lerp, ease, follow, wobble } from './anim.js';
@@ -55,7 +55,7 @@ export function createBike(kind, { player = false, seed = 1, ctx = null } = {}) 
   const wf = mesh(G.wf, lib.uber, slide), wr = mesh(G.wr, lib.uber, tilt); wf.position.set(0, m.R, m.zf).applyMatrix4(m.inv); wf.rotation.order = 'YXZ'; const spinF = new THREE.Group(); slide.add(spinF); spinF.position.copy(wf.position); spinF.rotation.x = m.rake; wf.position.set(0, 0, 0); spinF.add(wf); wr.position.set(0, m.R, m.zr);
   const lampH = new Lamp('head', G.head, G.headHalo, steer), lampT = new Lamp('tail', G.tail, G.tailHalo, body), lampA = lite ? null : [new Lamp('amber', G.amberF, null, steer), new Lamp('amber', G.amberR, null, body)];
   let needle = null; if (!lite) { const d = m.needle, hub = new THREE.Group(); hub.matrixAutoUpdate = false; hub.matrix.makeBasis(new THREE.Vector3(-1, 0, 0), V(d.up), V(d.n)).setPosition(d.c[0] + d.n[0] * 0.004, d.c[1] + d.n[1] * 0.004, d.c[2] + d.n[2] * 0.004).premultiply(m.inv); hub.matrix.scale(v.set(d.r, d.r, d.r * 0.5)); steer.add(hub); needle = mesh(G.needle, lib.uber, hub, false); }
-  const rider = new Rider({ ...look, person: kind === 'bullet' ? 'rider1' : kind === 'splendor' ? 'rider2' : seed % 2 ? 'rider1' : 'rider2' }, !lite); object.add(rider.root); const t = rider.t, S = m.seat;
+  const rider = new Rider({ ...look, person: kind === 'bullet' ? 'rider1' : kind === 'splendor' ? 'rider2' : seed % 2 ? 'rider1' : 'rider2' }, !lite); object.add(rider.root); const t = rider.t, S = m.seat; let air = null; if (player && rider.meshes.person) { const [own, w] = windy(rider.meshes.person.material); own.name = rider.meshes.person.material.name; rider.meshes.person.material = own; air = w; }
 
   const grip = V(S.grip).applyMatrix4(m.inv), axis = V(S.grip).sub(V(S.grip2)).normalize(), rot = new THREE.Matrix4().makeRotationX(m.rake); axis.applyMatrix4(rot);
   const gripR = grip.clone().setX(-grip.x), axisR = axis.clone().setX(-axis.x).negate(); // both axes point to the left
@@ -86,6 +86,7 @@ export function createBike(kind, { player = false, seed = 1, ctx = null } = {}) 
 
     // ---- rider, solved in "upright" space: tilt space while riding, turning to world-up as he comes off
     const rr = lean * c; rider.root.rotation.z = -(lean - rr); rider.root.position.copy(tilt.position).multiplyScalar(1 - c); object.updateMatrix(); body.updateMatrix(); pivot.updateMatrix(); steer.updateMatrix();
+    if (air) { air.x = follow(air.x, clamp(as / 20) * (1 - c), 3, dt); air.y = (air.y + dt * (9 + as * 1.4)) % (Math.PI * 200); }
     const wave = wobble(time * 1.3), wind = clamp(as / 24), by = clamp(hop.step(0, dt, -bump * 0.7), -0.05, 0.07), into = side.step(leanV, dt), gaze = look1.step(clamp(leanV * 0.75 + steerV * 0.45, -0.7, 0.7), dt);
     t.hip.copy(hip); t.hip.x += into * 0.05 + 0.035 * foot; t.hip.y += h + by * 0.7 - 0.03 * foot; t.hip.z += -0.045 * tuck + 0.03 * sit + p * 0.3; swing(t.hip, -rr);
     t.pitch = torso.step(S.pitch + 0.2 * tuck - 0.13 * sit + 0.05 * wind, dt) + by * 0.6 + 0.008 * wave; t.yaw = st * 0.35 + into * 0.12; t.roll = -into * 0.16 + 0.006 * wobble(time, 4); t.pelvisPitch = -0.16 + t.pitch * 0.35;

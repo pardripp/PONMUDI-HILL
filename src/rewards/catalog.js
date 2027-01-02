@@ -44,6 +44,6 @@ export const SHOP = { paint: PAINTS, sticker: STICKERS, outfit: OUTFITS, helmet:
 /** Paint and stickers are fitted per vehicle; clothes go with the driver */
 export const slotOf = (type, kind) => (type === 'paint' || type === 'sticker' ? `${type}:${kind}` : type);
 export const freeOf = (type) => (type === 'sticker' ? 'none' : 'own');
-export const TWO_WHEELS = new Set(['bullet', 'splendor', 'scooty']), HIDDEN_DRIVER = new Set(['van', 'pickup']);
+export const TWO_WHEELS = new Set(['bullet', 'splendor', 'scooty']), HIDDEN_DRIVER = new Set();
 /** Which tabs make sense for a vehicle */
 export const tabsFor = (kind) => ['upgrade', 'paint', !TWO_WHEELS.has(kind) && 'sticker', !HIDDEN_DRIVER.has(kind) && 'outfit', TWO_WHEELS.has(kind) && 'helmet'].filter(Boolean);

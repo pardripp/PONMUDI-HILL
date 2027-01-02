@@ -43,6 +43,13 @@ Each model is a compact binary file with three levels of detail and one texture 
 - `vehicles/animals.js` plants every hoof on the ground and lets the body pass over it. Fur is drawn as thin shells of strands.
 - `nature/crowd.js` brings the people nearest to you to life. Bus passengers are baked into one mesh, so a full bus costs one or two draw calls.
 
+## Look of vehicles, people and animals
+- `vehicles/shade.js` works out once per model how closed-in each vertex is (attribute `shade`). The shared vehicle paint in `materials.js` uses it for dark corners, and adds road dust, old rain marks and rain beads. Low quality keeps the shade and drops the rest.
+- `vehicles/trim.js` holds what only your own vehicle gets: cabins behind clear glass, wipers, curtains, tassels, tools. Ask `fine()` in `parts.js` before adding more, so traffic stays light. Put cabin parts inside `m.indoors(...)` so no rain falls on them.
+- `vehicles/people.js` marks limbs, clothes, head, hair and eyes (attribute `part`), so cloth creases, hair has strands and eyes shine. `windy()` gives a rider's shirt its flutter.
+- `vehicles/animals.js`, `hide()`: breathing, belly shade, wet coats, and red earth on the elephants.
+- After changing a model, run `node tools/portraits.mjs van,tiger` to take its menu picture again.
+
 ## Photos, album and replays
 `src/explore/` only reads the game. It stops the world with `state.photo` or `state.replay` and takes the camera with `state.freeCam`.
 

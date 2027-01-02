@@ -2,7 +2,7 @@
 <script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import { createVehicle, createAnimal } from '../src/vehicles/index.js'; import { loadAnimals } from '../src/vehicles/animals.js'; import { loadPeople } from '../src/vehicles/people.js'; import { Rider } from '../src/vehicles/rider.js'; await Promise.all([loadAnimals('high'), loadPeople()]);
+import { createVehicle, createAnimal } from '../src/vehicles/index.js'; import { loadAnimals } from '../src/vehicles/animals.js'; import { loadPeople } from '../src/vehicles/people.js'; import { Rider } from '../src/vehicles/rider.js'; import { loadFonts } from '../src/vehicles/art.js'; await Promise.all([loadAnimals('high'), loadPeople(), loadFonts()]);
 const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), alpha: true, antialias: true, preserveDrawingBuffer: true }); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const pm = new THREE.PMREMGenerator(R), es = new THREE.Scene(), dome = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({ side: 1, vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v;void main(){vec3 s=mix(vec3(.85,.86,.82),vec3(.42,.6,.85),smoothstep(0.,.7,v.y));vec3 g=vec3(.2,.19,.15);vec3 c=mix(g,s,smoothstep(-.06,.08,v.y));c+=vec3(3.2,2.7,2.)*smoothstep(.86,.95,dot(v,normalize(vec3(.5,.7,.5))));gl_FragColor=vec4(c,1.);}' })); es.add(dome); const env = pm.fromScene(es, 0.02).texture;
 window.shoot = (what, w, h, view) => {

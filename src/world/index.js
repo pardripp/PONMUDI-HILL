@@ -51,7 +51,7 @@ export async function create(ctx) {
     resize(w, h, pr) { post.resize(w, h, pr); },
     setQuality(k) {
       light.setQuality(k); post.setQuality(k); beams.setQuality(k); contact.setQuality(k); reach = k.drawDist * 0.6;
-      for (const m of [terrain.material, road.material]) { const lite = k.name === 'low'; if (!!m.defines.GROUND_LITE !== lite) { if (lite) m.defines.GROUND_LITE = 1; else delete m.defines.GROUND_LITE; m.needsUpdate = true; } }
+      for (const m of [terrain.material, road.material]) { const lite = k.detail === 'light'; if (!!m.defines.GROUND_LITE !== lite) { if (lite) m.defines.GROUND_LITE = 1; else delete m.defines.GROUND_LITE; m.needsUpdate = true; } }
       for (const t of [ground, groundN, asphalt, asphaltN, roadmask, concrete, masonry]) if (t.anisotropy !== k.aniso) { t.anisotropy = k.aniso; t.needsUpdate = true; }
     },
   };

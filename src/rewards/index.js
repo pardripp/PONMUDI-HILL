@@ -70,7 +70,7 @@ export function createRewards({ bus, state, progress, route }, { now = () => Dat
   // ---------------------------------------------------------------- daily challenge: judged while driving, or at the top for time and hits
   const today = () => dailyChallenge(now());
   function watch(r = null) {
-    const c = today(); if (daily.data.done === c.day || state.rideMode !== c.mode || state.vehicle !== c.vehicle || (!r && !riding()) || (r && c.option && r.option !== c.option)) return;
+    const c = today(); if (daily.data.done === c.day || state.rideMode !== c.mode || state.vehicle !== c.vehicle || state.eased || (!r && !riding()) || (r && c.option && r.option !== c.option)) return;
     const over = r && (!r.failed || c.mode === 'endless'), got = { passengers: r?.bus?.carried, cargo: r?.cargo, distance: r?.distance }[c.key];
     const ok = c.key === 'time' ? over && r.time <= c.goal : c.key === 'hits' ? over && r.hits <= c.goal : c.key in R ? R[c.key] >= c.goal : over && got >= c.goal; if (!ok) return;
     daily.data.done = c.day; daily.save(); progress.count('dailies'); pay(c.coins, 'daily'); bus.emit('daily', c); checkWeek();

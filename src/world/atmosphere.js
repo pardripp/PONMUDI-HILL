@@ -78,16 +78,18 @@ const keys = (route) => { const P = route.pinStart, E = route.pinEnd; return [
 ]; };
 
 export function createAtmosphere(ctx) {
-  const { scene, route, state } = ctx, env = state.env, K = keys(route), fields = ['haze', 'mist', 'layer', 'level', 'k', 'rain', 'wet', 'sun', 'cover'];
+  const { scene, route, state } = ctx, env = state.env, K = keys(route), fields = ['haze', 'mist', 'layer', 'level', 'k', 'rain', 'wet', 'slick', 'sun', 'cover'];
   scene.fog = new THREE.Fog(0xb4c4cc, 1, 6000); // only switches USE_FOG on; all numbers come from ATM
   const cur = {}, base = {}, want = {}, AIR = { fog: 1, mist: 0, clear: 0, rain: 0, cover: 0, dust: 0 }, air = { ...AIR }, api = { cur, s: 0, clear: false, air, setAir(o = {}) { Object.assign(air, Object.keys(o).length ? o : AIR); } }; let s = -1e9, time = 0, first = true;
   const tones = {}, tone = (hex) => tones[hex] ||= col(hex), dusty = col('#d8b98c'), mistClear = col('#dbe4e8'), mistDense = col('#b9c4c8'), greyCool = col('#aebabf'), greyWarm = col('#d9d6c8'), a = new THREE.Color(), moonCol = col('#b8ccff');
+  /** slick is how slippery the road really is. Weather picked in the settings changes wet and the rest after it, never slick. */
   const sample = (q) => {
     let i = 0; while (i < K.length - 2 && K[i + 1].s <= q) i++; const A = K[i], B = K[i + 1], t = smoothstep(A.s, B.s, q), y = route.surfaceY(clamp(q, 0, route.length));
-    for (const f of fields) want[f] = f === 'level' ? lerp(A.abs ?? y + A.level, B.abs ?? y + B.level, t) : lerp(A[f], B[f], t);
+    for (const f of fields) if (f !== 'slick') want[f] = f === 'level' ? lerp(A.abs ?? y + A.level, B.abs ?? y + B.level, t) : lerp(A[f], B[f], t);
     if (state.monsoon) { // June to September: showers all the way up that come and go along the road, and a washed clear summit
       const shower = 0.5 + 0.5 * Math.sin(q / 210) * Math.sin(q / 87 + 1), k = 1 - smoothstep(route.pinEnd[20], route.length, q) * 0.7; want.rain = Math.max(want.rain, (0.2 + 0.6 * shower) * k); want.wet = Math.max(want.wet, 0.95); want.mist = Math.max(want.mist, 1.6e-3 + 2.6e-3 * shower); want.sun = Math.min(want.sun, 0.62 - 0.14 * shower); want.cover = Math.max(want.cover, 0.72 + 0.16 * shower);
     }
+    want.slick = want.wet;
   };
   const put = (o, c, k = 1) => { ATM[o] = c.r * k; ATM[o + 1] = c.g * k; ATM[o + 2] = c.b * k; };
   /** api.clear = true switches mist off: only for inspecting the scenery from far away */
@@ -105,7 +107,7 @@ export function createAtmosphere(ctx) {
       cur.wet = Math.max(base.wet * (1 - 0.6 * less), air.rain > 0.05 ? 0.9 : 0); cur.sun = lerp(base.sun, 1, less) * (1 - 0.55 * Math.max(air.rain, air.mist * 0.8)); cur.cover = clamp(Math.max(lerp(base.cover, 0.34, less) + L.cover, air.cover, air.rain * 0.9), 0, 0.95);
       if (api.clear) { cur.mist = 1e-5; cur.layer = 0; cur.rain = 0; cur.sun = 1; cur.cover = 0.4; }
       const m = clamp(cur.mist / 0.018, 0, 1), veil = Math.sqrt(m), T = L.mist, dust = air.dust * 0.5;
-      env.mist = m; env.rain = cur.rain * (env.dark ? 0.5 : 1); env.wet = base.wet; env.dust = air.dust; // the tyres only ever feel the hill's own water
+      env.mist = m; env.rain = cur.rain * (env.dark ? 0.5 : 1); env.wet = cur.wet; env.slick = base.slick; env.dust = air.dust; // the tyres only ever feel slick, the hill's own water
       put(0, a.copy(tone(L.cool)).lerp(greyCool, veil * (L.warmth < 1 ? 0.5 : 1)).lerp(dusty, dust), lerp(0.80, 1.15, m)); ATM[3] = 1; put(4, a.copy(tone(L.warm)).lerp(greyWarm, veil).lerp(dusty, dust), lerp(2.7 * L.warmth, 1.45 * Math.min(1, L.warmth + 0.3), m));
       put(8, a.copy(mistClear).lerp(mistDense, veil), lerp(1.02, 1.28, m)); ATM[8] *= T[0]; ATM[9] *= T[1]; ATM[10] *= T[2]; if (L.warmth < 1) { const d = lerp(1, (T[0] + T[1] + T[2]) / 3, veil); ATM[0] *= d; ATM[1] *= d; ATM[2] *= d; ATM[4] *= d; ATM[5] *= d; ATM[6] *= d; } ATM[11] = cur.level;
       ATM[12] = cur.haze; ATM[13] = 1 / 230; ATM[14] = cur.layer; ATM[15] = cur.k;

@@ -6,6 +6,7 @@ import { createBus } from './core/bus.js';
 import { createSettings } from './core/settings.js';
 import { createProgress } from './core/progress.js';
 import { createRewards } from './rewards/index.js';
+import { isEased, tuneQuality } from './core/options.js';
 import { createDecor } from './rewards/decor.js';
 import { QUALITY, PHONE_QUALITY, FIXED_DT, VEHICLES } from './core/config.js';
 import { PHONE, APP, RICH, strongPhone, flagshipPhone } from './core/device.js';
@@ -33,7 +34,7 @@ async function boot() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
-  const pick = () => { const g = qs.get('q') || settings.graphics, T = PHONE ? PHONE_QUALITY : QUALITY, k = { ...(T[g === 'auto' ? autoTier : g] || T.high) }; RICH.ultra = PHONE && k.tier === 'ultra'; return k; };
+  const pick = () => { const g = qs.get('q') || settings.graphics, T = PHONE ? PHONE_QUALITY : QUALITY, k = { ...(T[g === 'auto' ? autoTier : g] || T.high) }; RICH.ultra = PHONE && k.tier === 'ultra'; return tuneQuality(k, settings.scene); };
   let autoTier = guessTier();
   RICH.hd = PHONE && !!pick().hd; // texture sizes are chosen once, at start
   const ctx = {
@@ -65,7 +66,7 @@ async function boot() {
   const setMode = (m) => { if (st.mode === m) return; st.prevMode = st.mode; st.mode = m; bus.emit('mode', { mode: m, prev: st.prevMode }); };
   const reset = (o) => { st.rideTime = 0; st.hits = 0; st.topSpeed = 0; st.pinsDone = 0; st.result = null; sys.sim.reset(o); };
   // a vehicle that is still locked can be looked at in the menu but not driven; rides that lend you one are always open
-  bus.on('cmd:start', () => { if (!TEST && !sys.modes.lends && !ctx.rewards.canDrive(st.vehicle)) return bus.emit('locked', st.vehicle); reset(sys.modes.plan() || { s: route.startS, vehicle: st.vehicle }); st.countdown = 3; setMode('countdown'); });
+  bus.on('cmd:start', () => { if (!TEST && !sys.modes.lends && !ctx.rewards.canDrive(st.vehicle)) return bus.emit('locked', st.vehicle); reset(sys.modes.plan() || { s: route.startS, vehicle: st.vehicle }); st.countdown = 3; st.eased = isEased(settings); setMode('countdown'); });
   bus.on('cmd:restart', () => bus.emit('cmd:start'));
   bus.on('cmd:demo', () => { reset({ s: route.startS, vehicle: st.vehicle, auto: true }); setMode('demo'); });
   bus.on('cmd:pause', () => { if (['ride', 'demo', 'countdown'].includes(st.mode)) { st.resumeTo = st.mode; setMode('paused'); } });
@@ -74,11 +75,11 @@ async function boot() {
   bus.on('cmd:vehicle', (id) => { if (VEHICLES[id] && st.vehicle !== id) { st.vehicle = id; if (st.mode === 'menu') sys.sim.setVehicle(id); bus.emit('vehicle', id); } });
   bus.on('finish', () => {
     if (st.mode === 'demo') return bus.emit('cmd:home'); if (st.mode !== 'ride') return;
-    if (st.rideMode !== 'climb') { st.result = sys.modes.result({ vehicle: st.vehicle, time: st.rideTime, hits: st.hits, overtakes: st.overtakes || 0, wild: { ...(sys.sim.core?.wild?.met || {}) }, topSpeed: st.topSpeed }); bus.emit('result', st.result); return setMode('finished'); }
-    const best = `ponmudi_v2_best_${st.vehicle}`; let b = null; try { b = +localStorage.getItem(best) || null; } catch { /* storage blocked */ }
-    const isBest = !b || st.rideTime < b; if (isBest) try { localStorage.setItem(best, st.rideTime); } catch { /* storage blocked */ }
+    if (st.rideMode !== 'climb') { st.result = sys.modes.result({ vehicle: st.vehicle, time: st.rideTime, hits: st.hits, overtakes: st.overtakes || 0, wild: { ...(sys.sim.core?.wild?.met || {}) }, topSpeed: st.topSpeed, eased: !!st.eased }); bus.emit('result', st.result); return setMode('finished'); }
+    const best = `ponmudi_v2_${st.eased ? 'eased' : 'best'}_${st.vehicle}`; let b = null; try { b = +localStorage.getItem(best) || null; } catch { /* storage blocked */ } // easier rides have a best of their own
+    const first = !b || st.rideTime < b, isBest = first && !st.eased; if (first) try { localStorage.setItem(best, st.rideTime); } catch { /* storage blocked */ }
     const par = VEHICLES[st.vehicle].par; // three stars
-    st.result = { vehicle: st.vehicle, mode: st.rideMode, time: st.rideTime, best: isBest ? st.rideTime : b, isBest, hits: st.hits, overtakes: st.overtakes || 0, wild: { ...(sys.sim.core?.wild?.met || {}) }, topSpeed: st.topSpeed, stars: Math.max(1, 1 + (st.rideTime < par * 1.2) + (st.rideTime < par && st.hits <= 3)) }; bus.emit('result', st.result); setMode('finished');
+    st.result = { vehicle: st.vehicle, mode: st.rideMode, time: st.rideTime, best: first ? st.rideTime : b, isBest, eased: !!st.eased, easedBest: first && !!st.eased, hits: st.hits, overtakes: st.overtakes || 0, wild: { ...(sys.sim.core?.wild?.met || {}) }, topSpeed: st.topSpeed, stars: Math.max(1, 1 + (st.rideTime < par * 1.2) + (st.rideTime < par && st.hits <= 3)) }; bus.emit('result', st.result); setMode('finished');
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) bus.emit('cmd:pause'); });
 
@@ -87,7 +88,7 @@ async function boot() {
   function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, ctx.quality.pixelRatio) * scale); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sys.world?.resize?.(w, h, renderer.getPixelRatio()); bus.emit('resize', { w, h }); }
   addEventListener('resize', resize); addEventListener('orientationchange', () => { setTimeout(resize, 150); setTimeout(resize, 600); }); // iPhones report the old size at first
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); bus.emit('cmd:pause'); bus.emit('gpu:lost'); });
-  bus.on('settings', (e) => { if (e.key === 'graphics' || e.key === 'traffic') applyQuality(); }); resize();
+  bus.on('settings', (e) => { if (e.key === 'graphics' || e.key === 'traffic' || e.name === 'particles' || e.name === 'texture') applyQuality(); if (isEased(settings)) st.eased = true; }); resize();
 
   const running = () => ['ride', 'demo', 'menu', 'finished', 'countdown'].includes(st.mode) && !st.photo && !st.replay; // photo mode holds the moment still, a replay brings its own
   let acc = 0;

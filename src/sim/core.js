@@ -71,7 +71,7 @@ export function createCore({ route, terrain, state: st, bus, settings, input, sa
 
     ctl.locked = mode === 'countdown'; ctl.auto = driveSelf && !ctl.locked && !b.crashed ? (way < 0 && mode === 'finished' ? pilot.rollOut(b, way, stopAt) : pilot.drive(b, dt, { stopAt: mode === 'finished' ? stopAt : null })) : null;
     ctl.steer = inp.steer; ctl.throttle = inp.throttle; ctl.brake = inp.brake; ctl.handbrake = inp.handbrake; ctl.boost = !!inp.boost && riding(); ctl.analog = !!inp.analog; ctl.reverse = !!input.reverseGear && riding(); ctl.sens = settings?.steer ?? 1; ctl.fade = riding() ? st.rules?.fade ?? 1 : 1;
-    player.step(dt, ctl, st.env.wet || 0);
+    player.step(dt, ctl, st.env.slick ?? st.env.wet ?? 0);
     if (b.shifted) bus.emit('gear', b.gear);
 
     // solid things

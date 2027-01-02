@@ -21,7 +21,7 @@ export function createLeaves(light, terrain, max = 70) {
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.name = 'fx-leaves';
   const L = Array.from({ length: max }, (_, i) => ({ x: 0, y: -1e3, z: 0, floor: 0, on: false, fall: 0, sway: 0, i })), r = rng(91); let cap = max, amount = 0; for (let i = 0; i < max * 4; i++) aR.array[i] = r(); const e = new THREE.Vector3(), f = new THREE.Vector3();
   return {
-    mesh, setCount(k) { cap = Math.round(max * k); },
+    mesh, setCount(k) { cap = Math.min(max, Math.round(max * k)); },
     update(dt, want, cam, wind, time) {
       amount = damp(amount, want, 0.8, dt); mesh.visible = amount > 0.02; if (!mesh.visible) { for (const l of L) l.on = false; return; } e.setFromMatrixPosition(cam.matrixWorld); f.setFromMatrixColumn(cam.matrixWorld, 2);
       const live = Math.round(cap * amount); g.instanceCount = cap;

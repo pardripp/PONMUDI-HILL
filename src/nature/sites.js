@@ -7,7 +7,7 @@ export class Sites {
   constructor(G) { this.G = G; this.cells = new Map(); this.signs = []; this.waters = []; this.beacons = []; this.log = []; }
   kit(x, z) { const k = `${Math.floor(x / 150)},${Math.floor(z / 150)}`; let q = this.cells.get(k); if (!q) this.cells.set(k, q = new Kit()); return q; }
   /** Draw something at a world spot. y defaults to the ground there. */
-  draw(x, z, yaw, fn, y = this.G.height(x, z)) { this.kit(x, z).at(x, y, z, yaw, (K) => fn(K, { x, y, z, yaw })); }
+  draw(x, z, yaw, fn, y = this.G.height(x, z)) { this.kit(x, z).at(x, y, z, yaw, (K) => { K.ground(0); fn(K, { x, y, z, yaw }); }); }
   /** Like draw, but levels a small footprint: fn gets the kit and how far its base must reach down */
   drawOn(x, z, yaw, w, d, fn) { const c = Math.cos(yaw), q = Math.sin(yaw); let lo = 1e9, hi = -1e9; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const h = this.G.height(x + a * w / 2 * c + b * d / 2 * q, z - a * w / 2 * q + b * d / 2 * c); lo = Math.min(lo, h); hi = Math.max(hi, h); } this.draw(x, z, yaw, (K) => fn(K, hi - lo + 0.5), hi + 0.03); }
   /** World spot at distance d from the asphalt edge */

@@ -7,6 +7,7 @@ import * as P from './plants.js';
 import { F } from './layers.js';
 import { plan } from './plan.js';
 import { drawPlaces } from './places.js';
+import { buildingLook } from './building-look.js';
 import { person, placed, grazing } from './figures.js';
 import { createCrowd } from './crowd.js';
 import { PEOPLE, loadPeople } from '../vehicles/people.js';
@@ -38,7 +39,7 @@ export async function create(ctx) {
   const grass = [add('grass', W.low.grass, [lod(P.grassPatch(1, { weeds: 4, h: 0.34 }), 'grass', false, { shrink: true })], { chunk: 24, height: 0.6 }), add('tall', W.low.tall, [lod(P.grassPatch(2, { tufts: 11, size: 0.75, h: 0.68 }), 'grass', false, { shrink: true })], { chunk: 24, height: 1 })];
   add('tea', W.tea, [lod(P.teaHedge(1), 'tea0', true), lod(P.teaHedge(1, 1), 'tea1'), lod(P.teaHedge(1, 2), 'tea2')], { chunk: 32, height: 1 }); await pause(); mark('meshes');
 
-  const places = await drawPlaces({ ctx, group, W, material: surfaceMaterial(tex.surface), foliage: mat('low1'), pause }); mark('places'); const crowd = PEOPLE.ready ? createCrowd(ctx, placed, grazing) : null;
+  const places = await drawPlaces({ ctx, group, W, material: buildingLook(surfaceMaterial(tex.surface), tex.surface, ctx.world?.parts?.road?.material.userData.uniforms.gNoise.value), foliage: mat('low1'), pause }); mark('places'); const crowd = PEOPLE.ready ? createCrowd(ctx, placed, grazing) : null;
   scene.add(group);
 
   const leaves = new Set(); for (const k in mats) leaves.add(mats[k].material); group.traverse((o) => { if (o.material?.customProgramCacheKey?.() === 'nature-impostor') leaves.add(o.material); });

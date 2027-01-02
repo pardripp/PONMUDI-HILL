@@ -9,6 +9,7 @@ const TABLE = {
   plastic: [0, 0.62, 0], paint: [1, 0.5, 0.05], metallic: [1, 0.42, 0.45], enamel: [0.35, 0.48, 0], // enamel = brush/roller painted bus and lorry panels
   matt: [0, 0.88, 0], chrome: [0, 0.13, 1], steel: [0, 0.34, 0.95], alloy: [0, 0.46, 0.85], cast: [0, 0.62, 0.6], blackgloss: [0.8, 0.4, 0.1],
   rubber: [0, 0.9, 0], tread: [0, 0.97, 0], leather: [0.12, 0.52, 0], cloth: [0, 0.96, 0], skin: [0, 0.6, 0], wood: [0, 0.82, 0], darkglass: [1, 0.12, 0.1], lens: [1, 0.2, 0],
+  coat: [1, 0.42, 0.45], flat: [0.35, 0.48, 0], // passing traffic: built in white, each vehicle brings its own colour
 };
 const NAMES = Object.keys(TABLE);
 export const FINISH = Object.fromEntries(NAMES.map((n, k) => [n, k]));
@@ -20,26 +21,46 @@ function finishTexture() {
 }
 
 // ------------------------------------------------------------------ road life: shade in the corners, dust, scuffs and rain
-/** Small tileable noise: r = blotches, g = fine grain, b = streaks that run downwards */
+/** Small tileable noise: r = blotches, g = fine grain, b = streaks that run downwards, a = fine scratches */
 function grimeTexture() {
   const N = 128, d = new Uint8Array(N * N * 4), lat = (n, sy, seed) => { const a = new Float32Array(n * n * sy); for (let i = 0; i < a.length; i++) { const x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; a[i] = x - Math.floor(x); } return (u, v) => { const x = u * n, y = v * n * sy, i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, q = f * f * (3 - 2 * f), r = g * g * (3 - 2 * g), A = (a1, b1) => a[(b1 % (n * sy)) * n + a1 % n]; return (A(i, j) * (1 - q) + A(i + 1, j) * q) * (1 - r) + (A(i, j + 1) * (1 - q) + A(i + 1, j + 1) * q) * r; }; };
   const a = lat(6, 1, 1), b = lat(13, 1, 2), c = lat(31, 1, 3), e = lat(64, 1, 4), s1 = lat(40, 0.1, 5), s2 = lat(20, 0.2, 6);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N, k = (y * N + x) * 4; d[k] = 255 * (a(u, v) * 0.45 + b(u, v) * 0.33 + c(u, v) * 0.22); d[k + 1] = 255 * (c(u, v) * 0.4 + e(u, v) * 0.6); d[k + 2] = 255 * (s1(u, v) * 0.6 + s2(u, v) * 0.4); d[k + 3] = 255; }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N, k = (y * N + x) * 4; d[k] = 255 * (a(u, v) * 0.45 + b(u, v) * 0.33 + c(u, v) * 0.22); d[k + 1] = 255 * (c(u, v) * 0.4 + e(u, v) * 0.6); d[k + 2] = 255 * (s1(u, v) * 0.6 + s2(u, v) * 0.4); d[k + 3] = 0; }
+  for (let i = 0, q = 1; i < 46; i++) { const r = () => (q = (q * 16807) % 2147483647) / 2147483647, a = r() * 0.5 - 0.25 + (r() < 0.25 ? 1.3 : 0), L = 10 + 60 * r(), x = r() * N, y = r() * N, e = 90 + 165 * r(); for (let j = 0; j < L; j++) { const X = (Math.round(x + Math.cos(a) * j) + N * 2) % N, Y = (Math.round(y + Math.sin(a) * j) + N * 2) % N, k = (Y * N + X) * 4 + 3; d[k] = Math.max(d[k], e * Math.sin((j + 1) / (L + 1) * Math.PI)); } }
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 /** uWet: how wet everything is, 0..1. Clothes and coats read it too. uLife: dust, mud, wet, washed by rain (dirt.js) */
-export const ROAD = { uGrime: { value: null }, uWet: { value: 0 }, uLife: { value: new THREE.Vector4(0.5, 0, 0, 0) }, uLift: { value: 0 } };
+export const ROAD = { uGrime: { value: null }, uWet: { value: 0 }, uLife: { value: new THREE.Vector4(0.5, 0, 0, 0) }, uLift: { value: 0 }, uCoat: { value: new THREE.Vector4(-1, 0, 0, 0) }, uEdge: { value: new THREE.Vector4(0, 0, 0, 0) }, uStripe: { value: new THREE.Vector4() }, uStripeC: { value: new THREE.Color() }, uShape: { value: 0 }, uRim: { value: new THREE.Vector4(0, 0, 0, 0) }, uRimM: { value: new THREE.Vector2() }, uGlow: { value: new THREE.Color(0) }, uTint: { value: new THREE.Color(1, 1, 1) }, uWheel: { value: 0 } };
+const SET = Object.keys(ROAD).filter((k) => k !== 'uWet'), fresh = () => Object.fromEntries(SET.map((k) => [k, k === 'uGrime' ? ROAD[k] : { value: ROAD[k].value?.clone?.() ?? ROAD[k].value }]));
 /** The same for the vehicle you drive, which gets dirty as it goes */
-const MINE = { uGrime: ROAD.uGrime, uLife: { value: new THREE.Vector4(0.35, 0, 0, 0) } };
+const MINE = fresh(); MINE.uLife.value.set(0.35, 0, 0, 0);
 /** Adds the road life to a vehicle material. Object space, so the dirt stays where it is when the vehicle moves. */
 export function weathered(m, road = ROAD) {
   ROAD.uGrime.value ||= grimeTexture(); m.defines = { ...m.defines, ROAD_LIFE: 1 };
   m.onBeforeCompile = (s) => {
-    s.uniforms.uGrime = road.uGrime; s.uniforms.uLife = road.uLife; s.uniforms.uLift = road.uLift;
+    for (const k of SET) s.uniforms[k] = road[k];
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shade; uniform float uLift; varying float vShade; varying vec3 vObj, vObjN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShade = shade; vObj = position; vObj.y += uLift; vObjN = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D uGrime; uniform vec4 uLife; varying float vShade; varying vec3 vObj, vObjN; float gDust = 0., gMud = 0.; vec3 gBead = vec3(0.);`)
+uniform sampler2D uGrime; uniform vec4 uLife; varying float vShade; varying vec3 vObj, vObjN; float gDust = 0., gMud = 0., gPaint = 0., gRim = 0., gScratch = 0.; vec3 gBead = vec3(0.);
+uniform vec4 uCoat, uEdge, uStripe, uRim; uniform vec3 uStripeC, uGlow, uTint; uniform vec2 uRimM; uniform float uShape, uWheel;
+float band(float d, float w) { float e = fwidth(d); return 1. - smoothstep(w - e, w + e, abs(d)); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+#ifdef USE_ROUGHNESSMAP
+{ // what was fitted in the garage: the finish number in the uv tells paint from rubber
+  float fin = floor(vRoughnessMapUv.x * ${FINISH_COUNT}.);
+  gPaint = (1. - uWheel) * (fin == ${FINISH.paint}. || fin == ${FINISH.metallic}. || fin == ${FINISH.enamel}. || fin == ${FINISH.coat}. || fin == ${FINISH.flat}. ? 1. : 0.);
+  gRim = uWheel * uRim.w * (fin == ${FINISH.alloy}. || fin == ${FINISH.steel}. || fin == ${FINISH.chrome}. || fin == ${FINISH.enamel}. || fin == ${FINISH.paint}. || fin == ${FINISH.cast}. ? 1. : 0.);
+  if (fin >= ${FINISH.coat}.) diffuseColor.rgb *= uTint;
+  diffuseColor.rgb = mix(diffuseColor.rgb, uRim.rgb, gRim);
+  if (uShape > .5 && gPaint > .5) { // uStripe: twin offset, line half width, height of the side line, its half height
+    vec3 sn = normalize(vObjN); float top = 1. - smoothstep(.6, .8, abs(sn.x)), flank = smoothstep(.45, .6, abs(sn.x)), y = vObj.y - uStripe.z, w = uStripe.y, q = uStripe.w, on = 0.;
+    if (uShape < 1.5) on = top * band(abs(vObj.x) - uStripe.x, w); else if (uShape < 2.5) on = top * max(band(vObj.x, w * 1.3), band(abs(vObj.x) - w * 2., w * .18));
+    else if (uShape < 3.5) on = flank * band(y, q); else if (uShape < 4.5) on = flank * max(band(y, q), max(band(y + q * 1.9, q * .32), band(y - q * 1.9, q * .32)));
+    else if (uShape < 5.5) on = flank * max(band(y + q * .5, q * 1.1), band(y - q * 1.25, q * .22)); else if (uShape > 6.5) { float c = q * .9; on = flank * band(y, c * 2.) * step(.25, fract((floor(vObj.z / c) + floor(y / c)) * .5)); } else { float u = vObj.z + y * .8; on = flank * max(band(u, q * 2.2), max(band(u + q * 4., q * .9), band(u + q * 6., q * .4))); }
+    diffuseColor.rgb = mix(diffuseColor.rgb, uStripeC, on * .96);
+  }
+}
+#endif
 #ifdef ROAD_LIFE
 {
   vec3 on = normalize(vObjN); vec2 gp = abs(on.y) > .7 ? vObj.xz : vec2(vObj.z + vObj.x * .8, vObj.y + vObj.x * .17);
@@ -65,22 +86,29 @@ uniform sampler2D uGrime; uniform vec4 uLife; varying float vShade; varying vec3
 }
 #endif`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+if (uCoat.x >= 0.) roughnessFactor = mix(roughnessFactor, uCoat.x, gPaint); roughnessFactor = mix(roughnessFactor, uRimM.x, gRim);
 #ifdef ROAD_LIFE
 roughnessFactor = mix(roughnessFactor * (.82 + .36 * texture2D(uGrime, vec2(vObj.z + vObj.x, vObj.y) * 1.3).r), .95, gDust * (1. - .6 * uLife.z)); roughnessFactor = mix(roughnessFactor, .9 - .5 * uLife.z, gMud); roughnessFactor = mix(roughnessFactor, .08, gBead.z * .8);
 #endif`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+if (uCoat.x >= 0.) metalnessFactor = mix(metalnessFactor, uCoat.y, gPaint); metalnessFactor = mix(metalnessFactor, uRimM.y, gRim);
 #ifdef ROAD_LIFE
 metalnessFactor *= 1. - gMud;
 #endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #ifdef ROAD_LIFE
 if (gBead.z > 0.) normal = normalize(normal + (normalize(dFdx(vViewPosition)) * gBead.x - normalize(dFdy(vViewPosition)) * gBead.y) * .55 * gBead.z);
-#endif`)
+#endif
+if (uEdge.w > 0. && gPaint > .5) { float q = 1. - abs(dot(normal, normalize(vViewPosition))); diffuseColor.rgb = mix(diffuseColor.rgb, uEdge.rgb, uEdge.w * q * q * (1. - gDust) * (1. - gMud)); }
+totalEmissiveRadiance += uGlow * diffuseColor.rgb * smoothstep(.75, .05, vObj.y) * (1. - uWheel);`)
       .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
 #if defined(ROAD_LIFE) && defined(USE_CLEARCOAT)
 clearcoatNormal = gBead.z > 0. ? normal : clearcoatNormal;
 #endif`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+#ifdef USE_CLEARCOAT
+if (uCoat.x >= 0.) material.clearcoat = mix(material.clearcoat, uCoat.z, gPaint);
+#endif
 #if defined(ROAD_LIFE) && defined(USE_CLEARCOAT)
 material.clearcoat *= 1. - min(1., gDust * 1.5 + gMud); material.clearcoatRoughness += gDust * .3;
 #endif`)
@@ -108,13 +136,28 @@ function lampGlass(m, head) {
  * The player's own copy of a shared vehicle material, painted with the player's dirt. Glass, lamps, people and woven cloth stay shared.
  * lift = how high the part's own zero sits above the ground, so a handlebar is not taken for a bumper.
  */
-export function mine(m, lift = 0) {
+export function mine(m, lift = 0, wheel = 0) {
   const lib = materials(), paint = m === lib.uber || m === lib.uberTwo; if (!paint && (!lib.extra.includes(m) || m.bumpMap)) return m;
-  lift = lift < 0.45 ? 0 : Math.round(lift * 5) / 5; if (!lib.mine.has(m)) lib.mine.set(m, new Map()); const at = lib.mine.get(m); let c = at.get(lift);
-  if (!c) { c = weathered(m.clone(), { ...MINE, uLift: { value: lift } }); if (!lib.uber.defines.ROAD_LIFE) delete c.defines.ROAD_LIFE; at.set(lift, c); lib.owned.push(c); } return c;
+  lift = lift < 0.45 ? 0 : Math.round(lift * 5) / 5; if (!lib.mine.has(m)) lib.mine.set(m, new Map()); const at = lib.mine.get(m), key = lift + wheel * 100; let c = at.get(key);
+  if (!c) { c = weathered(m.clone(), { ...MINE, uLift: { value: lift }, uWheel: { value: wheel } }); if (!lib.uber.defines.ROAD_LIFE) delete c.defines.ROAD_LIFE; at.set(key, c); lib.owned.push(c); } return c;
 }
 /** How dirty the player's vehicle is now: a dirt.js state */
 export function showDirt(d) { MINE.uLife.value.set(d.dust, d.mud, d.wet, d.wash); for (const c of materials().owned) if (c.name.startsWith('veh-uber')) c.roughness = 1 - 0.3 * d.wet; }
+
+const rgb = (c) => new THREE.Color(c);
+/** What was fitted on the player's vehicle: a lookOf() from look.js. line = [twin offset, half width, side height, half height] in metres. night 0..1 brings the underglow up */
+export function showLook(L, line, night = 0) {
+  const c = L.finish.coat, e = L.finish.edge, q = L.rims; MINE.uCoat.value.set(...(c || [-1, 0, 0, 0])); if (e) { const k = rgb(e); MINE.uEdge.value.set(k.r, k.g, k.b, 0.75); } else MINE.uEdge.value.w = 0;
+  MINE.uShape.value = L.stripes; MINE.uStripe.value.set(...line); MINE.uStripeC.value.set(L.stripeColour); if (q.c) { const k = rgb(q.c); MINE.uRim.value.set(k.r, k.g, k.b, 1); MINE.uRimM.value.set(...q.metal); } else MINE.uRim.value.w = 0;
+  glowBy(L, night);
+}
+export const glowBy = (L, night) => { if (L.glow) MINE.uGlow.value.set(L.glow).multiplyScalar(0.12 + 1.73 * night); else MINE.uGlow.value.setRGB(0, 0, 0); };
+/** Headlamps in another colour: the same brightness steps as materials().lamp.head and glow.head */
+const dyed = new Map();
+export function headlamps(c) {
+  const lib = materials(); if (!c) return { lamp: lib.lamp.head, glow: lib.glow.head }; if (dyed.has(c)) return dyed.get(c);
+  const k = { lamp: lib.lamp.head.map((m) => { const q = lampGlass(m.clone(), true); q.emissive.set(c); return q; }), glow: lib.glow.head.map((m) => { const q = m.clone(); q.color.set(c); return q; }) }; dyed.set(c, k); return k;
+}
 
 const LEVELS = 10; // lamps fade through this many shared brightness steps
 let M = null;

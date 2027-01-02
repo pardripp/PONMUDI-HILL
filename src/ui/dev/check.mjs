@@ -47,7 +47,7 @@ const STATES = {
   modesload: `shut(); b.emit("cmd:home"); if (g.ctx.modes?.story) { g.ctx.modes.select('delivery'); document.querySelector('.modebtn').click(); g.ctx.modes.select('climb'); }`,
   story: `shut(); b.emit("cmd:home"); const M=g.ctx.modes; if (M?.story) { M.select('story', M.story.chapters[0].id); document.querySelector('.modebtn').click(); document.querySelector('.modes .go').click(); }`,
   modeend: `const M=g.ctx.modes; if (M?.story) { M.select('delivery'); ${ride} g.ctx.state.result={mode:'delivery',vehicle:'ksrtc',earned:[['This ride',310],['On the road',100]],option:'eggs',load:'eggs',cargo:84,score:84,coins:410,time:512.4,best:null,isBest:true,hits:2,overtakes:14,topSpeed:19.4,stars:2}; g.setMode("finished"); M.select('climb'); }`,
-  finished: `${ride} g.ctx.state.result={mode:'climb',vehicle:'ksrtc',coins:623,earned:[['On the road',223],['Reached the top',100],['Stars',100],['Goals and levels',200]],time:512.4,best:498.1,isBest:false,hits:2,overtakes:14,wild:{elephant:1,deer:2},topSpeed:19.4,stars:2}; g.setMode("finished")`,
+  finished: `${ride} g.ctx.state.result={mode:'climb',vehicle:'ksrtc',coins:623,earned:[['On the road',223],['Reached the top',100],['Stars',100],['Goals and levels',200]],time:752.4,best:738.1,isBest:false,hits:2,overtakes:14,wild:{elephant:1,deer:2},topSpeed:19.4,stars:2}; g.setMode("finished")`,
 };
 const only = arg('states')?.split(',');
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

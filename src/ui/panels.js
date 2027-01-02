@@ -114,7 +114,7 @@ export function createFinish(ctx) {
 
   return { el, fill() {
     const r = state.result; if (!r) return;
-    time.textContent = clock(r.time, true); flag.textContent = r.isBest ? `Best ${VEHICLES[state.vehicle].label} time so far` : `${clock(r.time - r.best, true)} behind your best`;
+    time.textContent = clock(r.time, true); flag.textContent = r.eased ? `${r.easedBest ? 'Best with easier settings' : `${clock(r.time - r.best, true)} behind your best with easier settings`}. Not on the leaderboard` : r.isBest ? `Best ${VEHICLES[state.vehicle].label} time so far` : `${clock(r.time - r.best, true)} behind your best`;
     el.classList.toggle('record', !!r.isBest);
     best.textContent = clock(r.best, true); hits.textContent = r.hits; over.textContent = r.overtakes || 0; { const m = Object.entries(r.wild || {}); beasts.textContent = m.length ? `Met on the way: ${m.map(([k]) => WILD[k]?.name.toLowerCase()).filter(Boolean).join(', ')}` : ''; } top.textContent = `${kmh(r.topSpeed)} km/h`;
     won.replaceChildren(...earnings(r)); aim.textContent = nextStar({ vehicle: state.vehicle, ...r });

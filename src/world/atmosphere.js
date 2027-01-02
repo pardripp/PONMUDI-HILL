@@ -77,16 +77,18 @@ const keys = (route) => { const P = route.pinStart, E = route.pinEnd; return [
 ]; };
 
 export function createAtmosphere(ctx) {
-  const { scene, route, state } = ctx, env = state.env, K = keys(route), fields = ['haze', 'mist', 'layer', 'level', 'k', 'rain', 'wet', 'sun', 'cover'];
+  const { scene, route, state } = ctx, env = state.env, K = keys(route), fields = ['haze', 'mist', 'layer', 'level', 'k', 'rain', 'wet', 'slick', 'sun', 'cover'];
   scene.fog = new THREE.Fog(0xb4c4cc, 1, 6000); // only switches USE_FOG on; all numbers come from ATM
   const cur = {}, want = {}, api = { cur, s: 0, clear: false }; let s = -1e9, time = 0, first = true;
   const clearCool = col('#a9bfcf'), clearWarm = col('#ffcb8c'), mistClear = col('#dbe4e8'), mistDense = col('#b9c4c8'), greyCool = col('#aebabf'), greyWarm = col('#d9d6c8'), a = new THREE.Color(), sunCol = col('#ffdcab'), moonCol = col('#b8ccff');
+  /** slick is how slippery the road really is. Weather picked in the settings changes wet and the rest after it, never slick. */
   const sample = (q) => {
     let i = 0; while (i < K.length - 2 && K[i + 1].s <= q) i++; const A = K[i], B = K[i + 1], t = smoothstep(A.s, B.s, q), y = route.surfaceY(clamp(q, 0, route.length));
-    for (const f of fields) want[f] = f === 'level' ? lerp(A.abs ?? y + A.level, B.abs ?? y + B.level, t) : lerp(A[f], B[f], t);
+    for (const f of fields) if (f !== 'slick') want[f] = f === 'level' ? lerp(A.abs ?? y + A.level, B.abs ?? y + B.level, t) : lerp(A[f], B[f], t);
     if (state.monsoon) { // June to September: showers all the way up that come and go along the road, and a washed clear summit
       const shower = 0.5 + 0.5 * Math.sin(q / 210) * Math.sin(q / 87 + 1), k = 1 - smoothstep(route.pinEnd[20], route.length, q) * 0.7; want.rain = Math.max(want.rain, (0.2 + 0.6 * shower) * k); want.wet = Math.max(want.wet, 0.95); want.mist = Math.max(want.mist, 1.6e-3 + 2.6e-3 * shower); want.sun = Math.min(want.sun, 0.62 - 0.14 * shower); want.cover = Math.max(want.cover, 0.72 + 0.16 * shower);
     }
+    want.slick = want.wet;
   };
   const put = (o, c, k = 1) => { ATM[o] = c.r * k; ATM[o + 1] = c.g * k; ATM[o + 2] = c.b * k; };
   /** api.clear = true switches mist off: only for inspecting the scenery from far away */
@@ -98,7 +100,7 @@ export function createAtmosphere(ctx) {
       for (const f of fields) cur[f] = jump ? want[f] : cur[f] + (want[f] - cur[f]) * k;
       if (api.clear) { cur.mist = 1e-5; cur.layer = 0; cur.rain = 0; cur.sun = 1; cur.cover = 0.4; }
       const m = clamp(cur.mist / 0.018, 0, 1), veil = Math.sqrt(m);
-      env.mist = m; env.rain = cur.rain; env.wet = cur.wet;
+      env.mist = m; env.rain = cur.rain; env.wet = cur.wet; env.slick = cur.slick;
       put(0, a.copy(clearCool).lerp(greyCool, veil), lerp(0.80, 1.15, m)); ATM[3] = 1; put(4, a.copy(clearWarm).lerp(greyWarm, veil), lerp(2.7, 1.45, m));
       put(8, a.copy(mistClear).lerp(mistDense, veil), lerp(1.02, 1.28, m)); ATM[11] = cur.level;
       ATM[12] = cur.haze; ATM[13] = 1 / 230; ATM[14] = cur.layer; ATM[15] = cur.k;

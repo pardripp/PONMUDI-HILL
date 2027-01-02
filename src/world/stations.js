@@ -3,6 +3,7 @@
 import { route } from '../core/route.js';
 import { smoothstep } from '../core/noise.js';
 import { RUNS, runAt } from './barriers.js';
+import { PLAN_STOPS } from './road-plan.js';
 
 /** The road ribbon reaches this far past the asphalt; the terrain mesh starts exactly there */
 export const SHOULDER = 1.2;
@@ -33,7 +34,7 @@ export const KERBS = [-1, 1].map((side) => ({ side, a: 640, b: 940 }));
 
 /** Station distances: 1 m through bends, wider on straights, and always one exactly where something starts or ends */
 export const STATIONS = (() => {
-  const need = new Set([0, route.length, BRIDGE.a, BRIDGE.b]);
+  const need = new Set([0, route.length, BRIDGE.a, BRIDGE.b, ...PLAN_STOPS]);
   for (const r of [...RUNS, ...DRAINS, ...KERBS]) { need.add(r.a); need.add(r.b); }
   const out = [0]; let s = 0;
   while (s < route.length) {

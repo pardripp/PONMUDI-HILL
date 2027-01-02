@@ -1,7 +1,7 @@
 // Proves that nothing planted or built intrudes on any road tier, floats, or stands inside a building.
 //   node --import ./src/nature/test/three-hook.mjs src/nature/test/clearance.test.mjs
 import fs from 'node:fs'; import assert from 'node:assert'; import { route } from '../../core/route.js'; import { loadTerrain } from '../../core/terrain.js';
-import { plan } from '../plan.js'; import { loadTrees } from '../plants.js'; import { barrierAt } from '../../world/barriers.js';
+import { plan } from '../plan.js'; import { loadTrees } from '../plants.js'; import { THEMES, SLOTS, palette, setTheme } from '../palette.js'; import { drawLoose } from '../street.js'; import { barrierAt } from '../../world/barriers.js';
 const dir = new URL('../../../assets/nature/', import.meta.url), read = async (f) => { const b = fs.readFileSync(new URL(f, dir)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const terrain = await loadTerrain(), models = await loadTrees(read); let t0 = performance.now(); const W = await plan(terrain, models); console.log('plan', (performance.now() - t0).toFixed(0), 'ms'); for (const l of W.sites.log) if (process.argv.includes('-v') || l[2] === 'no room') console.log('  ', ...l.slice(0, 3));
 
@@ -18,7 +18,11 @@ function* tiers(x, z) { const a = Math.floor(x / cell), b = Math.floor(z / cell)
 const half = { fern: 0.9, shrub: 0.75, flower: 0.75, taro: 0.7, grass: 0.8, tall: 0.95, creeper: 1.25, rock: 0.6, tea: 1.36 };
 for (const [k, it] of [...Object.entries(W.low), ['tea', W.tea]]) for (let i = 0; i < it.n; i++) { const q = i * 16, x = it.m[q + 12], y = it.m[q + 13], z = it.m[q + 14], sc = Math.hypot(it.m[q], it.m[q + 2]); checked++; const [d, s] = worst(x, y + 0.3, z); if (d - half[k] * sc * 0.75 < 1.25) say('low plant on verge', k, 's', s, 'gap', d - half[k] * sc); const g = terrain.height(x, z); if (y > g + 0.12) say('floats', k, y - g); }
 // 3. every corner of every building, board, figure and wire
-let vs = 0; for (const C of W.sites.cells.values()) for (const K of [C, C.near]) if (K) for (let i = 0; i < K.p.length; i += 3) { vs++; const [d, s] = worst(K.p[i], K.p[i + 1], K.p[i + 2]); if (d < 1.2) { say('built thing near road', 's', s, 'gap', d, 'y over road', K.p[i + 1] - route.surfaceY(s)); } }
+let vs = 0; for (const K of [...[...W.sites.cells.values()].flatMap((c) => [c, c.near]), ...[0, 1, 2, 3].flatMap((n) => drawLoose(W.sites, n))]) if (K) for (let i = 0; i < K.p.length; i += 3) { vs++; const [d, s] = worst(K.p[i], K.p[i + 1], K.p[i + 2]); if (d < 1.2) { say('built thing near road', 's', s, 'gap', d, 'y over road', K.p[i + 1] - route.surfaceY(s)); } }
+// 3b. wall and roof colours: every theme is complete, every vertex names a real slot, and seeds only reorder
+for (const t in THEMES) for (const g in THEMES.mixed) assert.equal(THEMES[t][g]?.length, THEMES.mixed[g].length, `theme ${t} ${g}`);
+for (const C of W.sites.cells.values()) for (const K of [C, C.near]) if (K) for (let i = 0; i < K.b.length; i += 4) { const k = K.b[i] / 64; if (!(k >= 0 && k < SLOTS && k === Math.floor(k)) && !(k >= 40 && k < 48)) { say('bad colour slot', k); break; } }
+{ const hex = () => palette.map((c) => c.getHexString()); setTheme('bright', 5); const a = hex(); setTheme('bright', 0); const b = hex(); assert.notDeepEqual(a, b); assert.deepEqual([...a].sort(), [...b].sort()); setTheme('nonsense'); setTheme(); }
 // 4. the barriers: nothing solid between the asphalt and the barrier's back
 for (let s = 0; s < route.length; s += 1) for (const side of [-1, 1]) { const b = barrierAt(s, side); if (!b) continue; const p = route.pointAt(s, b.off + side * 0.2); if (W.G.blocked(p.x, p.z, 0)) say('reserved ground touches barrier', 's', s, side); }
 console.log(`checked ${checked} plants, ${vs} built vertices, ${W.sites.signs.length} boards; trees ${W.far.n}, tea ${W.tea.n}, grass ${W.low.grass.n + W.low.tall.n}`); for (const b of bad) console.log('  FAIL', b); assert.equal(bad.length, 0, 'clearance'); console.log('clearance ok');

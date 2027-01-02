@@ -9,6 +9,7 @@ import { createParticles } from './particles.js';
 import { createSparks, createRain } from './streaks.js';
 import { createLeaves, createBirds } from './nature.js';
 import { createSkids } from './skids.js';
+import { createRoadLife, SMOKY } from './road.js';
 import { createAir } from './air.js';
 import { createFlutter } from './flutter.js';
 import { river } from '../core/river.js';
@@ -34,15 +35,17 @@ export async function create(ctx) {
   const DIESEL = [0.085, 0.08, 0.075], PETROL = [0.62, 0.65, 0.7], RUBBER = [0.72, 0.72, 0.72], WATER = [0.92, 0.95, 0.98], DROP = [1.5, 1.55, 1.6], MIST = [1.16, 1.17, 1.18], STONE = [0.4, 0.37, 0.33];
 
   function exhaust(p, dt, fx, fz) {
-    const model = p.model, spots = model?.anchors?.exhaust; if (!spots?.length) return; const bus_ = p.kind === 'ksrtc', v = Math.abs(p.speed);
+    const model = p.model, spots = model?.anchors?.exhaust; if (!spots?.length) return; const bus_ = SMOKY[p.kind] >= 0.9, soot = SMOKY[p.kind] || 0, v = Math.abs(p.speed);
     // Smoke comes with a change in load: opening the throttle, or catching the next gear. Steady driving is nearly clean.
     const rising = clamp((p.throttle - loadSlow) * 1.6, 0, 1); loadSlow = damp(loadSlow, p.throttle, bus_ ? 1.1 : 2.4, dt); if (p.gear !== wasGear) { if (p.gear > wasGear) shiftPuff = 1; wasGear = p.gear; } shiftPuff = Math.max(0, shiftPuff - dt * 2.2);
-    const work = Math.max(rising, shiftPuff * p.throttle * 0.8), rate = bus_ ? 5 + 26 * work : 4 + 10 * work, a = bus_ ? lerp(0.05, 0.34, work) : lerp(0.035, 0.1, work), c = bus_ ? DIESEL : PETROL;
+    const work = Math.max(rising, shiftPuff * p.throttle * 0.8), rate = bus_ ? 5 + 26 * work : 4 + 10 * work, a = bus_ ? lerp(0.05, 0.34, work) : lerp(0.035, 0.1 + 0.14 * soot, work), c = soot > 0.4 && work > 0.25 ? DIESEL : bus_ ? DIESEL : PETROL;
     for (let n = due('ex', rate * (v > 12 && work < 0.05 ? 0.4 : 1), dt); n > 0; n--) for (const e of spots) {
       v3.copy(e); model.object.localToWorld(v3); const back = bus_ ? rand(1.2, 2.4) : rand(0.8, 1.5), side = rand(-0.25, 0.25);
       put(v3.x, v3.y, v3.z, fx * (p.speed * 0.55 - back) + fz * side + wind.x * 0.4, rand(0.05, 0.3), fz * (p.speed * 0.55 - back) - fx * side + wind.z * 0.4, (bus_ ? 0.1 : 0.045) * rand(0.8, 1.2), (bus_ ? 0.55 : 0.28) * rand(0.8, 1.3), c, a * rand(0.7, 1.1), rand(0.8, 1.5) * (bus_ ? 1.25 : 0.8), p.y, 1.9, 0.28, 1.2);
     }
   }
+
+  const roadLife = createRoadLife({ state, route, put, sparks, v3 });
 
   /** Boost: short orange licks from the pipe that turn to grey */
   const FLAME = [2.6, 1.05, 0.28];
@@ -106,7 +109,7 @@ export async function create(ctx) {
         const c = VEHICLES[p.kind] || VEHICLES.ksrtc, fx = Math.sin(p.heading), fz = Math.cos(p.heading);
         if (state.cameraMode !== 'cab' || state.mode === 'menu') exhaust(p, dt, fx, fz); wheels(p, c.len, c.wid, c.bike, dt, true, fx, fz);
         const e = camera.matrixWorld.elements; for (const t of state.traffic) { if (!t.active || Math.abs(t.speed) < 5 || env.wet < 0.5) continue; const dx = t.x - e[12], dz = t.z - e[14]; if (dx * dx + dz * dz < 3600) { const q = TRAFFIC_KINDS[t.kind] || t; wheels(t, q.len, q.wid, q.bike, dt, false, Math.sin(t.heading), Math.cos(t.heading)); } }
-        mist(p, dt); splashes(p, e, dt); riverMist(p, dt); dustVeil(p, dt); stirred(p, c.len, dt, LEAFY[zoneAt(p.s)] || 0);
+        roadLife(dt, e, k); mist(p, dt); splashes(p, e, dt); riverMist(p, dt); dustVeil(p, dt); stirred(p, c.len, dt, LEAFY[zoneAt(p.s)] || 0);
       }
       puffs.update(dt); sparks.update(dt); skids.update(light.shared.uTime.value);
       rain.update(dt, env.rain, camera, wind, state.cameraMode === 'cab' && p.kind === 'ksrtc' ? 4 : 0.8);

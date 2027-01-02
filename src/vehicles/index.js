@@ -10,6 +10,7 @@ import { createLorry, createTanker } from './lorry.js';
 import { createKaadan } from './kaadan.js';
 import { createMore } from './more.js';
 import { createOwned, OWNED } from './owned.js';
+import { addFar } from './far.js';
 import { dress, restyleAll } from './style.js';
 import { loadAnimals, animalsReady } from './animals.js';
 import { PHONE } from '../core/device.js';
@@ -39,10 +40,10 @@ function warmUp({ mode }) {
 export function createVehicle(kind, { player = false, seed = 1 } = {}) {
   const make = player && OWNED.has(kind) ? createOwned : BUILD[kind]; if (!make) return standIn(kind);
   try {
-    const v = make(kind, { player, seed: Math.abs(seed | 0), ctx }); if (!player) return v; dress(kind, v, ctx?.progress);
+    const v = make(kind, { player, seed: Math.abs(seed | 0), ctx }); if (!player) return addFar(v, ctx); dress(kind, v, ctx?.progress);
     v.object.updateMatrixWorld(true); const floor = v.object.matrixWorld.elements[13]; v.object.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && !Array.isArray(m.material)) m.material = mine(m.material, m.matrixWorld.elements[13] - floor, m.userData.wheel || 0); });
     const st = ctx?.state; if (st?.env) { const move = v.update; v.update = (dt, vs) => {
-      setWetness(st.env.wet || 0); if (vs === st.player && !st.replay) { if (st.mode !== 'menu') getDirty(dirt, dt, { speed: vs.speed, surface: vs.surface, rain: st.env.rain, wet: st.env.wet }); const L = v.look, n = st.env.night || st.env.lamps > 0.5 ? 1 : Math.min(0.7, st.env.mist || 0), k = L?.dirt; showDirt(k == null ? dirt : { dust: k, mud: Math.max(0, k - 0.4) / 0.6, wet: dirt.wet, wash: 0 }); if (L) { showLook(L, v.line, n); if (L.glow) v.glow.material.opacity = 0.14 + 0.86 * n; } } // a ghost or a replay shows the dirt, it does not add any
+      setWetness(st.env.wet || 0); if (vs === st.player && !st.replay) { if (st.mode !== 'menu') getDirty(dirt, dt, { speed: vs.speed, surface: vs.surface, rain: st.env.rain, wet: st.env.wet }); const L = v.look, n = st.env.night || st.env.lamps > 0.5 ? 1 : Math.min(0.7, st.env.mist || 0), k = L?.dirt; showDirt(k == null ? dirt : { dust: k, mud: Math.max(0, k - 0.4) / 0.6, wet: dirt.wet, wash: 0 }); if (L) { showLook(L, v.line, n); if (L.glow) v.glow.material.opacity = 0.14 + 0.36 * n; } } // a ghost or a replay shows the dirt, it does not add any
       move(dt, vs);
     }; }
     return v;

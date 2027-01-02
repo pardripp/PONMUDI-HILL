@@ -41,7 +41,7 @@ export function weathered(m, road = ROAD) {
     for (const k of SET) s.uniforms[k] = road[k];
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shade; uniform float uLift; varying float vShade; varying vec3 vObj, vObjN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShade = shade; vObj = position; vObj.y += uLift; vObjN = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D uGrime; uniform vec4 uLife; varying float vShade; varying vec3 vObj, vObjN; float gDust = 0., gMud = 0., gPaint = 0., gRim = 0., gScratch = 0.; vec3 gBead = vec3(0.);
+uniform sampler2D uGrime; uniform vec4 uLife; varying float vShade; varying vec3 vObj, vObjN; float gDust = 0., gMud = 0., gPaint = 0., gRim = 0., gScratch = 0., gFlake = 0.; vec3 gBead = vec3(0.);
 uniform vec4 uCoat, uEdge, uStripe, uRim; uniform vec3 uStripeC, uGlow, uTint; uniform vec2 uRimM; uniform float uShape, uWheel;
 float band(float d, float w) { float e = fwidth(d); return 1. - smoothstep(w - e, w + e, abs(d)); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -49,7 +49,8 @@ float band(float d, float w) { float e = fwidth(d); return 1. - smoothstep(w - e
 { // what was fitted in the garage: the finish number in the uv tells paint from rubber
   float fin = floor(vRoughnessMapUv.x * ${FINISH_COUNT}.);
   gPaint = (1. - uWheel) * (fin == ${FINISH.paint}. || fin == ${FINISH.metallic}. || fin == ${FINISH.enamel}. || fin == ${FINISH.coat}. || fin == ${FINISH.flat}. ? 1. : 0.);
-  gRim = uWheel * uRim.w * (fin == ${FINISH.alloy}. || fin == ${FINISH.steel}. || fin == ${FINISH.chrome}. || fin == ${FINISH.enamel}. || fin == ${FINISH.paint}. || fin == ${FINISH.cast}. ? 1. : 0.);
+  gFlake = gPaint * max(fin == ${FINISH.metallic}. ? .55 : fin == ${FINISH.coat}. ? .3 : 0., uCoat.w);
+  if (uCoat.x >= 0.) gFlake = gPaint * uCoat.w; gRim = uWheel * uRim.w * (fin == ${FINISH.alloy}. || fin == ${FINISH.steel}. || fin == ${FINISH.chrome}. || fin == ${FINISH.enamel}. || fin == ${FINISH.paint}. || fin == ${FINISH.cast}. ? 1. : 0.);
   if (fin >= ${FINISH.coat}.) diffuseColor.rgb *= uTint;
   diffuseColor.rgb = mix(diffuseColor.rgb, uRim.rgb, gRim);
   if (uShape > .5 && gPaint > .5) { // uStripe: twin offset, line half width, height of the side line, its half height
@@ -64,7 +65,8 @@ float band(float d, float w) { float e = fwidth(d); return 1. - smoothstep(w - e
 #ifdef ROAD_LIFE
 {
   vec3 on = normalize(vObjN); vec2 gp = abs(on.y) > .7 ? vObj.xz : vec2(vObj.z + vObj.x * .8, vObj.y + vObj.x * .17);
-  vec3 g1 = texture2D(uGrime, gp * .55).rgb, g2 = texture2D(uGrime, gp * 2.7).rgb;
+  vec3 g1 = texture2D(uGrime, gp * .55).rgb, g2 = texture2D(uGrime, gp * 2.7).rgb; gScratch = texture2D(uGrime, gp * 1.9 + .13).a * gPaint * smoothstep(.25, .6, g1.g) * (1. - smoothstep(6., 14., length(vViewPosition)));
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .8 + .07, gScratch * .5);
   float uWet = uLife.z, d = uLife.x * 2., more = max(uLife.x - .5, 0.), up = smoothstep(.55, 1., on.y), low = smoothstep(.95 + more * 1.1, .05, vObj.y), open = smoothstep(.43, .34, vShade);
   float back = smoothstep(.5, .9, -on.z) * smoothstep(-.5, -1., vObj.z) * smoothstep(2.6, .6, vObj.y) * open;                   // the dust cloud behind settles on the tail
   gDust = low * smoothstep(.34 - more * .5, .8 - more * .4, g1.r + low * .22) * (.35 + .65 * g2.g) * (.42 * d + more * .5); // thrown up by the wheels
@@ -88,7 +90,7 @@ float band(float d, float w) { float e = fwidth(d); return 1. - smoothstep(w - e
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 if (uCoat.x >= 0.) roughnessFactor = mix(roughnessFactor, uCoat.x, gPaint); roughnessFactor = mix(roughnessFactor, uRimM.x, gRim);
 #ifdef ROAD_LIFE
-roughnessFactor = mix(roughnessFactor * (.82 + .36 * texture2D(uGrime, vec2(vObj.z + vObj.x, vObj.y) * 1.3).r), .95, gDust * (1. - .6 * uLife.z)); roughnessFactor = mix(roughnessFactor, .9 - .5 * uLife.z, gMud); roughnessFactor = mix(roughnessFactor, .08, gBead.z * .8);
+roughnessFactor = mix(roughnessFactor * (.82 + .36 * texture2D(uGrime, vec2(vObj.z + vObj.x, vObj.y) * 1.3).r), .95, gDust * (1. - .6 * uLife.z)); roughnessFactor = mix(roughnessFactor, .9 - .5 * uLife.z, gMud); roughnessFactor = mix(roughnessFactor, .08, gBead.z * .8); roughnessFactor = mix(roughnessFactor, .8, gScratch * .5);
 #endif`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
 if (uCoat.x >= 0.) metalnessFactor = mix(metalnessFactor, uCoat.y, gPaint); metalnessFactor = mix(metalnessFactor, uRimM.y, gRim);
@@ -98,6 +100,9 @@ metalnessFactor *= 1. - gMud;
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #ifdef ROAD_LIFE
 if (gBead.z > 0.) normal = normalize(normal + (normalize(dFdx(vViewPosition)) * gBead.x - normalize(dFdy(vViewPosition)) * gBead.y) * .55 * gBead.z);
+if (gFlake > .01) { // metal flakes under the clear coat: every speck faces its own way and catches the light alone
+  vec3 fw = fwidth(vObj); float fn = gFlake * (1. - smoothstep(.45, 1.3, max(fw.x, max(fw.y, fw.z)) * 640.)) * (1. - gDust) * (1. - gMud); if (fn > .01) { vec3 fc = floor(vObj * 640.); vec3 fh = fract(sin(vec3(dot(fc, vec3(12.99, 78.23, 37.72)), dot(fc, vec3(39.35, 11.13, 83.15)), dot(fc, vec3(73.16, 52.24, 9.15)))) * 43758.5); normal = normalize(normal + (fh - .5) * .2 * fn); }
+}
 #endif
 if (uEdge.w > 0. && gPaint > .5) { float q = 1. - abs(dot(normal, normalize(vViewPosition))); diffuseColor.rgb = mix(diffuseColor.rgb, uEdge.rgb, uEdge.w * q * q * (1. - gDust) * (1. - gMud)); }
 totalEmissiveRadiance += uGlow * diffuseColor.rgb * smoothstep(.75, .05, vObj.y) * (1. - uWheel);`)
@@ -110,7 +115,7 @@ clearcoatNormal = gBead.z > 0. ? normal : clearcoatNormal;
 if (uCoat.x >= 0.) material.clearcoat = mix(material.clearcoat, uCoat.z, gPaint);
 #endif
 #if defined(ROAD_LIFE) && defined(USE_CLEARCOAT)
-material.clearcoat *= 1. - min(1., gDust * 1.5 + gMud); material.clearcoatRoughness += gDust * .3;
+material.clearcoat *= 1. - min(1., gDust * 1.5 + gMud + gScratch * .7); material.clearcoatRoughness += gDust * .3;
 #endif`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 { float ao = 1. - .78 * vShade; reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao * ao;
@@ -174,7 +179,7 @@ export function materials() {
   for (const k in lampDefs) { const [c, e, p] = lampDefs[k]; lamp[k] = Array.from({ length: LEVELS }, (_, n) => lampGlass(new THREE.MeshStandardMaterial({ name: `veh-lamp-${k}-${n}`, color: c, emissive: e, emissiveIntensity: p * (n / (LEVELS - 1)) ** 1.6, roughness: k === 'head' ? 0.12 : 0.2, metalness: k === 'head' ? 0.82 : 0 }), k === 'head')); }
   const dot = glowTexture(), glow = {};
   for (const [k, c] of [['head', '#ffe9c4'], ['tail', '#ff2a14'], ['amber', '#ff8a1a'], ['rev', '#eef2ff']]) glow[k] = Array.from({ length: LEVELS }, (_, n) => new THREE.MeshBasicMaterial({ name: `veh-glow-${k}-${n}`, map: dot, color: c, transparent: true, opacity: 0.75 * (n / (LEVELS - 1)), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: true, side: THREE.DoubleSide }));
-  M = { uber, uberTwo, glass, clear, tint, lamp, glow, orm, LEVELS, extra: [], mine: new Map(), owned: [] };
+  M = { uber, uberTwo, glass, clear, tint, lamp, glow, orm, LEVELS, extra: [], mine: new Map(), owned: [], coats: [] };
   return M;
 }
 function glowTexture() {
@@ -195,10 +200,15 @@ export function decalMaterial(map, roughness = 0.5) { const m = new THREE.MeshSt
 /** Low quality drops the clearcoat layer (a second specular lobe per pixel). */
 export function setMaterialQuality(q) {
   const m = materials(), on = q?.name !== 'low';
-  for (const u of [m.uber, m.uberTwo, ...m.owned]) {
+  for (const u of [m.uber, m.uberTwo, ...m.owned, ...m.coats.map((c) => c.material)]) {
     if (!!u.defines.ROAD_LIFE !== on) { if (on) u.defines.ROAD_LIFE = 1; else delete u.defines.ROAD_LIFE; u.needsUpdate = true; }
     if (u.name.startsWith('veh-uber') && (u.clearcoat > 0) !== on) { u.clearcoat = on ? 1 : 0; u.clearcoatMap = on ? m.orm : null; u.needsUpdate = true; }
   }
 }
 /** Rain makes paint and rubber a little shinier. */
-export function setWetness(w) { const m = materials(), r = 1 - 0.3 * w; ROAD.uWet.value = ROAD.uLife.value.z = w; m.uber.roughness = m.uberTwo.roughness = r; }
+export function setWetness(w) { const m = materials(), r = 1 - 0.3 * w; ROAD.uWet.value = ROAD.uLife.value.z = w; m.uber.roughness = m.uberTwo.roughness = r; for (const c of m.coats) { c.material.roughness = r; c.life.z = w; } }
+/** A passing vehicle's own copy of the main material: its paint colour (on parts built with 'tint') and its dirt can change with every trip */
+export function ownCoat() {
+  const m = materials(), u = fresh(), material = weathered(m.uber.clone(), u), life = u.uLife.value, me = { material, life, paint(c) { u.uTint.value.set(c); }, dirt(dust, mud) { life.x = dust; life.y = mud; }, drop() { m.coats.splice(m.coats.indexOf(me), 1); material.dispose(); } };
+  material.name = 'veh-uber-coat'; if (!m.uber.defines.ROAD_LIFE) delete material.defines.ROAD_LIFE; life.z = ROAD.uWet.value; m.coats.push(me); return me;
+}

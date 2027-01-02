@@ -27,7 +27,7 @@ export function createTraffic(road, { state, seed = 7 }) {
   function makeVehicle(kind, id) {
     const c = TRAFFIC_KINDS[kind], r = rng(1000 + id * 77 + mix * 9973);
     return { id, kind, look: 0, active: false, dir: 1, len: c.len, wid: c.wid, hl: c.len / 2, hw: c.wid / 2, mass: TRAFFIC_MASS[kind], cruise: c.vmax * (0.86 + 0.2 * r()), nerve: 0.8 + 0.5 * r(), bikeKind: c.bike, wb: c.len * 0.58, table: c.bike ? tables.bike : c.len > 6 ? tables.big : tables.mid,
-      s: 0, off: 0, x: 0, y: 0, z: 0, h: 0, heading: 0, pitch: 0, roll: 0, lean: 0, speed: 0, sdot: 0, accLon: 0, accLat: 0, steer: 0, throttle: 0, brake: 0, reverse: false, rpm: 0.2, gear: 1, wheelAngle: 0, slip: 0, bump: 0, airborne: false, crashed: false, surface: 'road', headlights: false, horn: false, model: null,
+      s: 0, off: 0, x: 0, y: 0, z: 0, h: 0, heading: 0, pitch: 0, roll: 0, lean: 0, speed: 0, sdot: 0, accLon: 0, accLat: 0, steer: 0, throttle: 0, brake: 0, reverse: false, rpm: 0.2, gear: 1, wheelAngle: 0, slip: 0, bump: 0, airborne: false, crashed: false, surface: 'road', headlights: false, horn: false, indicate: 0, model: null,
       acc: 0, accWant: 0, aim: 0, lat: 0, yaw: 0, pause: 0, still: 0, impatient: 0, hornT: 0, hornGap: 0, giveWay: 0, pass: null, passT: 0, pin: 0, wait: null, thinkT: 0, squeeze: 0, back: 0, knock: 0, tail: 0, calm: 0, lo: 0, hi: 0, px: 0, py: 0, pz: 0, ph: 0, pp: 0, pr: 0, pl: 0 };
   }
 
@@ -210,7 +210,7 @@ export function createTraffic(road, { state, seed = 7 }) {
 
   // ---------------------------------------------------------------- moving
   function move(v, dt) {
-    v.hornT -= dt; v.hornGap -= dt; v.giveWay -= dt; v.pause -= dt; v.calm -= dt; v.horn = v.hornT > 0;
+    v.hornT -= dt; v.hornGap -= dt; v.giveWay -= dt; v.pause -= dt; v.calm -= dt; v.horn = v.hornT > 0; v.indicate = v.back > 0 || v.still > 9 ? 2 : v.pass ? -1 : v.giveWay > 0 || v.squeeze > 0.3 ? 1 : 0; // turn signals: 1 left, -1 right, 2 both
     v.thinkT -= dt; if (v.thinkT <= 0) { think(v, 1 / 30); v.thinkT += 1 / 30; }
     const was = v.speed; let target = v.accWant;
     if (v.back > 0) { v.back -= dt; v.acc = 0; v.speed = damp(v.speed, v.back > 0.4 ? -1.6 : 0, 3, dt); } else {

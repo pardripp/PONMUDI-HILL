@@ -25,8 +25,8 @@ export async function create(ctx) {
   }
   const makeTraffic = (v) => { const m = ctx.vehicles.createVehicle(v.kind, { player: false, seed: v.id + 1 + core.traffic.seed * 29 }); m.object.visible = false; scene.add(m.object); return m; };
   const countFor = (q) => st.even ? RACE_TRAFFIC : Math.round((POOL_SIZE[q?.name] ?? 26) * (typeof ctx.settings?.traffic === 'number' ? ctx.settings.traffic : { light: 0.4, medium: 0.7 }[ctx.settings?.traffic] ?? 1));
-  const mixNow = () => ctx.settings?.scene?.seed || 0, reseed = () => core.traffic.reseed(mixNow(), (v) => { if (v.model) { scene.remove(v.model.object); v.model.dispose?.(); } });
-  reseed(); bus.on('settings', (e) => { if (e.key !== 'scene' || e.name !== 'seed' || core.traffic.seed === mixNow()) return; reseed(); core.traffic.setCount(countFor(ctx.quality), makeTraffic); core.traffic.populate(); });
+  const mixNow = () => (st.even ? 0 : ctx.settings?.scene?.seed || 0), reseed = () => core.traffic.reseed(mixNow(), (v) => { if (v.model) { scene.remove(v.model.object); v.model.dispose?.(); } });
+  reseed(); /** Another mix was picked, or a live race needs the usual one */ const remix = () => { if (core.traffic.seed === mixNow()) return false; reseed(); core.traffic.setCount(countFor(ctx.quality), makeTraffic); core.traffic.populate(); return true; }; bus.on('settings', (e) => { if (e.key === 'scene' && e.name === 'seed') remix(); });
   let t0 = performance.now();
   for (let n = 1; n <= countFor(ctx.quality); n++) { core.traffic.setCount(n, makeTraffic); if (performance.now() - t0 > 30) { await new Promise((r) => setTimeout(r)); t0 = performance.now(); } }
   core.traffic.setView(eyes);
@@ -88,7 +88,7 @@ export async function create(ctx) {
     },
     reset(o) { const kind = o.vehicle || st.vehicle; showPlayer(kind); const menu = st.mode === 'menu' || st.mode === 'loading'; core.reset({ ...o, speed: o.speed ?? (o.auto ? 6 : 0) }); if (menu) view.recut(); view.snap(); },
     setVehicle(kind) { showPlayer(kind); core.setVehicle(kind); view.recut(); },
-    setQuality(q) { core.traffic.setCount(countFor(q), makeTraffic); },
+    setQuality(q) { if (!remix()) core.traffic.setCount(countFor(q), makeTraffic); },
     /** A race needs more vehicles than a small device usually has: build them while the players wait in the room */
     async raceReady() { for (let n = pool.length + 1; n <= RACE_TRAFFIC; n++) { core.traffic.setCount(n, makeTraffic); core.traffic.setCount(countFor(ctx.quality), makeTraffic); await new Promise((r) => setTimeout(r, 30)); } },
   };

@@ -96,7 +96,7 @@ export function dialQuad(c, r, tilt, lift = 0.002) { const n = [0, Math.cos(tilt
 
 /** 100 cc commuter. o: { color, stripe, plate, hi } */
 export function commuter({ color = '#22252b', stripe = '#b3271f', stripe2 = '#c9ccd0', plate = 's3', hi = true, guard = false } = {}) {
-  const k = kit(), { body: b, fork: f, lower: w, swing: s, art, forkArt } = k, R = smallSheet().r, D = hi ? 1 : 0.5, q = (n) => Math.max(5, Math.round(n * D)), zf = 0.645, zr = -0.595, wy = 0.31, seg = hi ? 40 : 20, FIN = hi ? 'paint' : 'paint', BLK = '#232427';
+  const k = kit(), { body: b, fork: f, lower: w, swing: s, art, forkArt } = k, R = smallSheet().r, D = hi ? 1 : 0.5, q = (n) => Math.max(5, Math.round(n * D)), zf = 0.645, zr = -0.595, wy = 0.31, seg = hi ? 40 : 20, FIN = 'paint', BLK = '#232427';
   alloyWheel(k.wf, { R: 0.31, w: 0.078, seg, n: hi ? 5 : 5, split: hi, disc: 0 }); alloyWheel(k.wr, { R: 0.31, w: 0.084, seg, n: 5, split: hi, hub: 0.055, hubW: 0.15 }); for (const m of [k.wf, k.wr]) m.ink('#97999b', 'cast').add(latheX([[0, 0], [0.066, 0], [0.07, 0.006], [0.07, 0.03], [0, 0.03]], hi ? 22 : 10), { at: [-0.066, 0, 0] });
   const tank = [[-0.13, 0.13, 0.755, 0.822, 0.7], [-0.02, 0.215, 0.725, 0.868, 0.62], [0.1, 0.25, 0.72, 0.908, 0.6], [0.22, 0.23, 0.745, 0.918, 0.65], [0.325, 0.13, 0.79, 0.88, 0.8]];
   b.ink(color, FIN).add(hull(tank, { n: q(24), seg: q(28), round: [0.03, 0.06] })); const mir = (p) => b.add(p, both), O = { n: q(16), m: 2, off: hi ? 0.0022 : 0.006 };

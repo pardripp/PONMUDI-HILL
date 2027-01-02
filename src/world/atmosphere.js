@@ -51,10 +51,15 @@ export function patchFog() {
   for (const k in THREE.ShaderLib) { const u = THREE.ShaderLib[k].uniforms; if (u && u.fogColor) u.uAtm = { value: ATM }; }
   const info = 'getDirectionalLightInfo( directionalLight, directLight );';
   C.lights_fragment_begin = C.lights_fragment_begin.replace(info, `${info}\n#ifdef USE_FOG\n if ( uAtm[ 7 ].y > 0.01 ) directLight.color *= atmShade( cameraPosition + vFogRay );\n#endif`);
+  C.lights_fragment_end += `\n#if defined( RIM ) && defined( USE_FOG )\n { vec3 rs = ( viewMatrix * vec4( uAtm[ 4 ].xyz, 0.0 ) ).xyz; float re = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 3.0 );
+   reflectedLight.directDiffuse += uAtm[ 6 ].rgb * ( 0.25 + 0.75 * diffuseColor.rgb ) * re * smoothstep( -0.3, 0.9, dot( geometryNormal, rs ) ) * ( 0.25 + 0.75 * saturate( - dot( geometryViewDir, rs ) ) ) * 0.5; }\n#endif`;
   // Shadows fade out toward the edge of the shadow map instead of ending in a line
   const a = 'return mix( 1.0, shadow, shadowIntensity );', b = 'vec2 atmE = abs( shadowCoord.xy * 2.0 - 1.0 ); return mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.78, 0.98, max( atmE.x, atmE.y ) ) ) );';
   C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.split(a).join(b);
 }
+
+/** A soft bright edge toward the sun (or moon) that lifts a figure off what is behind it. Any standard material can have it */
+export const rim = (material) => { material.defines = { ...material.defines, RIM: 1 }; material.needsUpdate = true; return material; };
 
 const col = (hex) => new THREE.Color(hex);
 // Everything that changes along the road. `level` = top of the mist layer: metres relative to the road, or absolute with `abs`.

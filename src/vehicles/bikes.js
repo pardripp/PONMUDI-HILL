@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { materials } from './materials.js';
 import { bullet, commuter, scooter } from './bikemodels.js';
 import { Rider } from './rider.js';
-import { PEOPLE, bakePeople, windy } from './people.js';
+import { PEOPLE, personParts, bakePeople, windy } from './people.js';
 import { SWEEP } from './art.js';
 import { Mesher, rod, detail, append } from './parts.js';
 import { Spring, Lamp, clamp, lerp, ease, follow, wobble } from './anim.js';
@@ -107,7 +107,10 @@ export function createBike(kind, { player = false, seed = 1, ctx = null } = {}) 
     mix(t.gripL, d * 1.2 + 0.36, 0.055 + up, -0.86); mix(t.gripR, d * 1.2 - 0.2, 0.52 + up, -0.08); mix(t.ankleL, d * 1.2 + 0.22, 0.09 + up * 0.5, 0.02); mix(t.ankleR, d * 1.2 - 0.14, 0.09 + up * 0.5, -0.12); t.footPitchL = lerp(t.footPitchL, -0.25, c); t.footPitchR = lerp(t.footPitchR, -0.05, c); mix(t.kneeL, 0.3, 0.9, 0.2); mix(t.kneeR, -0.2, 0.95, 0.2); mix(t.elbowL, 0.5, 0.1, -0.7);
   }
   update(1 / 60, IDLE); torso.x = S.pitch;
-  return { object, anchors, update, rider, tilt, dispose() { rider.dispose(); object.clear(); } };
+  const suit = lite && rider.meshes.person, full = suit && suit.geometry, plain = suit && personParts({ person: suit.material.name.replace('person-', ''), lod: 2, helmet: !!look.helmet }, false)[0].geo;
+  /** Far away the rider is the simple figure too */
+  const riderDetail = suit ? (far) => { suit.geometry = far ? plain : full; } : null;
+  return { object, anchors, update, rider, tilt, riderDetail, dispose() { rider.dispose(); object.clear(); } };
 }
 const IDLE = { speed: 0 };
 const w0 = new THREE.Vector3();

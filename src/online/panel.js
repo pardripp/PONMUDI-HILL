@@ -52,7 +52,7 @@ export function attachOnline(ctx, { root, menu, hud, panels, open, closeAll, clo
     const r = state.result; if (!r || state.mode !== 'finished') return; const v = challenge.verdict(r), s = online.ride?.result === r ? online.ride : null, out = [], room = online.race?.room, t = r.race && room ? (room.phase === 'drive' ? online.race.table() : room.last) : null;
     if (v !== null) out.push(v <= 0 ? `You beat ${challenge.target.name || 'your friend'} by ${Math.abs(v).toFixed(1)} s!` : `${challenge.target.name || 'Your friend'} is still ${v.toFixed(1)} s faster.`);
     if (s) out.push({ sending: 'Sending your time…', waiting: 'Waiting for the internet to send your time…', offline: 'You were offline, so this ride is not on the leaderboard.', failed: s.text || '', out: '', done: s.best ? `${nth(s.rank)} on the leaderboard. ${s.points} club points.` : `${s.points} club points. Your best time is ${nth(s.rank)}.` }[s.state]);
-    line.textContent = out.filter(Boolean).join(' '); dareBtn.hidden = r.mode !== 'climb' || !!t; roomBtn.hidden = !t; places.replaceChildren(...(t || []).map(seatRow));
+    line.textContent = out.filter(Boolean).join(' '); dareBtn.hidden = r.mode !== 'climb' || !!r.eased || !!t; roomBtn.hidden = !t; places.replaceChildren(...(t || []).map(seatRow));
   }
   bus.on('mode', ({ mode }) => { if (mode === 'finished') paintFinish(); });
 

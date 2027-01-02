@@ -42,9 +42,9 @@ export async function create(ctx) {
 
   // ---------------------------------------------------------------- leaderboards. Only a ride that began online can count
   let ticket = null;
-  bus.on('mode', ({ mode, prev }) => { if (mode !== 'countdown' || prev === 'paused') return; me.ride = null; ticket = null; if (!api.id || state.rideMode !== 'climb') return; const v = state.vehicle; ticket = api.call('pm_ride_start', { vehicle: v }).then((id) => ({ id, v }), (e) => ({ error: e })); });
+  bus.on('mode', ({ mode, prev }) => { if (mode !== 'countdown' || prev === 'paused') return; me.ride = null; ticket = null; if (!api.id || state.rideMode !== 'climb' || state.eased) return; const v = state.vehicle; ticket = api.call('pm_ride_start', { vehicle: v }).then((id) => ({ id, v }), (e) => ({ error: e })); });
   bus.on('result', async (r) => {
-    const t = ticket; ticket = null; if (r.mode !== 'climb') return; const say = (s) => { me.ride = { ...s, result: r }; told('ride'); }; if (!api.id) return say({ state: 'out' }); if (!t) return;
+    const t = ticket; ticket = null; if (r.mode !== 'climb' || r.eased) return; const say = (s) => { me.ride = { ...s, result: r }; told('ride'); }; if (!api.id) return say({ state: 'out' }); if (!t) return;
     say({ state: 'sending' }); const k = await t; if (k.error) return say({ state: k.error.code === 'offline' ? 'offline' : 'failed', text: k.error.message }); if (k.v !== r.vehicle) return say({ state: 'failed', text: '' });
     for (const wait of [0, 3, 10, 30, 90]) { await new Promise((ok) => setTimeout(ok, wait * 1000)); try { const a = await api.call('pm_ride_finish', { ride: k.id, ms: Math.round(r.time * 1000), hits: r.hits, upgraded: r.upgraded || 0 }); return say({ state: 'done', ...a }); } catch (e) { if (e.code !== 'offline') return say({ state: 'failed', text: e.message }); say({ state: 'waiting' }); } }
     say({ state: 'offline' });

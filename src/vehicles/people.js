@@ -117,7 +117,7 @@ roughnessFactor = mix(mix(.6 + .07 * sin(vRest.x * 260.) * sin(vRest.y * 240.), 
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #ifndef LITE
 { float d = length(vViewPosition), k = gCloth * (1. - smoothstep(6., 16., d)); if (k > .01) {
-  float h = fold(vRest) * .0085 - gSeam * .0012;
+  float h = fold(vRest) * .013 - gSeam * .0012;
   vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1) * faceDirection;
   normal = normalize(abs(det) * normal - k * sign(det) * (clamp(dFdx(h), -.03, .03) * r1 + clamp(dFdy(h), -.03, .03) * r2)); } }
 #endif`);

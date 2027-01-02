@@ -58,9 +58,26 @@ Menus are kasavu cloth under a tiled roof; what you read while driving is painte
 - `vehicles/shade.js` works out once per model how closed-in each vertex is (attribute `shade`). The shared vehicle paint in `materials.js` uses it for dark corners, and adds road dust, old rain marks and rain beads. Low quality keeps the shade and drops the rest.
 - `vehicles/trim.js` holds what only your own vehicle gets: cabins behind clear glass, wipers, curtains, tassels, tools. Ask `fine()` in `parts.js` before adding more, so traffic stays light. Put cabin parts inside `m.indoors(...)` so no rain falls on them.
 - `vehicles/people.js` marks limbs, clothes, head, hair and eyes (attribute `part`), so cloth creases, hair has strands and eyes shine. `windy()` gives a rider's shirt its flutter.
-- `vehicles/animals.js`, `hide()`: breathing, belly shade, wet coats, and red earth on the elephants.
+- `DRESS` in the same file says how each person is dressed (sleeve end, hems, buttons, silk, denim, shoes), and the shader puts seams, stitches, buttons, weave and soles there. Low (`LITE`) skips that.
+- Clothes colours: `WARDROBE` lists [top, below the waist] for each person and null keeps the cloth as it was woven. `setWardrobe({ sir: [['#cfe0c8', null]] })` changes them at any time, and the people at the roadside change at once. `dyeable(name)` gives one body its own colours without copying any picture.
+- `nature/crowd.js`, `THINGS` and `carried()`: what people have with them, such as a tea basket, a school bag, shopping, an umbrella when it rains, a glass of tea or a phone.
+- `vehicles/animals.js`, `hide()`: breathing, belly shade, wet coats, glossy hooves, a sunlit edge, and red earth on the elephants.
 - `vehicles/dirt.js` keeps how dusty, muddy and wet your own vehicle is. It goes by distance and ground: verges dirty it fast, wet earth gives mud, rain washes dust off first and mud last. Each ride starts clean. `mine()` in `materials.js` gives your vehicle its own copy of the shared paint, so traffic is not touched; a new painted or lettered surface gets dirty by itself. Low quality skips it.
 - After changing a model, run `node tools/portraits.mjs van,tiger` to take its menu picture again.
+
+## Props
+Everything small that stands, hangs, is carried or is collected is in `src/props/`. Nothing there has a flat colour.
+
+| File | What it does |
+|---|---|
+| `art.js` | Paints 19 surfaces once in code (paint, brass, iron, cloth, jute, paper, petal, rind and so on): colour, relief and roughness in one texture |
+| `kit.js` | `Prop` collects parts (box, turn, tube, cut, leaf, sheet) into one mesh. All props share one material, so a prop is one draw |
+| `make.js` | The props: bowls, festival things, garlands, delivery loads, the stop, lamps, and what people carry |
+| `wear.js` | `weather()` ages a painted board; `roadPaint()` is worn paint on the road |
+
+- To add a prop, write it in `make.js` inside `once()`, which keeps the shape for the next time. `src/props/test/props.test.mjs` checks it for bad numbers, size and triangles.
+- `node tools/props.mjs out.png "token onam,load milk"` draws a sheet of props.
+- Village things use the nature kit, which knows some of the same surfaces by name (`tex: 'brass'`, see `nature/layers.js`).
 
 ## Photos, album and replays
 `src/explore/` only reads the game. It stops the world with `state.photo` or `state.replay` and takes the camera with `state.freeCam`.

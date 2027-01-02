@@ -24,6 +24,15 @@ export function createWater(ctx, tex) {
       vec3 e = texture2D(gNoise, vec2(f.x * 0.34 + 0.3, f.y * 0.050 - t * 0.12)).rgb; // long streaks drawn out by the current
       float foam = clamp(shore * smoothstep(0.40, 0.80, e.r * 0.55 + c.r * 0.5) * 0.75 + rapid * smoothstep(0.60, 0.86, e.g * 0.6 + b.b * 0.45) * 0.45, 0.0, 1.0);
       C = mix(vec3(0.085, 0.080, 0.042), vec3(0.018, 0.040, 0.030), smoothstep(0.1, 1.5, depth)); C = mix(C, vec3(0.62, 0.65, 0.64), foam); R = mix(0.07 + 0.1 * (1.0 - calm), 0.8, foam);
+#ifndef WATER_LITE
+      // stones of the bed through the shallows, with light dancing over them
+      float shallow = smoothstep(1.1, 0.15, depth) * (1.0 - foam) * calm; if (shallow > 0.02) { vec3 st = texture2D(gNoise, f * 0.42 + Nw.xz * 0.35).rgb; float net = 1.0 - abs(a.r + b.g - 1.0) * 5.0; C = mix(C, mix(vec3(0.060, 0.050, 0.032), vec3(0.175, 0.150, 0.100), smoothstep(0.3, 0.7, st.r)) + 0.10 * max(0.0, net) * uAtm[6].rgb, shallow * 0.65); }
+      // glints where a ripple tips towards the sun
+      vec3 tip = texture2D(gNoise, vec2(f.x * 1.3, f.y * 0.8 - t * 0.9)).rgb; Nw = normalize(Nw + vec3(tip.r - 0.5, 0.0, tip.b - 0.5) * 0.30 * calm * (1.0 - foam));
+      // rain: rings that open and fade
+      if (uAtm[5].z > 0.02 && dist < 60.0) { vec2 g = wP.xz * 2.2, c0 = floor(g), q = fract(g) - 0.5; float h = fract(sin(dot(c0, vec2(12.99, 78.23))) * 43758.5), k = fract(t * 1.2 + h), l = length(q); Nw = normalize(Nw + vec3(q.x, 0.0, q.y) / max(l, 0.01) * sin((l - k * 0.5) * 50.0) * exp(-abs(l - k * 0.5) * 18.0) * (1.0 - k) * uAtm[5].z * 0.6); }
+#endif
       diffuseColor.a = max(foam * 0.9, mix(0.55, 0.94, smoothstep(0.0, 1.1, depth))) * smoothstep(-0.05, 0.10, wD);` });
-  const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.renderOrder = SEE.river; mesh.matrixAutoUpdate = false; mesh.name = 'river'; scene.add(mesh); return { mesh };
+  const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.renderOrder = SEE.river; mesh.matrixAutoUpdate = false; mesh.name = 'river'; scene.add(mesh);
+  return { mesh, setDetail(on) { if (!m.defines.WATER_LITE === on) return; if (on) delete m.defines.WATER_LITE; else m.defines.WATER_LITE = 1; m.needsUpdate = true; } };
 }

@@ -110,7 +110,9 @@ export function autoBody(plate) {
   if (glass) autoTrim(m, glass); m.dirt(0.85, 0.75); return { m, art, glass, L, S, exhaust: [-0.42, 0.24, -1.42], head: [0, 0.7, 1.28], tail: [0.47, 0.72, -1.36] };
 }
 
-const cache = new Map(), rings = new Map();
+const cache = new Map(), rings = new Map(), grips = new Map();
+/** Brake caliper: it steers with the wheel but does not turn with it */
+function caliper(S) { const r = S.rim || S.R * 0.62; if (!grips.has(r)) grips.set(r, new Mesher().ink('#a3261c', 'plastic').add(rbox(0.045, 0.1, 0.055, 0.012, 2), { at: [0, 0.02, -r * 0.62] }).ink('#c9cbca', 'steel').add(rbox(0.047, 0.03, 0.02, 0.004), { at: [0, 0.02, -r * 0.62] }).build()); return grips.get(r); }
 /** Wheels of a small four-wheeler with another spoke pattern: left, right and both rear ones together */
 function wheelSet(S, tr, style, lod) {
   const key = `${S.R}/${S.rim || 0}/${S.ww || 0}/${tr.toFixed(3)}/${style}/${lod}`; if (rings.has(key)) return rings.get(key);
@@ -128,7 +130,7 @@ export function assemble(key, make, { seed = 1, soft = 1, lod = 0.5, looks = nul
   const front = (S.three ? [0] : [1, -1]).map((s) => { const h = new THREE.Group(); h.position.set(s * B.tr, S.R, S.wf); object.add(h); return { h, w: mesh(s < 0 ? g.wr : g.wl, lib.uber, h, false) }; });
   for (const q of [rear, ...front.map((f) => f.w)]) q.userData.wheel = 1;
   /** Another spoke pattern, or none for the wheels it came with */
-  const rims = (style) => { if (S.makeWheel) return; const k = style && style !== S.style ? wheelSet(S, B.tr, style, lod) : g; rear.geometry = k.rear; for (const f of front) f.w.geometry = f.h.position.x < 0 ? k.wr : k.wl; };
+  const rims = (style) => { if (S.makeWheel) return; const k = style && style !== S.style ? wheelSet(S, B.tr, style, lod) : g; rear.geometry = k.rear; for (const f of front) { f.w.geometry = f.h.position.x < 0 ? k.wr : k.wl; const open = lod >= 1 && (style === 'alloy' || style === 'multi'); if (open && !f.grip) { f.grip = mesh(caliper(S), lib.uber, f.h, false); f.grip.position.x = Math.sign(f.h.position.x) * ((S.ww || 0.17) / 2 - 0.05); } if (f.grip) f.grip.visible = open; } };
   const head = new Lamp('head', g.head, g.headHalo, body), tail = new Lamp('tail', g.tail, g.tailHalo, body), heave = new Spring(1.6 / soft, 0.35), pitch = new Spring(1.3 / soft, 0.4), roll = new Spring(1.25 / soft, 0.38); let steer = 0, time = seed * 0.77 % 5;
   const V = (a) => new THREE.Vector3(...a), flip = (a) => V([-a[0], a[1], a[2]]), a = B.a, anchors = { cab: V(S.cabEye || [-0.34, Math.min(1.25, S.roof ? S.roof - 0.25 : 1.4), 0.1]), exhaust: [V(a.exhaust)], headlights: a.head[0] ? [V(a.head), flip(a.head)] : [V(a.head)], tails: [V(a.tail), flip(a.tail)] };
   function update(dt, vs) {

@@ -11,7 +11,7 @@ export async function openDb() {
   const server = spawn(path.join(BIN, 'postgres'), ['-D', data, '-k', dir, '-h', '', '-F'], { ...opt, stdio: 'ignore' });
   const psql = (sql) => new Promise((ok, no) => {
     const p = spawn(path.join(BIN, 'psql'), ['-h', dir, '-U', 'postgres', '-d', 'postgres', '-XqAt', '-v', 'ON_ERROR_STOP=1'], { env: opt.env }); let out = '', err = '';
-    p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { err += d; }); p.on('close', (c) => (c ? no(new Error(/ERROR:\s+(.*)/.exec(err)?.[1] || err)) : ok(out.trim()))); p.stdin.end(sql);
+    p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { err += d; }); p.on('close', (c) => (c ? no(new Error(/ERROR:\s+(.*)/.exec(err)?.[1] || err)) : ok(out.trim()))); p.stdin.on('error', () => {}); p.stdin.end(sql); // while Postgres starts, psql can leave before it has read this; its exit code says so
   });
   for (let i = 0; ; i++) try { await psql('select 1'); break; } catch (e) { if (i > 60) throw e; await new Promise((r) => setTimeout(r, 100)); }
   await psql(fs.readFileSync(path.join(HERE, 'stand-in.sql'), 'utf8')); const setup = fs.readFileSync(path.join(HERE, '..', 'setup.sql'), 'utf8'); await psql(setup); await psql(setup); // twice: it must be safe to run again

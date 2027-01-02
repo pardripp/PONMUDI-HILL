@@ -9,6 +9,7 @@ import { plan } from './plan.js';
 import { drawPlaces } from './places.js';
 import { person, placed, grazing } from './figures.js';
 import { createCrowd } from './crowd.js';
+import { leanPlaces } from './lean.js';
 import { PEOPLE, loadPeople } from '../vehicles/people.js';
 import { loadAnimals } from '../vehicles/animals.js';
 import { PHONE } from '../core/device.js';
@@ -39,7 +40,7 @@ export async function create(ctx) {
   add('tea', W.tea, [lod(P.teaHedge(1), 'tea0', true), lod(P.teaHedge(1, 1), 'tea1'), lod(P.teaHedge(1, 2), 'tea2')], { chunk: 32, height: 1 }); await pause(); mark('meshes');
 
   const places = await drawPlaces({ ctx, group, W, material: surfaceMaterial(tex.surface), foliage: mat('low1'), pause }); mark('places'); const crowd = PEOPLE.ready ? createCrowd(ctx, placed, grazing) : null;
-  scene.add(group);
+  leanPlaces(W.sites, group, ctx); scene.add(group);
 
   const leaves = new Set(); for (const k in mats) leaves.add(mats[k].material); group.traverse((o) => { if (o.material?.customProgramCacheKey?.() === 'nature-impostor') leaves.add(o.material); });
   function setQuality(q) {

@@ -16,7 +16,7 @@ export function loadPeople() {
     await Promise.all(Object.keys(index).map(async (n) => {
       const [bin, map, nrm] = await Promise.all([fetch(new URL(`${n}.bin`, DIR)).then((r) => r.arrayBuffer()), tex(`${n}.webp`, true), tex(`${n}_n.webp`)]);
       const mat = new THREE.MeshStandardMaterial({ name: 'person-' + n, map, normalMap: nrm, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.7, alphaTest: 0.42, side: THREE.DoubleSide }); skinGlow(mat, n);
-      if (LITE) mat.defines.LITE = 1; PEOPLE[n] = { name: n, mat, tile: index[n].tile, lods: index[n].lod.map((m) => geometry(bin, m)) }; if (LOCKS.has(n)) PEOPLE[n].lods[1] = withHair(PEOPLE[n].lods[1], PEOPLE[n].lods[0]);
+      if (LITE) mat.defines.LITE = 1; PEOPLE[n] = { name: n, mat, tile: index[n].tile, lods: index[n].lod.map((m) => geometry(bin, m)) }; if (LOCKS.has(n)) PEOPLE[n].loose = withHair(PEOPLE[n].lods[1], PEOPLE[n].lods[0]);
     })); PEOPLE.ready = true;
   })().catch((e) => console.error('[people] could not load, using simple figures', e));
 }
@@ -135,7 +135,7 @@ function geometry(buf, [off, n, a, b, c, d, nm]) {
   g.setAttribute('part', new THREE.BufferAttribute(part, 2, true)); g.userData = { limbs: a, torso: b, head: c, hair: d }; return g;
 }
 /** Same vertices, own draw range: lets one figure hide its head without touching the others */
-/** Loose hair made of separate locks falls apart in the simpler body, so these three keep the full hair (2,000 triangles more) */
+/** Loose hair made of separate locks falls apart in the simpler body, so these three keep the full hair when the crowd stands close (2,000 triangles more) */
 const LOCKS = new Set(['amma', 'chechi', 'student']);
 function withHair(body, full) {
   const u = body.userData, w = full.userData, keep = u.limbs + u.torso + u.head, from = w.limbs + w.torso + w.head, src = full.index.array.subarray(from, from + w.hair), ids = [...new Set(src)], n = body.attributes.position.count, to = new Map(ids.map((v, i) => [v, n + i])), g = new THREE.BufferGeometry();
@@ -144,6 +144,8 @@ function withHair(body, full) {
 }
 function view(g) { const v = new THREE.BufferGeometry(); for (const k in g.attributes) v.setAttribute(k, g.attributes[k]); v.setIndex(g.index); v.morphAttributes = g.morphAttributes; v.morphTargetsRelative = g.morphTargetsRelative; v.userData = g.userData; return v; }
 /** Mesh parts for Rider: [{ geo, mat, name }] */
+/** The simpler body with and without the full hair; null for those whose hair holds together anyway */
+export const hairOf = (name) => (PEOPLE[name].loose ? { full: view(PEOPLE[name].loose), plain: view(PEOPLE[name].lods[1]) } : null);
 export function personParts(look, hi) { const q = PEOPLE[look.person], g = view(q.lods[look.lod ?? (hi ? 0 : 1)]), u = g.userData; if (look.helmet) g.setDrawRange(0, u.limbs + u.torso + u.head); return [{ geo: g, mat: q.mat, name: 'person' }]; }
 export const openHands = (name) => !GRIP.has(name);
 

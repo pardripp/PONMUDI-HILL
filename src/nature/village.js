@@ -2,6 +2,7 @@
 import { rng } from '../core/noise.js';
 import { route } from '../core/route.js';
 import * as H from './homes.js';
+import { either } from './lean.js';
 import { person, cow, goat, hen, dog } from './figures.js';
 
 const ML = 'ml';
@@ -20,7 +21,7 @@ export const NAMES = {
 };
 
 /** A cloth hanging from the line in soft folds, with a border and two pegs */
-function washing(K, x0, low, col, i) { const line = (x) => 1.7 - 0.1 * (1 - Math.abs(x) / 1.6), at = (k, y) => { const x = x0 - 0.27 + k * 0.09; return [x, y, 0.035 * Math.sin(k * 1.9 + i) * (1 - (y - low) / (1.66 - low) * 0.7)]; }; for (const f of [1, -1]) for (let k = 0; k < 6; k++) for (const [a, b, c] of [[low, low + 0.07, i % 2 ? '#e9d9a6' : '#a8642c'], [low + 0.07, line(x0), col]]) { const q = [at(k, a), at(k + 1, a), at(k + 1, b), at(k, b)].map(([x, y, z]) => [x, y, z + 0.004 * f]); K.face(...(f > 0 ? q : [q[1], q[0], q[3], q[2]]), { tex: 'cloth', col: c, sway: (y) => 0.9 * (1.7 - Math.min(1.7, y)) }); } for (const s of [-0.2, 0.2]) K.box(0.014, 0.07, 0.022, x0 + s, line(x0 + s) - 0.035, 0, { tex: 'wood', col: '#d8b88a', skip: '' }); }
+function washing(K, x0, low, col, i) { const line = (x) => 1.7 - 0.1 * (1 - Math.abs(x) / 1.6), at = (k, y) => { const x = x0 - 0.27 + k * 0.09; return [x, y, 0.035 * Math.sin(k * 1.9 + i) * (1 - (y - low) / (1.66 - low) * 0.7)]; }; either(K, () => { for (const f of [1, -1]) { const q = [[x0 - 0.27, low], [x0 + 0.27, low], [x0 + 0.27, line(x0)], [x0 - 0.27, line(x0)]].map(([x, y]) => [x, y, 0.004 * f]); K.face(...(f > 0 ? q : [q[1], q[0], q[3], q[2]]), { tex: 'cloth', col, sway: (y) => 0.9 * (1.7 - Math.min(1.7, y)) }); } }, () => { for (const f of [1, -1]) for (let k = 0; k < 6; k++) for (const [a, b, c] of [[low, low + 0.07, i % 2 ? '#e9d9a6' : '#a8642c'], [low + 0.07, line(x0), col]]) { const q = [at(k, a), at(k + 1, a), at(k + 1, b), at(k, b)].map(([x, y, z]) => [x, y, z + 0.004 * f]); K.face(...(f > 0 ? q : [q[1], q[0], q[3], q[2]]), { tex: 'cloth', col: c, sway: (y) => 0.9 * (1.7 - Math.min(1.7, y)) }); } for (const s of [-0.2, 0.2]) K.box(0.014, 0.07, 0.022, x0 + s, line(x0 + s) - 0.035, 0, { tex: 'wood', col: '#d8b88a', skip: '' }); }); }
 export function buildVillage(S, G) {
   const r = rng(6100), foot = (p) => p.floor - p.base + 0.5; const put = (p, fn) => p && S.draw(p.x, p.z, p.yaw, fn, p.floor + 0.05);
   const trees = (kind, x, z, o = {}) => { if (G.edge(x, z) > 7 && !G.blocked(x, z, 0.8)) G.planted.push({ kind, x, z, yaw: r() * 6.28, scale: 0.85 + 0.3 * r(), tall: 0.95 + 0.15 * r(), hue: (r() - 0.5) * 0.6, light: 0.92 + 0.2 * r(), ph: r(), ...o }); };

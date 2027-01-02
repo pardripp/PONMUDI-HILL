@@ -7,6 +7,7 @@ import { createPhone } from './phone.js';
 import { createModes } from './modes.js';
 import { PHONE } from '../core/device.js';
 import { attachOnline } from '../online/panel.js';
+import { createAround } from './around.js';
 import { createGarage } from './garage.js';
 import { createGoals, createNotes } from './goals.js';
 import { createPause, createSettingsPanel, createHelp, createFinish } from './panels.js';
@@ -23,7 +24,7 @@ export async function create(ctx) {
   const stack = []; // open dialogs, last one is on top
   const veil = h('div.veil');
   const phone = createPhone(ctx), hud = createHud(ctx), modes = createModes(ctx, open, close, hud), menu = createMenu(ctx, open, phone, modes.button), touch = createTouch(ctx, phone);
-  const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close, phone), help: createHelp(ctx, open, close), ...(ctx.explore.album && { wild: ctx.explore.album(close) }), finish: createFinish(ctx), garage: createGarage(ctx, close), goals: createGoals(ctx, close), ...modes.panels };
+  const panels = { pause: createPause(ctx, open), settings: createSettingsPanel(ctx, open, close, phone), help: createHelp(ctx, open, close), ...(ctx.explore.album && { wild: ctx.explore.album(close) }), finish: createFinish(ctx), garage: createGarage(ctx, close), around: createAround(ctx, close), goals: createGoals(ctx, close), ...modes.panels };
   const notes = createNotes(ctx); hud.el.append(notes.el);
   attachOnline(ctx, { root, menu, hud, panels, open, close, closeAll: () => closeAll() });
   root.append(modes.veil, menu.el, hud.el, touch.el, hud.count, veil); ctx.explore.mount?.();
@@ -32,7 +33,7 @@ export async function create(ctx) {
   function show() {
     const top = stack[stack.length - 1];
     for (const k in panels) { const e = panels[k].el; if (k === top) { if (!e.parentNode) root.append(e); } else e.remove(); }
-    veil.classList.toggle('on', stack.length > 0); veil.classList.toggle('clear', top === 'garage'); state.garage = top === 'garage'; if (!state.garage) panels.garage.rest();
+    veil.classList.toggle('on', stack.length > 0); veil.classList.toggle('clear', top === 'garage' || top === 'around'); state.garage = top === 'garage'; if (!state.garage) panels.garage.rest();
     for (const e of [menu.el, hud.el, touch.el]) e.inert = stack.length > 0;
   }
   let returnTo = null;

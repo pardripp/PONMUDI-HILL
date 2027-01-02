@@ -17,7 +17,7 @@ export function createDouble(ctx, kind, { ghost = false } = {}) {
     pose(p, dt) {
       const was = vs.speed ?? p.speed, h0 = vs.heading ?? p.heading; Object.assign(vs, p); wheel += p.speed * dt / c.wheelR; vs.wheelAngle = wheel;
       if (dt > 0) { const k = 1 - Math.exp(-6 * dt); vs.accLon += ((p.speed - was) / dt - vs.accLon) * k; vs.accLat += (p.speed * Math.atan2(Math.sin(p.heading - h0), Math.cos(p.heading - h0)) / dt - vs.accLat) * k; }
-      const f = Math.min(0.999, Math.abs(p.speed) / c.vmax) * 5; gear = 1 + Math.floor(f); vs.gear = gear; vs.rpm = 0.25 + 0.6 * (f % 1); vs.headlights = c.bike || (ctx.state.env.mist > 0.3) || !!ctx.state.env.night;
+      const f = Math.min(0.999, Math.abs(p.speed) / c.vmax) * 5; gear = 1 + Math.floor(f); vs.gear = gear; vs.rpm = 0.25 + 0.6 * (f % 1); vs.headlights = c.bike || (ctx.state.env.mist > 0.3) || !!ctx.state.env.night || ctx.state.env.lamps > 0.5;
       const o = model.object; o.position.set(p.x, p.y, p.z); o.rotation.set(-p.pitch, p.heading, p.roll, 'YXZ'); model.update(dt, vs); if (ghost) paint(); // lamps swap their material as they light up
     },
     /** 0 = gone, 1 = as solid as a ghost gets */

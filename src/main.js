@@ -14,7 +14,7 @@ const qs = new URLSearchParams(location.search);
 const TEST = qs.has('test');
 const USE = qs.get('use') ? new Set(qs.get('use').split(',')) : null; // dev: load only these real modules, stubs for the rest
 
-const loading = (p, text) => { const b = document.getElementById('bootBar'), t = document.getElementById('bootText'); if (b) b.style.transform = `scaleX(${p})`; if (t && text) t.textContent = text; };
+const loading = (p, text) => { const b = document.getElementById('bootBar'), t = document.getElementById('bootText'); if (b) b.style.clipPath = `inset(0 ${(100 - p * 100).toFixed(0)}% 0 0)`; if (t && text) t.textContent = text; };
 const nextFrame = () => new Promise((r) => (TEST ? setTimeout(r, 0) : requestAnimationFrame(() => setTimeout(r, 0))));
 
 async function load(name) {

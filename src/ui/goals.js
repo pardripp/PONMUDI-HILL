@@ -36,7 +36,8 @@ export function createGoals(ctx, close) {
   const VIEW = { today: ['Today', today], week: ['This week', week], wall: ['Achievements', wall] };
   function sync() {
     const L = progress.level; purse.replaceChildren(coin(progress.coins)); rank.replaceChildren(h('span.lv', null, L.level), h('div', null, h('b', null, L.name, ' ', h('span.ml', { lang: 'ml' }, L.mal)), bar(L.part, 1), h('small', null, L.to === null ? 'The top of the hill' : `${money(L.to - progress.xp)} points to level ${L.level + 1}`)));
-    tabs.replaceChildren(...Object.entries(VIEW).map(([k, [t]]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { click(); tab = k; sync(); list.parentNode.scrollTop = 0; tabs.querySelector('[aria-selected=true]')?.focus({ preventScroll: true }); } }, t))); list.replaceChildren(...VIEW[tab][1]());
+    const ms = rewards.missions(), at = progress.achievements, mark = { today: rewards.gift().ready ? '1' : '', week: `${ms.filter((m) => m.done).length}/${ms.length}`, wall: `${at.filter((a) => a.done).length}/${at.length}` };
+    tabs.replaceChildren(...Object.entries(VIEW).map(([k, [t]]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { click(); tab = k; sync(); list.scrollTop = list.parentNode.scrollTop = 0; tabs.querySelector('[aria-selected=true]')?.focus({ preventScroll: true }); } }, t, mark[k] ? h('span.pip', null, mark[k]) : null))); list.replaceChildren(...VIEW[tab][1]());
   }
   return { el, sync };
 }

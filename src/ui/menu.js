@@ -29,6 +29,12 @@ export function createMenu({ bus, state, progress, rewards, explore, modes }, op
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); step(d); }
   } }, ids.map((id) => cards[id]));
 
+  // Eleven vehicles do not fit: arrows at the sides, a fade where the row goes on, and a count
+  const side = (d, label) => h(`button.btn.round.side.${d < 0 ? 'prev' : 'next-v'}`, { type: 'button', 'aria-label': label, tabindex: -1, onclick: () => step(d) }, ICONS.back), nth = h('p.nth', { 'aria-hidden': 'true' });
+  const lane = h('div.lane', null, row, side(-1, 'Previous vehicle'), side(1, 'Next vehicle'), nth);
+  const edges = () => { const end = row.scrollWidth - row.clientWidth; lane.classList.toggle('before', row.scrollLeft > 8); lane.classList.toggle('after', row.scrollLeft < end - 8); };
+  row.addEventListener('scroll', edges, { passive: true }); bus.on('resize', () => requestAnimationFrame(edges));
+
   const bars = Object.keys(STATS).map((k) => { const i = h('i'); return { k, i, el: h('span.stat', null, h('b', null, k), i) }; });
   const start = h('button.btn.go', { type: 'button', onclick: () => { click(); const id = state.vehicle; if (modes?.lends || rewards.canDrive(id)) return bus.emit('cmd:start'); if (rewards.buyVehicle(id)) { bus.emit('ui:move'); return sync(); } open('goals'); } });
   const demo = h('button.btn.line', { type: 'button', onclick: () => { click(); bus.emit('cmd:demo'); } }, 'Watch demo');
@@ -43,11 +49,11 @@ export function createMenu({ bus, state, progress, rewards, explore, modes }, op
       h('button.btn.small', { type: 'button', onclick: () => open('garage') }, ICONS.garage, 'Garage', purse),
       h('button.btn.small', { type: 'button', onclick: () => open('goals') }, ICONS.cup, 'Goals', rank),
       h('button.btn.small', { type: 'button', onclick: () => open('wild') }, ICONS.paw, 'Album', seen),
-      h('button.btn.small.slim', { type: 'button', onclick: () => open('help') }, ICONS.help, 'How to drive'),
-      h('button.btn.small.slim', { type: 'button', onclick: () => open('settings') }, ICONS.settings, 'Settings'),
+      h('button.btn.small', { type: 'button', onclick: () => open('help') }, ICONS.help, 'How to drive'),
+      h('button.btn.small', { type: 'button', onclick: () => open('settings') }, ICONS.settings, 'Settings'),
       phone?.canInstall && installBtn,
       window.desktop && h('button.btn.small', { type: 'button', onclick: () => { click(); window.desktop.quit(); } }, ICONS.power, 'Quit')),
-    h('div.cloth', null, h('i.kasavu'), row,
+    h('div.cloth', null, h('i.kasavu'), lane,
       h('div.actions', null, h('span.stats', { 'aria-hidden': 'true' }, bars.map((b) => b.el)), modeBtn, start, demo),
       tip, h('p.turnphone', null, ICONS.rotate, 'Turn your phone sideways for a wider road')));
 
@@ -62,7 +68,8 @@ export function createMenu({ bus, state, progress, rewards, explore, modes }, op
     }
     for (const b of bars) b.i.style.setProperty('--v', Math.min(1, STATS[b.k](VEHICLES[state.vehicle])).toFixed(3));
     const V = VEHICLES[state.vehicle], need = (V.price || 0) - progress.coins; start.replaceChildren(...(modes?.lends || rewards.canDrive(state.vehicle) ? ['Start ride'] : need <= 0 ? ['Buy for ', h('span.coins', null, ICONS.coin, money(V.price))] : [h('span.coins', null, ICONS.lock, `${money(need)} to go`)]));
-    purse.textContent = money(progress.coins); rank.textContent = rewards.gift().ready ? 'Gift' : `Level ${progress.level.level}`;
+    const gift = rewards.gift().ready; purse.replaceChildren(h('span.coins', null, ICONS.coin, money(progress.coins))); rank.textContent = gift ? 'Gift' : `Level ${progress.level.level}`; rank.classList.toggle('waiting', gift);
+    nth.textContent = `${ids.indexOf(state.vehicle) + 1} of ${ids.length}`; requestAnimationFrame(edges);
     seen.textContent = explore.tally?.().join('/') || '';
   }
   bus.on('vehicle', sync); bus.on('mode:select', sync); bus.on('progress', () => { if (state.mode === 'menu') sync(); });

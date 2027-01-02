@@ -44,7 +44,7 @@ export async function create(ctx) {
   bus.on('mode', ({ mode, prev }) => { mix?.setPaused(mode === 'paused'); if (mode === 'countdown' && prev !== 'paused') mix?.bell(1); if (mode === 'finished') mix?.fanfare(); });
   bus.on('countdown', (n) => mix?.bell(n > 0 ? 1 : 2)); // one ring to wait, two to go, as every bus conductor does it
   // a bus conductor's bell: one pull for "stop", two for "go"
-  bus.on('mode:stop', () => mix?.bell(1)); bus.on('mode:doors', () => mix?.bell(2)); bus.on('mode:lap', () => mix?.reward(3)); bus.on('mode:hot', () => mix?.ui('move'));
+  bus.on('mode:stop', () => mix?.bell(1)); bus.on('mode:doors', () => mix?.bell(2)); bus.on('mode:lap', () => mix?.reward(3)); bus.on('mode:lamp', (e) => { if (e.lit) mix?.reward(1 + e.n); }); bus.on('mode:ask', () => mix?.bell(1)); bus.on('mode:answer', (e) => { if (e.ok) mix?.reward(4); }); bus.on('mode:hot', () => mix?.ui('move'));
   bus.on('ui:click', () => mix?.ui('click')); bus.on('ui:move', () => mix?.ui('move'));
   bus.on('hit', (h) => {
     if (!mix || state.mode === 'menu') return; const e = scene(0).ear, dx = h.x - e.x, dz = h.z - e.z, d = Math.hypot(dx, dz) || 1;

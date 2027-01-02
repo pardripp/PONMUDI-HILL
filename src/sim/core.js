@@ -71,7 +71,7 @@ export function createCore({ route, terrain, state: st, bus, settings, input, sa
 
     ctl.locked = mode === 'countdown'; ctl.auto = driveSelf && !ctl.locked && !b.crashed ? (way < 0 && mode === 'finished' ? pilot.rollOut(b, way, stopAt) : pilot.drive(b, dt, { stopAt: mode === 'finished' ? stopAt : null })) : null;
     ctl.steer = inp.steer; ctl.throttle = inp.throttle; ctl.brake = inp.brake; ctl.handbrake = inp.handbrake; ctl.boost = !!inp.boost && riding(); ctl.analog = !!inp.analog; ctl.reverse = !!input.reverseGear && riding(); ctl.sens = settings?.steer ?? 1; ctl.fade = riding() ? st.rules?.fade ?? 1 : 1;
-    player.step(dt, ctl, st.env.wet || 0);
+    player.step(dt, ctl, st.env.slick ?? st.env.wet ?? 0);
     if (b.shifted) bus.emit('gear', b.gear);
 
     // solid things
@@ -112,7 +112,7 @@ export function createCore({ route, terrain, state: st, bus, settings, input, sa
   function publish(a) {
     p.x = lerp(prev.x, b.x, a); p.y = lerp(prev.y, b.y, a); p.z = lerp(prev.z, b.z, a); p.heading = b.h - angDiff(b.h, prev.h) * (1 - a); p.pitch = lerp(prev.pitch, b.pitch, a); p.roll = lerp(prev.roll, b.roll, a); p.lean = lerp(prev.lean, b.lean, a); p.wheelAngle = lerp(prev.wheelAngle, b.wheelAngle, a);
     p.s = b.s; p.off = b.off; p.speed = Math.abs(b.u) < 0.02 ? 0 : b.u; p.accLon = b.accLon; p.accLat = b.accLat; p.steer = b.steer; p.throttle = b.throttle; p.brake = b.brake; p.reverse = b.reverse; p.rpm = b.rpm; p.gear = b.gear; p.slip = b.slip; p.bump = b.bump; p.surface = b.surface; p.crashed = b.crashed; p.boost = b.boost; p.boosting = b.boosting; p.fuel = b.fuel;
-    p.headlights = b.spec.bike || !!st.env.night || st.env.mist > 0.3 || st.env.rain > 0.4;
+    p.headlights = b.spec.bike || !!st.env.night || st.env.lamps > 0.5 || st.env.mist > 0.3 || st.env.rain > 0.4;
   }
 
   return { road, player, body: b, traffic, wild, pilot, step, reset, setVehicle, respawn, carryOn, get way() { return way; }, get goal() { return goal; }, publish, setTraffic: (name, make) => traffic.setCount(POOL_SIZE[name] ?? 26, make), get jumps() { return jump; }, get kind() { return kindNow; } };

@@ -33,7 +33,7 @@ export function createChallenge({ bus, state, ctx = {} }) {
     /** Starts the challenge. Returns false if the vehicle cannot be chosen because it is still locked */
     take() { if (!target) return false; if (ctx.rewards && !ctx.rewards.canDrive(target.vehicle)) return false; if (state.vehicle !== target.vehicle) bus.emit('cmd:vehicle', target.vehicle); if (state.vehicle !== target.vehicle) return false; ctx.modes?.select('climb'); state.rideMode = 'climb'; taken = true; bus.emit('cmd:start'); return true; },
     /** How the finished ride compares, in seconds. Below zero is a win. null if this ride was not the challenge. */
-    verdict: (r) => (taken && target && r?.mode === 'climb' && r.vehicle === target.vehicle ? r.time - target.time : null),
+    verdict: (r) => (taken && target && !r?.eased && r?.mode === 'climb' && r.vehicle === target.vehicle ? r.time - target.time : null),
     pack: (r, name) => packChallenge({ vehicle: r.vehicle, time: r.time, splits: splits.slice(), name }),
   };
 }

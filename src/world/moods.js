@@ -1,6 +1,7 @@
 // The colour mood of each part of the hill, blended along the road: what a film colourist would do scene by scene.
 import { lerp, smoothstep } from '../core/noise.js';
 import { ZONES } from '../core/route.js';
+import { lookOf } from './daylight.js';
 
 const SOFT = 90; // metres over which one biome turns into the next
 /** Blend of any per-biome numbers ({ forest: 1, tea: 0.3, ... }) at distance s */
@@ -21,6 +22,6 @@ const M = {
 const NIGHT = [0.920, 0.985, 1.100, 1.060, 1.000, 0.910, 1.06, 0.10, 0.120], COLS = NIGHT.map((_, i) => Object.fromEntries(ZONES.map((z) => [z.id, M[z.id][i]])));
 /** Nine numbers at distance s, written into `out` */
 export function moodAt(s, env, out) {
-  for (let i = 0; i < 9; i++) out[i] = env.night ? NIGHT[i] : zoneBlend(s, COLS[i]);
-  if (!env.night) { out[8] += 0.02 * (env.wet || 0) * (1 - (env.mist || 0)); out[6] *= 1 - 0.10 * (env.rain || 0); } return out;
+  for (let i = 0; i < 9; i++) out[i] = env.dark ? NIGHT[i] : zoneBlend(s, COLS[i]);
+  if (!env.dark) { out[8] += 0.02 * (env.wet || 0) * (1 - (env.mist || 0)); out[6] *= 1 - 0.10 * (env.rain || 0); const g = lookOf(env).grade; for (let i = 0; i < 7; i++) out[i] *= g[i]; out[7] += g[7]; out[8] = Math.max(0.02, out[8] + g[8]); } return out;
 }

@@ -52,7 +52,7 @@ export function createRain(light, max = 2600) {
       varying vec2 vP; varying float vA; void main() { /* multisampling can push vP past the edge, hence max() */ float a = max(0.0, 1.0 - vP.x * vP.x) * (1.0 - smoothstep(0.35, 1.0, abs(vP.y))) * vA * 0.85; gl_FragColor = vec4(uAir * 1.7 + uSun * 0.15, a); ${FINISH} }` });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = SEE.rain; mesh.name = 'fx-rain'; const prev = new THREE.Vector3(1e9, 0, 0), v = new THREE.Vector3();
   return {
-    mesh, setCount(k) { geo.instanceCount = Math.round(max * k); },
+    mesh, setCount(k) { geo.instanceCount = Math.min(max, Math.round(max * k)); },
     update(dt, amount, cam, wind, clear) {
       own.uAmount.value = amount; own.uClear.value = clear; mesh.visible = amount > 0.02; const p = v.setFromMatrixPosition(cam.matrixWorld);
       if (dt > 0) { const jump = p.distanceTo(prev); if (jump > 4) own.uVel.value.set(0, 0, 0); else { const k = 1 - Math.exp(-dt * 12), e = own.uVel.value; e.x += ((p.x - prev.x) / dt - e.x) * k; e.y += ((p.y - prev.y) / dt - e.y) * k; e.z += ((p.z - prev.z) / dt - e.z) * k; }

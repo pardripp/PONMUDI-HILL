@@ -4,7 +4,7 @@ import { lerp, angDiff } from '../core/noise.js';
 
 const W = 14, GAP = 0.095, NEAR = 170, LONG = 30 * 60; // after half an hour it stops, so memory stays small
 const ACTS = ['walk', 'edge', 'hold', 'flee', 'leave'], KINDS = ['elephant', 'tiger', 'gaur', 'deer', 'boar', 'peacock', 'tahr', 'cow'], BEAST = 1000;
-//        slot x y z h pitch roll lean speed steer brake rpm accLon -
+//        slot x y z h pitch roll lean speed steer brake rpm accLon look
 // animals: 1000 + id, x y z h scale gait look speed act call kind rare -
 
 export function createTape(times, starts, data, n, rows, moments) {
@@ -18,7 +18,7 @@ export function createTape(times, starts, data, n, rows, moments) {
       const i = hint, j = Math.min(n - 1, i + 1), end = (k) => (k + 1 < n ? starts[k + 1] : rows), f = j > i ? Math.min(1, Math.max(0, (t - times[i]) / (times[j] - times[i]))) : 0; A.clear(); for (let r = starts[j]; r < end(j); r++) A.set(get(r, 0), r);
       for (let r = starts[i]; r < end(i); r++) {
         const id = get(r, 0); let q = A.get(id) ?? r; if (Math.hypot(get(q, 1) - get(r, 1), get(q, 3) - get(r, 3)) > 9) q = r; const o = blend(r, q, f, {}), L = (k) => lerp(get(r, k), get(q, k), f);
-        if (id < BEAST) { o.pitch = L(5); o.roll = L(6); o.lean = L(7); o.speed = L(8); o.steer = L(9); o.brake = get(r, 10); o.rpm = L(11); o.accLon = L(12); car(id, o); }
+        if (id < BEAST) { o.pitch = L(5); o.roll = L(6); o.lean = L(7); o.speed = L(8); o.steer = L(9); o.brake = get(r, 10); o.rpm = L(11); o.accLon = L(12); o.look = get(r, 13); car(id, o); }
         else { o.scale = get(r, 5); o.gait = L(6); o.look = L(7); o.speed = L(8); o.act = ACTS[get(r, 9)]; o.call = get(r, 10); o.species = KINDS[get(r, 11)]; o.rare = get(r, 12) === 1; beast(id - BEAST, o); }
       }
     },
@@ -33,7 +33,7 @@ export function createWitness() {
     start() { times = []; starts = []; rows = 0; moments = []; last = null; on = true; },
     see(t, me, cars, beasts, rare) {
       if (!on || t > LONG || (times.length && t < times[times.length - 1] + GAP)) return; times.push(t); starts.push(rows);
-      for (const v of cars) { if (!v.active || Math.abs(v.x - me.x) > NEAR || Math.abs(v.z - me.z) > NEAR) continue; room(); data.set([v.id, v.x, v.y, v.z, v.h, v.pitch, v.roll, v.lean || 0, v.speed, v.steer || 0, v.brake || 0, v.rpm || 0, v.accLon || 0], rows++ * W); }
+      for (const v of cars) { if (!v.active || Math.abs(v.x - me.x) > NEAR || Math.abs(v.z - me.z) > NEAR) continue; room(); data.set([v.id, v.x, v.y, v.z, v.h, v.pitch, v.roll, v.lean || 0, v.speed, v.steer || 0, v.brake || 0, v.rpm || 0, v.accLon || 0, v.look || 0], rows++ * W); }
       for (const a of beasts || []) { if (!a.active || Math.abs(a.x - me.x) > NEAR || Math.abs(a.z - me.z) > NEAR) continue; room(); data.set([BEAST + a.id, a.x, a.y, a.z, a.h, a.scale, a.gait, a.look || 0, a.speed, Math.max(0, ACTS.indexOf(a.act)), a.call > 0 ? 1 : 0, KINDS.indexOf(a.species), rare ? 1 : 0], rows++ * W); }
     },
     /** Something worth jumping to. Close ones of the same kind count once */

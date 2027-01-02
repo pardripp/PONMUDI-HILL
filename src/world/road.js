@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { route } from '../core/route.js';
 import { STATIONS, SHOULDER, DRAIN_LIP, hasDrain, verge, solidLine, roadNormal } from './stations.js';
 import { GROUND_GLSL, surfaceMaterial } from './ground-shader.js';
+import { SOLID } from '../core/layers.js';
 
 const SURFACE = /* glsl */`
   float dist = length(vViewPosition); gStart(dist); vec3 N = normalize(gN); float s = rR.x, o = rR.y, w = rR.z, ao = abs(o), wet = uAtm[5].y;
@@ -50,7 +51,7 @@ export function createRoad(ctx, tex) {
   const group = new THREE.Group(); group.name = 'road'; let pos, nor, aR, aV, idx; const p = {}, n = {};
   const start = () => { pos = []; nor = []; aR = []; aV = []; idx = []; };
   const flush = () => { if (!idx.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(aR, 4)); g.setAttribute('aV', new THREE.Float32BufferAttribute(aV, 1)); g.setIndex(idx); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 1; m.name = 'road'; group.add(m); start(); };
+    const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = SOLID.road; m.name = 'road'; group.add(m); start(); };
   const row = (s, dl, dr) => { // one cross-section; dl/dr = is there a drain just after s on the left / right
     const w = route.halfWidthAt(s), L = w + (dl ? DRAIN_LIP : SHOULDER), Rr = w + (dr ? DRAIN_LIP : SHOULDER), line = solidLine(s), v = verge(s);
     for (const off of [-L, -w * 0.98, -w * 0.5, 0, w * 0.5, w * 0.98, Rr]) { route.pointAt(s, off, p); roadNormal(s, Math.abs(off) < 0.1 ? 0 : off, n); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); aR.push(s, off, w, line); aV.push(v); }

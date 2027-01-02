@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { rng } from '../core/noise.js';
 import { FINISH, FOG_FP, FOG_V, FOG_VP } from './light.js';
+import { SEE } from '../core/layers.js';
 
 const quad = (g) => { g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 
@@ -18,7 +19,7 @@ export function createSparks(light, max = 64) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });
-  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 12; mesh.name = 'fx-sparks';
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = SEE.spark; mesh.name = 'fx-sparks';
   const S = Array.from({ length: max }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 0, floor: 0 })); let n = 0;
   return {
     mesh, clear() { n = 0; mesh.visible = false; },
@@ -49,7 +50,7 @@ export function createRain(light, max = 2600) {
       }`,
     fragmentShader: `${FOG_FP}
       varying vec2 vP; varying float vA; void main() { /* multisampling can push vP past the edge, hence max() */ float a = max(0.0, 1.0 - vP.x * vP.x) * (1.0 - smoothstep(0.35, 1.0, abs(vP.y))) * vA * 0.85; gl_FragColor = vec4(uAir * 1.7 + uSun * 0.15, a); ${FINISH} }` });
-  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 11; mesh.name = 'fx-rain'; const prev = new THREE.Vector3(1e9, 0, 0), v = new THREE.Vector3();
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = SEE.rain; mesh.name = 'fx-rain'; const prev = new THREE.Vector3(1e9, 0, 0), v = new THREE.Vector3();
   return {
     mesh, setCount(k) { geo.instanceCount = Math.min(max, Math.round(max * k)); },
     update(dt, amount, cam, wind, clear) {

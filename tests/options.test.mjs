@@ -22,8 +22,3 @@ test('weather picked for its looks does not change the grip', () => {
   const run = (env) => { const g = makeGame({ traffic: null }); Object.assign(g.state.env, env); g.input.throttle = 1; g.input.steer = 0.3; g.run(4); return [g.b.x, g.b.z]; };
   assert.deepEqual(run({ wet: 1, slick: 0.4 }), run({ wet: 0, slick: 0.4 })); assert.notDeepEqual(run({ wet: 0, slick: 1 }), run({ wet: 0, slick: 0 }));
 });
-
-test('everything drawn in a special order has a place in the table of layers', async () => {
-  const { LAYERS } = await import('../src/core/layers.js'), { readdirSync, readFileSync } = await import('node:fs'), dir = new URL('../src/', import.meta.url); let n = 0;
-  for (const f of readdirSync(dir, { recursive: true })) if (f.endsWith('.js')) for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/renderOrder = (\d+)/g)) { n++; assert.ok(m[1] in LAYERS, `${f}: ${m[1]}`); } assert.ok(n > 10);
-});

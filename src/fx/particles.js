@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { fbm, smoothstep } from '../core/noise.js';
 import { FINISH, FOG_FP, FOG_V, FOG_VP } from './light.js';
+import { SEE } from '../core/layers.js';
 
 const TILE = 128;
 /** Four different puffs in one 2x2 texture. Density reaches zero well inside each tile, so no square can ever show. */
@@ -44,7 +45,7 @@ export function createParticles(light, max = 520) {
         ${FINISH}
       }`,
   });
-  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 10; mesh.visible = false; mesh.name = 'fx-particles';
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = SEE.particle; mesh.visible = false; mesh.name = 'fx-particles';
 
   // Pool: plain typed arrays, dead particles are replaced by the last live one
   const F = 20, D = new Float32Array(max * F); let n = 0, cap = max;

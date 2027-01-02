@@ -54,7 +54,7 @@ uniform sampler2D uGrime; uniform vec4 uLife; varying float vShade; varying vec3
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.20, .125, .078), vec3(.25, .122, .060), min(1., more * 2.)) * (.75 + .5 * g2.g), gDust) * (1. - .30 * uWet * gDust);
   if (uLife.y > .01) { // mud: thick near the wheels, flying drops higher up, darker while wet
     vec3 g3 = texture2D(uGrime, gp * 6.1 + .37).rgb; float h = smoothstep(1.3, .05, vObj.y + (g1.r - .5) * 1.1) + back * .3, drops = g2.r * .34 + g3.r * .4 + g3.g * .26;
-    drops = mix(drops, drops * .5 + g1.b * .5, uLife.w * .7); float cut = .88 - uLife.y * (.13 + .5 * h);
+    drops = mix(drops, drops * .5 + g1.b * .5, uLife.w * .7); float cut = .8 - pow(uLife.y, .6) * (.05 + .5 * h);
     gMud = smoothstep(cut, cut + .12, drops) * open * step(.02, h) * (.72 + .28 * smoothstep(cut + .05, cut + .3, drops)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.135, .070, .037) * (.5 + .9 * g3.r) * (1. - .42 * uWet), gMud);
   }
   diffuseColor.rgb *= 1. - .42 * vShade;

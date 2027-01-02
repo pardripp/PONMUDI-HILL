@@ -42,9 +42,15 @@ mine.data.seen.tiger = 3; mine.save();
 `progress.export()` gives plain JSON and `progress.import(other)` joins another copy into this one. Importing the same copy twice changes nothing. Each device counts its own coins, so coins earned on two offline devices add up and nothing is paid twice. Boxes and fitted items take the newer copy.
 
 ## Rewards
-`src/rewards/` turns driving into coins and is reached as `ctx.rewards`. `catalog.js` holds what the garage sells, `achievements.js` the achievements, `calendar.js` the daily challenge, weekly missions, festivals, monsoon and weekend vehicle (all worked out from the date, in Kerala time), and `decor.js` the festival garlands.
+`src/rewards/` turns driving into coins and is reached as `ctx.rewards`. `catalog.js` holds what the garage sells, `achievements.js` the achievements, `calendar.js` the daily challenge, weekly missions, festivals, monsoon and weekend vehicle (all worked out from the date, in Kerala time), `decor.js` the festival garlands, and `tokens.js` the things to collect on the road.
 - `rewards.canDrive(id)` is true for free, bought and weekend vehicles. `cmd:start` refuses any other and emits `locked`.
 - `state.upgrades(kind)` gives the upgrade levels the physics uses. `result.upgraded` is their sum, so a leaderboard can tell a tuned vehicle from a standard one.
 - After the rewards have run, `result.coins` and `result.earned` (`[name, coins]` lines) say what the ride paid.
 - It also pays for `collect`, `viewpoint`, `rare` and `photo:taken`. Do not pay for those again.
 - On localhost, `?date=2027-07-10` shows the game on another day.
+- A daily challenge names its own way to play (`mode`, `option`, `vehicle`), what it measures (`key`) and the `goal`.
+- `rewards.season` is the festival, `'monsoon'` or null. It is looked at again on every visit to the menu, and a change emits `season {id}`.
+- While a season is on, twelve things wait along every ride. Driving through one emits `token {season, n, total, one, many}`, which pays 10 coins and counts in `tok:<season>`. What they win is in `SEASONS` in `catalog.js`. To add a season, add it there, a shape in `tokens.js` and a garland in `decor.js`.
+- `LEVEL_PRIZES` in `catalog.js` says what each level wins.
+- In the garage, `tryOn(slot, id)` from `vehicles/style.js` shows a thing without saving it. Only the Buy button pays.
+- One missed day a week does not break the gift streak.

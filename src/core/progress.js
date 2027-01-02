@@ -6,6 +6,8 @@ const KEY = 'ponmudi_v3_profile';
 export const LEVELS = [
   [0, 'Learner', 'പഠിതാവ്'], [300, 'Cleaner', 'കിളി'], [800, 'Village driver', 'നാട്ടിലെ ഡ്രൈവർ'], [1600, 'Town driver', 'ടൗൺ ഡ്രൈവർ'], [2800, 'Highway driver', 'ഹൈവേ ഡ്രൈവർ'], [4500, 'Hill driver', 'മലയോര ഡ്രൈവർ'],
   [6800, 'Hairpin expert', 'വളവ് വിദഗ്ധൻ'], [10000, 'Senior driver', 'സീനിയർ ഡ്രൈവർ'], [14500, 'Ashaan', 'ആശാൻ'], [20000, 'Ponmudi Legend', 'പൊന്മുടി ഇതിഹാസം'],
+  [26500, 'Night traveller', 'രാത്രിയാത്രികൻ'], [34000, 'Rain driver', 'മഴയാത്രികൻ'], [42500, 'Friend of elephants', 'ആനച്ചങ്ങാതി'], [52000, 'Tea country driver', 'തേയിലനാട്ടുകാരൻ'], [63000, 'Master of 22 bends', '22 വളവിന്റെ ആശാൻ'],
+  [75000, 'Cloud traveller', 'മേഘയാത്രികൻ'], [88000, 'Star of the Ghats', 'സഹ്യന്റെ താരം'], [102000, 'King of the hill', 'മലയുടെ രാജാവ്'], [117000, 'Living legend', 'ജീവിക്കുന്ന ഇതിഹാസം'], [135000, 'Soul of Ponmudi', 'പൊന്മുടിയുടെ ആത്മാവ്'],
 ];
 export function levelOf(xp) {
   let n = 1; while (n < LEVELS.length && xp >= LEVELS[n][0]) n++;
@@ -53,7 +55,7 @@ export function createProgress(bus, { storage = globalThis.localStorage, now = (
     /** Give coins and experience. why is a short label, such as 'overtake'. */
     earn({ coins = 0, xp = 0, why = '' }) {
       coins = whole(coins); xp = whole(xp); if (!coins && !xp) return; const was = api.level.level, m = mine(); m.in += coins; m.xp += xp; changed('coins');
-      bus.emit('earn', { coins, xp, why }); const L = api.level; if (L.level > was) { save(); bus.emit('levelup', L); }
+      bus.emit('earn', { coins, xp, why }); const L = api.level; if (L.level > was) { save(); for (let n = was + 1; n <= L.level; n++) bus.emit('levelup', n === L.level ? L : levelOf(LEVELS[n - 1][0])); } // one for each level passed
     },
     /** Pay. Returns false and takes nothing if there are not enough coins. */
     spend(n) { n = whole(n); if (api.coins < n) return false; mine().out += n; changed('coins'); save(); return true; },

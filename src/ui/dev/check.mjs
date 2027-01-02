@@ -37,6 +37,8 @@ const STATES = {
   album4: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Album")).click(); document.getElementById('al-photos').click()`,
   garage: `shut(); b.emit("cmd:home"); g.ctx.progress.earn({coins:5200}); b.emit('cmd:vehicle','lorry'); g.ctx.rewards.buyUpgrade('ksrtc','engine'); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Garage")).click()`,
   garagepaint: `shut(); b.emit("cmd:home"); b.emit('cmd:vehicle','ksrtc'); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Garage")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="Paint").click()`,
+  garagetry: `shut(); b.emit("cmd:home"); b.emit('cmd:vehicle','ksrtc'); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Garage")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="Paint").click(); [...document.querySelectorAll(".ware")].find(x=>x.textContent.includes("Kovalam")).click()`,
+  garageprize: `shut(); b.emit("cmd:home"); b.emit('cmd:vehicle','ksrtc'); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Garage")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent==="Side panel").click(); [...document.querySelectorAll(".ware")].find(x=>x.textContent.includes("Nilavilakku")).click()`,
   goals: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent.startsWith("Today")).click()`,
   goalsweek: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent.startsWith("This week")).click()`,
   achievements: `shut(); b.emit("cmd:home"); [...document.querySelectorAll(".corner .btn")].find(x=>x.textContent.startsWith("Goals")).click(); [...document.querySelectorAll(".tabs button")].find(x=>x.textContent.startsWith("Achievements")).click()`,
@@ -65,7 +67,7 @@ for (const touch of [0, 1]) {
       const res = await p.evaluate(async (js) => {
         const g = window.__game, ui = g.sys.ui, b = g.ctx.bus, P = g.ctx.state;
         const pose = (kmh, rpm) => { P.player.speed = kmh / 3.6; P.player.rpm = rpm; P.player.gear = 4; for (let i = 0; i < 20; i++) ui.update(0.05); };
-        const shut = () => { for (let i = 0; i < 3; i++) document.querySelector('.goals footer .go, .garage footer .go:not(.dear)')?.click(); };
+        const shut = () => { for (let i = 0; i < 3; i++) [...document.querySelectorAll('.garage footer .leave:not([hidden]), .goals footer .go, .garage footer .go:not(.dear)')].find((e) => e.offsetParent)?.click(); };
         (new Function('g', 'ui', 'b', 'pose', 'shut', js))(g, ui, b, pose, shut); await document.fonts.ready; ui.update(0.001); g.sys.world.render(0);
         await new Promise((r) => setTimeout(r, 1300)); // let the entrances finish
         const W = innerWidth, H = innerHeight, vis = (e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.visibility === 'visible' && s.opacity > 0.05 && r.width > 0 && r.height > 0; };

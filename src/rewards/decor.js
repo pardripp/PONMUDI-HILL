@@ -1,5 +1,6 @@
-// Festival decorations: garlands over the road at a few straight places. One mesh each, built only while a festival is on.
+// Festival decorations: garlands over the road at a few straight places. One mesh, built only while a festival is on.
 import * as THREE from 'three';
+import { createTokens } from './tokens.js';
 
 const star = (r) => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.42 : r, a = i / 10 * Math.PI * 2 + Math.PI / 2; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } return new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: false }); };
 const ball = (r) => new THREE.IcosahedronGeometry(r, 1);
@@ -7,10 +8,17 @@ const ball = (r) => new THREE.IcosahedronGeometry(r, 1);
 const HANG = {
   xmas: (n) => [[star(n % 2 ? 0.42 : 0.56), ['#f2b81f', '#d32a20', '#f4efe0', '#1f8a4c'][n % 4], n % 2 ? 0.55 : 0.95]],
   onam: (n) => Array.from({ length: 3 + (n % 2) * 2 }, (_, k) => [ball(0.13), ['#f29a12', '#f6efd9', '#e2561a'][k % 3], 0.16 + k * 0.23]),
+  piravi: (n) => (n % 3 === 1 ? [[new THREE.CylinderGeometry(0.02, 0.13, 0.2, 8), '#c98d2b', 0.5], [ball(0.07), '#ffd873', 0.68]] : Array.from({ length: 4 }, (_, k) => [new THREE.ConeGeometry(0.1 - k * 0.012, 0.3, 4).rotateX(Math.PI), k % 2 ? '#4f8f3a' : '#8fb04a', 0.18 + k * 0.2])),
+  republic: (n) => Array.from({ length: 4 + (n % 2) }, (_, k) => [ball(0.14), ['#e8761c', '#f6f4ec', '#1f8a4c'][n % 3], 0.16 + k * 0.23]),
   vishu: (n) => Array.from({ length: 4 + (n % 3) }, (_, k) => [ball(0.15 - k * 0.014), k % 3 === 2 ? '#6f9a35' : '#f4c416', 0.14 + k * 0.2]),
 };
-export function createDecor({ scene, route, rewards, terrain }) {
-  const fest = rewards.festival; if (!fest) return null;
+/** Garlands and the things to collect. Follows the calendar, also when the game stays open past midnight */
+export function createDecor(ctx) {
+  const tokens = createTokens(ctx); let mesh = null, id = null;
+  const hang = () => { const f = ctx.rewards.festival; if ((f?.id || null) === id) return; id = f?.id || null; if (mesh) { ctx.scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); } mesh = f && garlands(ctx, f); };
+  hang(); ctx.bus.on('season', hang); return { tokens, update: tokens.update };
+}
+function garlands({ scene, route, terrain }, fest) {
   const P = [], N = [], C = [], col = new THREE.Color(), m = new THREE.Matrix4(), add = (geo, colour, mat) => { const g = (geo.index ? geo.toNonIndexed() : geo).clone().applyMatrix4(mat); col.set(colour); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) C.push(col.r, col.g, col.b); };
   const calm = (s) => { let best = s, k = 9; for (let q = s; q < s + 160; q += 8) { const c = Math.abs(route.curvatureAt(q)) + Math.abs(route.curvatureAt(q + 12)); if (c < k) { k = c; best = q; } } return best; }, up = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3(), B = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
   const stick = (a, b, r, colour) => { v.copy(b).sub(a); const l = v.length(); q.setFromUnitVectors(up, v.normalize()); add(new THREE.CylinderGeometry(r, r, l, 6), colour, m.compose(a.clone().add(b).multiplyScalar(0.5), q, one)); };
